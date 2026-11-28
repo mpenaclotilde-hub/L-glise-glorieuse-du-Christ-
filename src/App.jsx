@@ -1,13 +1,17 @@
 import { lazy, Suspense, useState, useEffect, useRef, useCallback } from "react";
-import { Navigate, Routes, Route, useNavigate, useLocation } from "react-router-dom";
+import { Link, Navigate, Routes, Route, useNavigate, useLocation } from "react-router-dom";
+import "./HomeDonation.css";
 import { Capacitor } from "@capacitor/core";
 import { StatusBar } from '@capacitor/status-bar';
+import "./nativeHomeEffects.css";
+import { WriteOnText } from "./components/WriteOnText.jsx";
 const RAILWAY_ADMIN_ENABLED = import.meta.env.VITE_RAILWAY_ADMIN === "true";
 const LocationMap = lazy(() => import("./components/LocationMap"));
 const PersonalizedReadingPlan = lazy(() => import("./components/PersonalizedReadingPlan"));
 const GiveScreen = lazy(() => import("./components/GiveScreen"));
 const EventsPage = lazy(() => import("./components/EventsPage"));
 const Inscription = lazy(() => import("./components/Formulaire"));
+const MemberLogin = lazy(() => import("./components/MemberLogin"));
 const Formations = lazy(() => import("./components/Formations"));
 const Plandelecture = lazy(() => import("./components/Plandelecture"));
 const Encouragement = lazy(() => import("./components/Encouragement"));
@@ -22,42 +26,85 @@ const Prayer = lazy(() =>
 const LectureBible = lazy(() => import("./components/LectureBible"));
 const About = lazy(() => import("./components/About"));
 const Testimony = lazy(() => import("./components/Testimony"));
+const PrayerRequest = lazy(() => import("./components/CommunityModules").then((module) => ({ default: module.PrayerRequest })));
+const TestimonyLibrary = lazy(() => import("./components/CommunityModules").then((module) => ({ default: module.TestimonyLibrary })));
+const ImpactGroups = lazy(() => import("./components/CommunityModules").then((module) => ({ default: module.ImpactGroups })));
+const SearchPage = lazy(() => import("./components/CommunityModules").then((module) => ({ default: module.SearchPage })));
+const VisitorJourney = lazy(() => import("./components/CommunityModules").then((module) => ({ default: module.VisitorJourney })));
+const PlanVisit = lazy(() => import("./components/PlanVisit.jsx"));
 const Invitation = lazy(() => import("./components/Invitation"));
 const AdminDashboard = RAILWAY_ADMIN_ENABLED
   ? lazy(() => import("./components/AdminDashboard"))
   : null;
-import logo from "./assets/logoNew.png";
+import logo from "./assets/logoNew-transparent.png";
+import communityPoster from "./assets/egc-community-poster.jpg";
+import donationBanner from "./assets/donation-section-banner.jpeg";
+import joinServiceImage from "./assets/join-service.jpeg";
+import EgcHeroVideo from "./components/EgcHeroVideo";
 import {
   Icon,
   ProfileScreen, BibleScreen,
 } from "./components/carouselSlides";
 import {
   FEATURES,
+  NATIVE_HOME_ACTIONS,
   NAV_ITEMS,
   RAILWAY_ADMIN_FEATURE,
 } from "./components/homeConfig";
 import Footer from "./components/Footer";
 import { API_URL as URL } from "./services/apiConfig";
 import {
+  fetchLiveStatus,
+  LIVE_CACHE_KEY,
+  readCachedLiveStatus,
+} from "./services/liveStatus.js";
+import {
   getOfflineData,
   getOfflinePreference,
   setOfflineData,
-  setOfflinePreference,
 } from "./services/offlineStorage.js";
+import {
+  DAILY_BIBLE_READ_EVENT,
+  getLocalDateKey,
+  hasReadBibleToday as isBibleReadToday,
+} from "./services/dailyBibleReading.js";
+import {
+  MONTHLY_APP_SHARE_UPDATED_EVENT,
+  readMonthlyAppShareCount,
+} from "./services/monthlyShareStats.js";
+import {
+  BIBLE_CHAPTER_PROGRESS_UPDATED_EVENT,
+  readCompletedBibleChapterCount,
+} from "./services/bibleChapterStats.js";
+import { getSpeakerPortrait } from "./services/speakerPortraits.js";
 import { useNetworkStatus } from "./services/useNetworkStatus.js";
 import imageLocal from "./assets/1234.jpg";
 import churchImage from "./assets/egc-worship.jpg";
+import homeHeroImage from "./assets/egc-home-hero.jpg";
+import churchLocationImage from "./assets/church-location.jpg";
+import readingPlan from "./plan_lecture.json";
 
-const COMING_SOON_MESSAGE = "Cette rubrique sera bientôt disponible dans les prochaines versions.";
 const MAX_CAROUSEL_SLIDES = 7;
+const JOSHUA_1_8_TEXT = "Que ce livre de la loi ne s'éloigne point de ta bouche; médite-le jour et nuit, pour agir fidèlement selon tout ce qui y est écrit; car c'est alors que tu auras du succès dans tes entreprises, c'est alors que tu réussiras.";
+const SITE_HERO_FEATURES = [
+  "La Bible au quotidien",
+  "Les cultes en direct",
+  "Les annonces EGC",
+  "Votre assemblée",
+  "Invitez vos proches",
+];
 const PLATFORM_DEMOS = [
   {
     id: "bible",
     eyebrow: "LA PAROLE AU QUOTIDIEN",
     title: "Vous souhaitez lire la Bible chaque jour ?",
     description: "Ouvrez la Bible dans l’application et retrouvez la Parole où que vous soyez.",
+    promoTitle: "La Bible à portée de main",
+    promoDescription: "Lisez la Parole et retrouvez vos ressources bibliques dans l’application.",
     icon: "bible",
+    image: homeHeroImage,
     actionLabel: "Lire la Bible",
+    promoActionLabel: "Lire la Bible",
     path: "/bible",
   },
   {
@@ -65,8 +112,12 @@ const PLATFORM_DEMOS = [
     eyebrow: "LA VIE DE L’ÉGLISE",
     title: "Vous voulez connaître les annonces de l’Église ?",
     description: "Ouvrez Événements pour consulter les cultes, programmes et rendez-vous de la semaine.",
+    promoTitle: "Ne manquez rien de la vie de l’Église",
+    promoDescription: "Consultez les cultes, programmes et prochains rendez-vous.",
     icon: "calendar",
+    image: communityPoster,
     actionLabel: "Voir les événements",
+    promoActionLabel: "Voir les événements",
     path: "/events",
   },
   {
@@ -74,8 +125,12 @@ const PLATFORM_DEMOS = [
     eyebrow: "L’ÉGLISE EN DIRECT",
     title: "Vous avez manqué un culte ?",
     description: "Pas de panique : retrouvez sa rediffusion dans la partie Direct de l’application et suivez les cultes en cours.",
+    promoTitle: "Vivez les cultes en direct",
+    promoDescription: "Suivez le direct ou retrouvez les prédications en rediffusion.",
     icon: "media",
+    image: churchImage,
     actionLabel: "Voir le direct et les rediffusions",
+    promoActionLabel: "Regarder le direct",
     path: "/live",
   },
   {
@@ -83,8 +138,12 @@ const PLATFORM_DEMOS = [
     eyebrow: "NOS ASSEMBLÉES",
     title: "Vous cherchez une assemblée près de vous ?",
     description: "Consultez la carte pour trouver les différentes Églises Glorieuses du Christ.",
+    promoTitle: "Une assemblée près de vous",
+    promoDescription: "Repérez les Églises Glorieuses du Christ sur la carte.",
     icon: "location",
+    image: churchLocationImage,
     actionLabel: "Trouver mon Église",
+    promoActionLabel: "Trouver une assemblée",
     path: "/localisation",
   },
   {
@@ -106,29 +165,322 @@ const PLATFORM_DEMOS = [
     href: "tel:+242067527474",
   },
 ];
+function loadMonthlyAppShareStats() {
+  try {
+    return { count: readMonthlyAppShareCount(), unavailable: false };
+  } catch (error) {
+    console.error("Impossible de lire les statistiques mensuelles de partage :", error);
+    return { count: null, unavailable: true };
+  }
+}
 
-function ComingSoonScreen({ dark }) {
+function loadCompletedBibleChapterStats() {
+  try {
+    return { count: readCompletedBibleChapterCount(), unavailable: false };
+  } catch (error) {
+    console.error("Impossible de lire le nombre de chapitres bibliques lus :", error);
+    return { count: null, unavailable: true };
+  }
+}
+
+function useManualScrollState(rowId, onRowActivity, initialCardId) {
+  const [selectedCardId, setSelectedCardId] = useState(initialCardId);
+  const scrollTimeout = useRef(null);
+  const hasReportedActivity = useRef(false);
+
+  useEffect(() => () => {
+    if (scrollTimeout.current !== null) window.clearTimeout(scrollTimeout.current);
+  }, []);
+
+  const handleScroll = useCallback((event) => {
+    const scroller = event.currentTarget;
+    if (!hasReportedActivity.current) {
+      hasReportedActivity.current = true;
+      onRowActivity(rowId, true);
+    }
+    if (scrollTimeout.current !== null) window.clearTimeout(scrollTimeout.current);
+    scrollTimeout.current = window.setTimeout(() => {
+      scrollTimeout.current = null;
+      hasReportedActivity.current = false;
+      const cards = scroller.querySelectorAll("[data-scroll-card]");
+      const viewportCenter = scroller.getBoundingClientRect().left + scroller.clientWidth / 2;
+      let closestCardId = null;
+      let closestDistance = Number.POSITIVE_INFINITY;
+
+      cards.forEach((card) => {
+        const bounds = card.getBoundingClientRect();
+        const distance = Math.abs(bounds.left + bounds.width / 2 - viewportCenter);
+        if (distance < closestDistance) {
+          closestDistance = distance;
+          closestCardId = card.dataset.scrollCard;
+        }
+      });
+
+      setSelectedCardId((current) => current === closestCardId ? current : closestCardId);
+    }, 180);
+  }, [onRowActivity, rowId]);
+
+  return [selectedCardId, handleScroll];
+}
+
+function NativeHomeQuickRow({ actions, rowIndex, navigate, activeRowId, onRowActivity }) {
+  const rowId = `quick-${rowIndex}`;
+  const [focusedCardId, handleScroll] = useManualScrollState(
+    rowId,
+    onRowActivity,
+    actions[0]?.id ?? null,
+  );
+  const isDeemphasized = Boolean(activeRowId && activeRowId !== rowId);
+
   return (
     <div
-      role="status"
-      style={{
-        minHeight: "100%",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "32px 20px",
-        textAlign: "center",
-        color: dark ? "#f5e6b8" : "#1a2744",
-      }}
+      className={`native-home-quick-row native-home-quick-row-${rowIndex + 1}${isDeemphasized ? " is-deemphasized" : ""}`}
+      data-home-row-id={rowId}
+      role="group"
+      aria-label={`Rubriques, rangée ${rowIndex + 1}`}
+      onScroll={handleScroll}
     >
-      <div style={{ maxWidth: 420 }}>
-        <div aria-hidden="true" style={{ fontSize: 56, marginBottom: 18 }}>🙏</div>
-        <h1 style={{ margin: "0 0 12px", fontSize: 25 }}>Bientôt disponible</h1>
-        <p style={{ margin: 0, lineHeight: 1.6, color: dark ? "#b9c5d8" : "#68738a" }}>
-          {COMING_SOON_MESSAGE}
-        </p>
+      <div className="native-home-quick-track">
+        {actions.map((action) => (
+          <button
+            className={`native-home-quick-action${action.image ? " has-image" : ""}${activeRowId === rowId && focusedCardId === action.id ? " is-focused" : ""}`}
+            key={action.id}
+            data-scroll-card={action.id}
+            type="button"
+            onClick={() => navigate(action.path)}
+          >
+            {action.image && (
+              <>
+                <img
+                  className="native-home-quick-image"
+                  src={action.image}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span className="native-home-quick-shade" aria-hidden="true" />
+              </>
+            )}
+            <strong>{action.label}</strong>
+          </button>
+        ))}
       </div>
     </div>
+  );
+}
+
+function NativeHomeInsightsRow({
+  announcements,
+  readingProgress,
+  readingPlanDayCount,
+  readingPlanProgress,
+  readingPlanProgressLabel,
+  monthlyShareStats,
+  completedBibleChapterStats,
+  navigate,
+  onSelectAnnouncement,
+  activeRowId,
+  onRowActivity,
+}) {
+  const rowId = "insights";
+  const featuredAnnouncements = announcements.slice(0, 2);
+  const initialCardId = featuredAnnouncements.length
+    ? `announcement-${featuredAnnouncements[0].id ?? 0}`
+    : "empty-announcements";
+  const [focusedCardId, handleScroll] = useManualScrollState(
+    rowId,
+    onRowActivity,
+    initialCardId,
+  );
+  const isDeemphasized = Boolean(activeRowId && activeRowId !== rowId);
+
+  return (
+    <section
+      className={`native-home-insights${isDeemphasized ? " is-deemphasized" : ""}`}
+      data-home-row-id={rowId}
+      aria-labelledby="native-home-insights-title"
+    >
+      <div className="native-home-section-heading">
+        <h2 id="native-home-insights-title">Église et statistiques</h2>
+        <button type="button" onClick={() => navigate("/events")}>Événements</button>
+      </div>
+      <div
+        className="native-home-insights-row"
+        role="region"
+        aria-label="Annonces et statistiques, défilement horizontal"
+        onScroll={handleScroll}
+      >
+        <div className="native-home-quick-track native-home-insights-track">
+          {featuredAnnouncements.length > 0
+            ? featuredAnnouncements.map((announcement, index) => {
+              const speakerImage =
+                getImageUrl(announcement.orateurImage) ||
+                getSpeakerPortrait(announcement.orateur);
+              const title =
+                announcement.title || announcement.titre || "Événement de l’Église";
+
+              return (
+                <button
+                  className={`native-home-insight-announcement${activeRowId === rowId && focusedCardId === `announcement-${announcement.id ?? index}` ? " is-focused" : ""}`}
+                  key={announcement.id ?? `${title}-${index}`}
+                  data-scroll-card={`announcement-${announcement.id ?? index}`}
+                  type="button"
+                  onClick={() => onSelectAnnouncement(announcement)}
+                  aria-label={`Découvrir ${title}`}
+                >
+                  <img
+                    className="native-home-insight-background"
+                    src={getImageUrl(announcement.image) || churchImage}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    onError={(event) => {
+                      event.currentTarget.onerror = null;
+                      event.currentTarget.src = churchImage;
+                    }}
+                  />
+                  <span className="native-home-insight-shade" aria-hidden="true" />
+                  <span className="native-home-insight-copy">
+                    <small>{announcement.type || "ANNONCE EGC"}</small>
+                    <strong>{title}</strong>
+                    <span>
+                      {[
+                        announcement.dateEvent || announcement.date || announcement.freq,
+                        announcement.lieu,
+                      ].filter(Boolean).join(" · ")}
+                    </span>
+                    {announcement.orateur && (
+                      <span className="native-home-insight-speaker-name">
+                        {announcement.orateur}
+                      </span>
+                    )}
+                  </span>
+                  {speakerImage && (
+                    <img
+                      className="native-home-insight-speaker"
+                      src={speakerImage}
+                      alt=""
+                      onError={(event) => {
+                        event.currentTarget.onerror = null;
+                        event.currentTarget.style.display = "none";
+                      }}
+                    />
+                  )}
+                </button>
+              );
+            })
+            : (
+              <button
+                className={`native-home-insight-empty${activeRowId === rowId && focusedCardId === "empty-announcements" ? " is-focused" : ""}`}
+                data-scroll-card="empty-announcements"
+                type="button"
+                onClick={() => navigate("/events")}
+              >
+                <strong>Aucune annonce disponible</strong>
+                <span>Consultez les événements de l’Église.</span>
+              </button>
+            )}
+
+          <button
+            className={`native-home-insight-stat native-home-insight-reading${activeRowId === rowId && focusedCardId === "reading-stat" ? " is-focused" : ""}`}
+            data-scroll-card="reading-stat"
+            type="button"
+            onClick={() => navigate("/PlanDeLecture")}
+            aria-label={readingProgress.loaded
+              ? `Plan de lecture, jour ${readingProgress.day} sur ${readingPlanDayCount}, ${readingPlanProgressLabel} parcourus`
+              : "Chargement de la progression du plan de lecture"}
+          >
+            <span className="native-home-insight-kicker">
+              <WriteOnText text="PLAN DE LECTURE" />
+            </span>
+            <strong>
+              <WriteOnText
+                text={readingProgress.loaded
+                  ? `Jour ${readingProgress.day} / ${readingPlanDayCount}`
+                  : "Chargement…"}
+                delay={140}
+              />
+            </strong>
+            <span
+              className="native-home-insight-progress"
+              role="progressbar"
+              aria-label="Progression du plan de lecture"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={readingProgress.loaded ? Math.round(readingPlanProgress) : 0}
+            >
+              <span style={{ width: `${readingProgress.loaded ? readingPlanProgress : 0}%` }} />
+            </span>
+            <span className="native-home-insight-stat-caption">
+              <WriteOnText
+                text={readingProgress.loaded
+                  ? `${readingPlanProgressLabel} parcourus`
+                  : "Progression en cours de chargement"}
+                delay={360}
+              />
+            </span>
+          </button>
+
+          <button
+            className={`native-home-insight-stat native-home-insight-sharing${activeRowId === rowId && focusedCardId === "sharing-stat" ? " is-focused" : ""}`}
+            data-scroll-card="sharing-stat"
+            type="button"
+            onClick={() => navigate("/invitation")}
+            aria-label={monthlyShareStats.unavailable
+              ? "Statistiques de partage indisponibles"
+              : `${monthlyShareStats.count} partages confirmés ce mois-ci`}
+          >
+            <span className="native-home-insight-kicker">
+              <WriteOnText text="PARTAGE DE L’APPLICATION" />
+            </span>
+            <strong className="native-home-insight-share-count">
+              <WriteOnText
+                text={monthlyShareStats.unavailable ? "—" : monthlyShareStats.count}
+                delay={140}
+              />
+            </strong>
+            <span className="native-home-insight-stat-caption">
+              <WriteOnText
+                text={monthlyShareStats.unavailable
+                  ? "Statistiques indisponibles"
+                  : "partages confirmés ce mois-ci"}
+                delay={360}
+              />
+            </span>
+          </button>
+
+          <button
+          className={`native-home-insight-stat native-home-insight-chapters${activeRowId === rowId && focusedCardId === "chapter-stat" ? " is-focused" : ""}`}
+          data-scroll-card="chapter-stat"
+          type="button"
+          onClick={() => navigate("/bible")}
+          aria-label={completedBibleChapterStats.unavailable
+            ? "Statistiques de lecture biblique indisponibles"
+            : `${completedBibleChapterStats.count} chapitres bibliques lus`}
+          >
+          <span className="native-home-insight-kicker">
+            <WriteOnText text="LECTURE DE LA BIBLE" />
+          </span>
+          <strong className="native-home-insight-chapter-count">
+            <WriteOnText
+              text={completedBibleChapterStats.unavailable
+                ? "—"
+                : completedBibleChapterStats.count}
+              delay={140}
+            />
+          </strong>
+          <span className="native-home-insight-stat-caption">
+            <WriteOnText
+              text={completedBibleChapterStats.unavailable
+                ? "Statistiques indisponibles"
+                : "chapitres bibliques lus"}
+              delay={360}
+            />
+          </span>
+          </button>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -329,20 +681,28 @@ const cacheAnnouncementImages = (announcements) => {
 };
 
 export default function EgliseFoiVictoire() {
-  const { isOnline } = useNetworkStatus();
+  const { isOnline, isReady } = useNetworkStatus();
+  const isNativeApp = Capacitor.isNativePlatform();
   const isRailwayWeb =
     RAILWAY_ADMIN_ENABLED &&
-    !Capacitor.isNativePlatform() &&
-    (window.location.hostname === "railway.app" ||
+    !isNativeApp &&
+    (window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1" ||
+      window.location.hostname === "railway.app" ||
       window.location.hostname.endsWith(".railway.app"));
   const homeFeatures = isRailwayWeb
     ? [...FEATURES, RAILWAY_ADMIN_FEATURE]
     : FEATURES;
-  const [dark, setDark] = useState(() => {
-    const savedTheme = localStorage.getItem("theme");
-    return savedTheme === "dark";
-  });
-  const [themeLoaded, setThemeLoaded] = useState(false);
+  const [dark, setDark] = useState(() =>
+    window.matchMedia("(prefers-color-scheme: dark)").matches,
+  );
+  const [hasReadBibleToday, setHasReadBibleToday] = useState(null);
+  const [localHour, setLocalHour] = useState(() => new Date().getHours());
+  const [localDayKey, setLocalDayKey] = useState(() => getLocalDateKey());
+  const [webMenuOpen, setWebMenuOpen] = useState(false);
+  const [webDropdownOpen, setWebDropdownOpen] = useState("");
+  const [homeSearchTerm, setHomeSearchTerm] = useState("");
+  const [siteHeroFeatureIndex, setSiteHeroFeatureIndex] = useState(0);
   const [carouselSlides, setCarouselSlides] = useState(() => {
     try {
       const cached = JSON.parse(localStorage.getItem("annonces") || "null");
@@ -356,35 +716,134 @@ export default function EgliseFoiVictoire() {
       return [];
     }
   });
+  const [homeAnnouncements, setHomeAnnouncements] = useState(() => {
+    try {
+      const cached = JSON.parse(localStorage.getItem("annonces") || "[]");
+      return Array.isArray(cached) ? cached : [];
+    } catch (error) {
+      console.error("Impossible de lire les annonces de l’accueil en cache :", error);
+      return [];
+    }
+  });
   const [carouselMode, setCarouselMode] = useState("purpose");
   const [selectedAnnouncement, setSelectedAnnouncement] = useState(null);
   const [slide, setSlide] = useState(0);
+  const [nativeCarouselIndex, setNativeCarouselIndex] = useState(0);
+  const [readingProgress, setReadingProgress] = useState({
+    day: 1,
+    morningRead: false,
+    eveningRead: false,
+    loaded: false,
+  });
+  const [monthlyShareStats, setMonthlyShareStats] = useState(loadMonthlyAppShareStats);
+  const [completedBibleChapterStats, setCompletedBibleChapterStats] = useState(
+    { count: 0, unavailable: false },
+  );
+  const [liveStatus, setLiveStatus] = useState(() => {
+    const cachedStatus = readCachedLiveStatus();
+    return cachedStatus || (
+      import.meta.env.VITE_YOUTUBE_VIDEO_ID
+        ? { actif: true, videoId: import.meta.env.VITE_YOUTUBE_VIDEO_ID }
+        : null
+    );
+  });
   const [panelTransitionReady, setPanelTransitionReady] = useState(false);
   const [navVisible, setNavVisible] = useState(true);
   const [activeFeature, setActiveFeature] = useState(null);
+  const [activeHomeRowId, setActiveHomeRowId] = useState("quick-0");
   const lastScrollY = useRef(0);
   const scrollRef = useRef(null);
   const touchStartX = useRef(null);
 
-  useEffect(() => {
-    let active = true;
-    getOfflinePreference("theme")
-      .then((savedTheme) => {
-        if (active && (savedTheme === "dark" || savedTheme === "light")) {
-          setDark(savedTheme === "dark");
-        }
-      })
-      .catch((error) => {
-        console.error("Impossible de charger le thème depuis IndexedDB :", error);
-      })
-      .finally(() => {
-        if (active) setThemeLoaded(true);
-      });
+  const handleHomeRowActivity = useCallback((rowId, isActive) => {
+    if (isActive) setActiveHomeRowId(rowId);
+  }, []);
 
+  useEffect(() => {
+    const colorScheme = window.matchMedia("(prefers-color-scheme: dark)");
+    const updateTheme = (event) => setDark(event.matches);
+    colorScheme.addEventListener("change", updateTheme);
     return () => {
-      active = false;
+      colorScheme.removeEventListener("change", updateTheme);
     };
   }, []);
+
+  const refreshDailyBibleReadStatus = useCallback(() => {
+    if (!isNativeApp) return;
+    try {
+      setHasReadBibleToday(isBibleReadToday());
+    } catch (error) {
+      console.error("Impossible de lire l’état de lecture biblique du jour :", error);
+      setHasReadBibleToday(null);
+    }
+  }, [isNativeApp]);
+
+  useEffect(() => {
+    if (!isNativeApp) return undefined;
+
+    const refreshWhenForegrounded = () => {
+      if (document.visibilityState === "visible") refreshDailyBibleReadStatus();
+    };
+
+    refreshDailyBibleReadStatus();
+    window.addEventListener("focus", refreshWhenForegrounded);
+    window.addEventListener(DAILY_BIBLE_READ_EVENT, refreshDailyBibleReadStatus);
+    document.addEventListener("visibilitychange", refreshWhenForegrounded);
+    return () => {
+      window.removeEventListener("focus", refreshWhenForegrounded);
+      window.removeEventListener(DAILY_BIBLE_READ_EVENT, refreshDailyBibleReadStatus);
+      document.removeEventListener("visibilitychange", refreshWhenForegrounded);
+    };
+  }, [isNativeApp, localDayKey, refreshDailyBibleReadStatus]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const now = new Date();
+      setLocalHour(now.getHours());
+      setLocalDayKey(getLocalDateKey(now));
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const refreshMonthlyShareStats = () => {
+      setMonthlyShareStats(loadMonthlyAppShareStats());
+    };
+    const refreshWhenForegrounded = () => {
+      if (document.visibilityState === "visible") refreshMonthlyShareStats();
+    };
+
+    refreshMonthlyShareStats();
+    window.addEventListener(MONTHLY_APP_SHARE_UPDATED_EVENT, refreshMonthlyShareStats);
+    window.addEventListener("focus", refreshMonthlyShareStats);
+    document.addEventListener("visibilitychange", refreshWhenForegrounded);
+    return () => {
+      window.removeEventListener(MONTHLY_APP_SHARE_UPDATED_EVENT, refreshMonthlyShareStats);
+      window.removeEventListener("focus", refreshMonthlyShareStats);
+      document.removeEventListener("visibilitychange", refreshWhenForegrounded);
+    };
+  }, [localDayKey]);
+
+  useEffect(() => {
+    if (!isNativeApp) return undefined;
+
+    const refreshChapterStats = () => {
+      setCompletedBibleChapterStats(loadCompletedBibleChapterStats());
+    };
+    const refreshWhenForegrounded = () => {
+      if (document.visibilityState === "visible") refreshChapterStats();
+    };
+
+    refreshChapterStats();
+    window.addEventListener(BIBLE_CHAPTER_PROGRESS_UPDATED_EVENT, refreshChapterStats);
+    window.addEventListener("focus", refreshWhenForegrounded);
+    document.addEventListener("visibilitychange", refreshWhenForegrounded);
+    return () => {
+      window.removeEventListener(BIBLE_CHAPTER_PROGRESS_UPDATED_EVENT, refreshChapterStats);
+      window.removeEventListener("focus", refreshWhenForegrounded);
+      document.removeEventListener("visibilitychange", refreshWhenForegrounded);
+    };
+  }, [isNativeApp]);
 
   // ── React Router ──────────────────────────────────────────────────────────
   const navigate = useNavigate();
@@ -434,6 +893,7 @@ useEffect(() => {
        try {
          const cached = await getOfflineData("cache:annonces");
          if (active && !requestController.signal.aborted && Array.isArray(cached)) {
+           setHomeAnnouncements(cached);
            const cachedSlides = cached.filter(
              (announcement) => announcement.showInCarousel === true,
            ).slice(0, MAX_CAROUSEL_SLIDES);
@@ -465,6 +925,7 @@ useEffect(() => {
            dateEvent: announcement.dateEvent ?? announcement.date ?? announcement.freq,
          }));
          if (!active || requestController.signal.aborted) return;
+         setHomeAnnouncements(slides);
          const carouselAnnouncements = slides.filter(
            (announcement) => announcement.showInCarousel === true,
          ).slice(0, MAX_CAROUSEL_SLIDES);
@@ -495,25 +956,122 @@ useEffect(() => {
    }, [isOnline]);
 
   useEffect(() => {
-    if (!themeLoaded) return;
-    localStorage.setItem("theme", dark ? "dark" : "light");
-    setOfflinePreference("theme", dark ? "dark" : "light").catch((error) => {
-      console.error("Impossible d’enregistrer le thème dans IndexedDB :", error);
-    });
+    if (!isNativeApp || location.pathname !== "/") return undefined;
+
+    let active = true;
+    const loadReadingProgress = async () => {
+      let progression = null;
+      try {
+        progression = await getOfflinePreference("plan_lecture_progression");
+      } catch (error) {
+        console.error("Impossible de charger la progression hors ligne :", error);
+      }
+
+      if (typeof progression === "string") {
+        try {
+          progression = JSON.parse(progression);
+        } catch (error) {
+          console.error("La progression de lecture enregistrée est invalide :", error);
+          progression = null;
+        }
+      }
+
+      if (!progression) {
+        try {
+          const database = await import("./services/database.js");
+          progression = await database.getProgression();
+        } catch (error) {
+          console.error("Impossible de charger la progression SQLite :", error);
+        }
+      }
+
+      if (!progression) {
+        try {
+          const savedProgression = localStorage.getItem("plan_lecture_progression");
+          progression = savedProgression ? JSON.parse(savedProgression) : null;
+        } catch (error) {
+          console.error("Impossible de lire la progression locale :", error);
+        }
+      }
+
+      if (!active) return;
+      setReadingProgress({
+        day: Number(progression?.jourActuel ?? progression?.jour_actuel) || 1,
+        morningRead: Boolean(progression?.matinLu ?? progression?.matin_lu),
+        eveningRead: Boolean(progression?.soirLu ?? progression?.soir_lu),
+        loaded: true,
+      });
+    };
+
+    const refreshWhenForegrounded = () => {
+      if (document.visibilityState === "visible") void loadReadingProgress();
+    };
+
+    void loadReadingProgress();
+    window.addEventListener("focus", refreshWhenForegrounded);
+    document.addEventListener("visibilitychange", refreshWhenForegrounded);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refreshWhenForegrounded);
+      document.removeEventListener("visibilitychange", refreshWhenForegrounded);
+    };
+  }, [isNativeApp, location.pathname]);
+
+  useEffect(() => {
+    if (!isNativeApp || !isOnline || location.pathname !== "/") return undefined;
+
+    let active = true;
+    const controller = new AbortController();
+    const loadLiveStatus = async () => {
+      try {
+        const status = await fetchLiveStatus(controller.signal);
+        if (!active) return;
+        setLiveStatus(status);
+        try {
+          localStorage.setItem(LIVE_CACHE_KEY, JSON.stringify(status));
+        } catch (error) {
+          console.error("Impossible d’enregistrer le statut du direct en cache :", error);
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          console.error("Impossible de charger le statut du direct sur l’accueil :", error);
+        }
+      }
+    };
+    const refreshWhenForegrounded = () => {
+      if (document.visibilityState === "visible") void loadLiveStatus();
+    };
+    const refreshInterval = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadLiveStatus();
+    }, 60_000);
+
+    void loadLiveStatus();
+    window.addEventListener("focus", refreshWhenForegrounded);
+    document.addEventListener("visibilitychange", refreshWhenForegrounded);
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearInterval(refreshInterval);
+      window.removeEventListener("focus", refreshWhenForegrounded);
+      document.removeEventListener("visibilitychange", refreshWhenForegrounded);
+    };
+  }, [isNativeApp, isOnline, location.pathname]);
+
+  useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
-  }, [dark, themeLoaded]);
+  }, [dark]);
 
   // Palette
   const C = {
-    bg: dark ? "#101722" : "#f5f5f7",
+    bg: dark ? "#101722" : isNativeApp ? "#f5f5f7" : "#f7f6f2",
     card: dark ? "#1b2636" : "#ffffff",
-    cardAlt: dark ? "#263448" : "#f5f5f7",
+    cardAlt: dark ? "#263448" : isNativeApp ? "#f5f5f7" : "#f0eee8",
     primary: dark ? "#244b78" : "#173b70",
     accent: dark ? "#e5c978" : "#c9a84c",
     accentTeal: dark ? "#7ccfc1" : "#173b70",
-    text: dark ? "#f3f6fb" : "#173b70",
-    textSub: dark ? "#c0cad8" : "#6e6e73",
-    border: dark ? "#35445a" : "#d2d2d7",
+    text: dark ? "#f3f6fb" : isNativeApp ? "#173b70" : "#263244",
+    textSub: dark ? "#c0cad8" : isNativeApp ? "#6e6e73" : "#687386",
+    border: dark ? "#35445a" : isNativeApp ? "#d2d2d7" : "#e5e3dd",
     navBg: dark ? "#141f2e" : "#ffffff",
   };
 
@@ -526,6 +1084,108 @@ useEffect(() => {
   const activeCarouselSlideIndex = slide % carouselSlideCount;
   const activePlatformDemo = isPurposeMode ? PLATFORM_DEMOS[activeCarouselSlideIndex] : null;
   const activeAnnouncement = isPurposeMode ? null : visibleSlides[activeCarouselSlideIndex];
+  const activeAnnouncementSpeakerPortrait = activeAnnouncement?.orateurImage
+    ? ""
+    : getSpeakerPortrait(activeAnnouncement?.orateur);
+  const activeAnnouncementSpeakerImage =
+    getImageUrl(activeAnnouncement?.orateurImage) || activeAnnouncementSpeakerPortrait;
+  const hasStartedReadingPlan =
+    Number(readingProgress.day) > 1 || readingProgress.morningRead || readingProgress.eveningRead;
+  const showBibleReminder = isNativeApp && localHour >= 7 && hasReadBibleToday === false;
+  const nativeCarouselSlides = [
+    { id: hasStartedReadingPlan ? "reading-progress" : "reading-welcome", type: "reading" },
+    ...(showBibleReminder
+      ? [
+        { id: "daily-bible-reminder", type: "bible-reminder" },
+        { id: "daily-bible-verse", type: "bible-verse" },
+      ]
+      : []),
+    ...(isReady && !isOnline ? [{ id: "offline-notice", type: "offline" }] : []),
+    ...(isOnline && liveStatus?.actif ? [{ id: "live-broadcast", type: "live" }] : []),
+    ...visibleSlides.map((announcement, index) => ({
+      id: `announcement-${announcement.id ?? index}`,
+      type: "announcement",
+      announcement,
+    })),
+  ];
+  const offlineSlideIndex = nativeCarouselSlides.findIndex(({ type }) => type === "offline");
+  useEffect(() => {
+    if (!isNativeApp || location.pathname !== "/" || !isReady || isOnline || offlineSlideIndex < 0) return;
+    setNativeCarouselIndex(offlineSlideIndex);
+  }, [isNativeApp, isReady, isOnline, location.pathname, offlineSlideIndex]);
+
+  const activeNativeCarouselIndex = nativeCarouselIndex % nativeCarouselSlides.length;
+  const activeNativeCarouselSlide = nativeCarouselSlides[activeNativeCarouselIndex];
+  useEffect(() => {
+    if (!isNativeApp || location.pathname !== "/" || nativeCarouselSlides.length < 2) {
+      return undefined;
+    }
+
+    const timer = window.setTimeout(() => {
+      setNativeCarouselIndex((index) => (index + 1) % nativeCarouselSlides.length);
+    }, 7000);
+    return () => window.clearTimeout(timer);
+  }, [activeNativeCarouselIndex, isNativeApp, location.pathname, nativeCarouselSlides.length]);
+
+  const activeNativeIsLive = activeNativeCarouselSlide.type === "live";
+  const activeNativeIsOffline = activeNativeCarouselSlide.type === "offline";
+  const activeNativeIsBibleReminder = activeNativeCarouselSlide.type === "bible-reminder";
+  const activeNativeIsBibleVerse = activeNativeCarouselSlide.type === "bible-verse";
+  const activeNativeAnnouncement =
+    activeNativeCarouselSlide.type === "announcement"
+      ? activeNativeCarouselSlide.announcement
+      : null;
+  const activeNativeSpeakerImage =
+    getImageUrl(activeNativeAnnouncement?.orateurImage) ||
+    getSpeakerPortrait(activeNativeAnnouncement?.orateur);
+  const nativePlanDayCount = readingPlan.length;
+  const nativePlanProgress = nativePlanDayCount
+    ? Math.min(
+        100,
+        ((Math.min(Math.max(1, Number(readingProgress.day) || 1), readingPlan.length) - 1 +
+          (Number(readingProgress.morningRead) + Number(readingProgress.eveningRead)) / 2) /
+          readingPlan.length) *
+          100,
+      )
+    : 0;
+  const nativePlanProgressLabel = `${nativePlanProgress.toFixed(1).replace(".", ",")} %`;
+  const nativeCarouselImage = activeNativeAnnouncement
+    ? getImageUrl(activeNativeAnnouncement.image) || churchImage
+    : homeHeroImage;
+  const nativeCarouselLink = activeNativeAnnouncement
+    ? "/events"
+    : activeNativeIsLive
+      ? "/live"
+      : activeNativeIsBibleReminder || activeNativeIsBibleVerse
+        ? "/LectureBible"
+        : "/PlanDeLecture";
+  const nativeAnnouncementTitle = activeNativeAnnouncement
+    ? activeNativeAnnouncement.title ||
+      activeNativeAnnouncement.titre ||
+      "Événement EGC"
+    : "";
+  const nativeAnnouncementMeta = activeNativeAnnouncement
+    ? [
+      activeNativeAnnouncement.dateEvent ||
+        activeNativeAnnouncement.date ||
+        activeNativeAnnouncement.freq,
+      activeNativeAnnouncement.lieu,
+    ].filter(Boolean).join(" · ")
+    : "";
+  useEffect(() => {
+    if (
+      isNativeApp ||
+      location.pathname !== "/" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return undefined;
+    }
+
+    const timer = window.setInterval(() => {
+      setSiteHeroFeatureIndex((current) => (current + 1) % SITE_HERO_FEATURES.length);
+    }, 4200);
+    return () => window.clearInterval(timer);
+  }, [isNativeApp, location.pathname]);
 
   useEffect(() => {
     setPanelTransitionReady(false);
@@ -536,21 +1196,70 @@ useEffect(() => {
   // Auto-advance carousel
 
   useEffect(() => {
-    if (carouselSlideCount <= 1) return undefined;
+    if (isNativeApp || carouselSlideCount <= 1) return undefined;
     const t = setInterval(
       () => setSlide((current) => (current + 1) % carouselSlideCount),
       5000
     );
     return () => clearInterval(t);
-  }, [carouselMode, carouselSlideCount]);
+  }, [carouselMode, carouselSlideCount, isNativeApp]);
+
+  const updateActiveHomeRow = useCallback((scrollElement) => {
+    if (!isNativeApp || location.pathname !== "/") return;
+    const rows = scrollElement.querySelectorAll("[data-home-row-id]");
+    if (rows.length === 0) return;
+    if (scrollElement.scrollTop <= 1) {
+      setActiveHomeRowId("quick-0");
+      return;
+    }
+
+    const viewport = scrollElement.getBoundingClientRect();
+    const viewportBottom = viewport.top + scrollElement.clientHeight;
+    const viewportCenter = viewport.top + scrollElement.clientHeight / 2;
+    let activeRowId = null;
+    let greatestVisibility = -1;
+    let closestCenterDistance = Number.POSITIVE_INFINITY;
+
+    rows.forEach((row) => {
+      const bounds = row.getBoundingClientRect();
+      const visibleHeight = Math.max(
+        0,
+        Math.min(bounds.bottom, viewportBottom) - Math.max(bounds.top, viewport.top),
+      );
+      if (visibleHeight === 0) return;
+
+      const visibility = visibleHeight / Math.max(bounds.height, 1);
+      const centerDistance = Math.abs(bounds.top + bounds.height / 2 - viewportCenter);
+      if (
+        visibility > greatestVisibility + 0.02 ||
+        (Math.abs(visibility - greatestVisibility) <= 0.02 &&
+          centerDistance < closestCenterDistance)
+      ) {
+        activeRowId = row.dataset.homeRowId;
+        greatestVisibility = visibility;
+        closestCenterDistance = centerDistance;
+      }
+    });
+
+    if (activeRowId) setActiveHomeRowId(activeRowId);
+  }, [isNativeApp, location.pathname]);
+
+  useEffect(() => {
+    if (isNativeApp && location.pathname === "/" && scrollRef.current) {
+      updateActiveHomeRow(scrollRef.current);
+    }
+  }, [isNativeApp, location.pathname, updateActiveHomeRow]);
 
   // Hide/show nav on scroll
   const handleScroll = useCallback((e) => {
-    const y = e.target.scrollTop;
+    const scrollElement = e.currentTarget;
+    const y = scrollElement.scrollTop;
     if (y > lastScrollY.current + 8) setNavVisible(false);
     else if (y < lastScrollY.current - 8) setNavVisible(true);
     lastScrollY.current = y;
-  }, []);
+
+    if (e.target === scrollElement) updateActiveHomeRow(scrollElement);
+  }, [updateActiveHomeRow]);
 
   // Touch swipe carousel
   const onTouchStart = (e) => {
@@ -559,11 +1268,14 @@ useEffect(() => {
   const onTouchEnd = (e) => {
     if (touchStartX.current === null) return;
     const diff = touchStartX.current - e.changedTouches[0].clientX;
-    if (Math.abs(diff) > 40 && carouselSlideCount > 1)
-      setSlide((s) =>
+    if (
+      Math.abs(diff) > 40 &&
+      nativeCarouselSlides.length > 1
+    )
+      setNativeCarouselIndex((s) =>
         diff > 0
-          ? (s + 1) % carouselSlideCount
-          : (s - 1 + carouselSlideCount) % carouselSlideCount
+          ? (s + 1) % nativeCarouselSlides.length
+          : (s - 1 + nativeCarouselSlides.length) % nativeCarouselSlides.length
       );
     touchStartX.current = null;
   };
@@ -573,7 +1285,532 @@ useEffect(() => {
   const goTo = (id) => navigate(id === "home" ? "/" : `/${id}`);
 
   const renderHome = () => (
-    <div className="home-dashboard">
+    <div className="home-dashboard egc-site-dashboard">
+      <header className="egc-site-masthead">
+        <div className="egc-site-topbar">
+          <span>Église Glorieuse du Christ · Brazzaville</span>
+          <div>
+            <a href="mailto:contact@egliseglorieuse.cd">contact@egliseglorieuse.cd</a>
+            <a href="tel:+242067527474">+242 06 752 74 74</a>
+          </div>
+        </div>
+        <div className="egc-site-navbar">
+          <Link to="/" className="egc-site-brand" aria-label="EGC — accueil">
+            <img src={logo} alt="" />
+            <span>
+              <strong>EGC</strong>
+              <small>Église Glorieuse du Christ</small>
+            </span>
+          </Link>
+          <nav className="egc-site-primary-nav" aria-label="Navigation principale">
+            {[
+              ["Accueil", "/"],
+              ["L’Église", "/about"],
+              ["Communauté", "/impact-groups"],
+              ["Ressources", "/bible"],
+              ["Actualités", "/events"],
+              ["Direct", "/live"],
+            ].map(([label, path]) => (
+              <Link
+                key={path}
+                to={path}
+                className={location.pathname === path ? "is-current" : ""}
+                aria-current={location.pathname === path ? "page" : undefined}
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
+          <div className="egc-site-nav-actions">
+            <button type="button" className="egc-site-donate" onClick={() => navigate("/give")}>
+              Faire un don
+              <Icon name="chevronRight" size={15} color="currentColor" />
+            </button>
+            <button
+              type="button"
+              className={`egc-site-menu-toggle${webMenuOpen ? " is-open" : ""}`}
+              aria-label={webMenuOpen ? "Fermer le menu" : "Ouvrir le menu"}
+              aria-expanded={webMenuOpen}
+              onClick={() => setWebMenuOpen((open) => !open)}
+            >
+              <span />
+              <span />
+              <span />
+            </button>
+          </div>
+        </div>
+        {webMenuOpen && (
+          <nav className="egc-site-mobile-nav" aria-label="Menu principal">
+            {[
+              ["Accueil", "/"],
+              ["L’Église", "/about"],
+              ["Communauté", "/impact-groups"],
+              ["Demande de prière", "/prayer"],
+              ["Lire la Bible", "/bible"],
+              ["Formations", "/formations"],
+              ["Actualités", "/events"],
+              ["Suivre le direct", "/live"],
+              ["Faire un don", "/give"],
+            ].map(([label, path]) => (
+              <Link key={path} to={path} onClick={() => setWebMenuOpen(false)}>
+                {label}
+              </Link>
+            ))}
+          </nav>
+        )}
+      </header>
+
+      <section className="egc-site-hero" aria-label="Bienvenue à l’Église Glorieuse du Christ">
+        <div className="egc-site-hero-content">
+          <span>ÉGLISE GLORIEUSE DU CHRIST · BRAZZAVILLE</span>
+          <h1>
+            Une famille de foi,
+            <em>pour grandir ensemble</em>
+          </h1>
+          <div className="egc-site-hero-focus">
+            <span>À découvrir :</span>
+            <strong
+              key={SITE_HERO_FEATURES[siteHeroFeatureIndex]}
+              className="egc-site-hero-rotating-copy"
+              aria-live="off"
+            >
+              {SITE_HERO_FEATURES[siteHeroFeatureIndex]}
+            </strong>
+          </div>
+          <p>
+            Une famille de foi, de communion et de service. Retrouvez les cultes,
+            les ressources bibliques et la vie de l’Église Glorieuse du Christ.
+          </p>
+          <div className="egc-site-hero-actions">
+            <button type="button" onClick={() => navigate("/visiteurs")}>
+              Planifier votre visite
+              <Icon name="chevronRight" size={16} color="currentColor" />
+            </button>
+            <button type="button" onClick={() => navigate("/live")}>
+              Suivre le direct
+            </button>
+          </div>
+          <form
+            className="egc-hero-search"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              navigate(`/search?q=${encodeURIComponent(homeSearchTerm.trim())}`);
+            }}
+          >
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#687386"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-4-4" />
+            </svg>
+            <input
+              type="search"
+              aria-label="Rechercher dans les ressources EGC"
+              placeholder="Rechercher une ressource…"
+              value={homeSearchTerm}
+              onChange={(event) => setHomeSearchTerm(event.target.value)}
+            />
+            <button type="submit">Rechercher</button>
+          </form>
+        </div>
+        <EgcHeroVideo />
+      </section>
+
+      <section className="egc-site-finder" aria-label="Trouver une ressource de l’Église">
+        <span className="egc-finder-trending">Explorer rapidement</span>
+        <div className="egc-finder-tags">
+          {[
+            ["Culte du dimanche", "/events"],
+            ["Prière", "/prayer"],
+            ["Lire la Bible", "/bible"],
+            ["Trouver une assemblée", "/localisation"],
+            ["Faire un don", "/give"],
+          ].map(([label, path]) => (
+            <button key={label} type="button" onClick={() => navigate(path)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="egc-popular" aria-label="Services populaires">
+        <div className="egc-site-heading">
+          <div>
+            <span>GRANDIR DANS LA FOI</span>
+            <h2>Les services EGC à portée de main</h2>
+          </div>
+          <button type="button" onClick={() => navigate("/about")}>
+            Découvrir l’Église <Icon name="chevronRight" size={16} color="#c9a84c" />
+          </button>
+        </div>
+        <div className="egc-service-grid">
+          {PLATFORM_DEMOS.slice(0, 3).map((demo, index) => {
+            const ServiceLink = demo.href ? "a" : Link;
+            const serviceLinkProps = demo.href ? { href: demo.href } : { to: demo.path };
+            return (
+              <ServiceLink
+                key={demo.id}
+                {...serviceLinkProps}
+                className={`egc-service-card is-${index + 1}`}
+                aria-label={`${demo.promoTitle || demo.title} — ${demo.promoActionLabel || demo.actionLabel}`}
+              >
+                <span className="egc-service-icon">
+                  <Icon name={demo.icon} size={22} color="currentColor" />
+                </span>
+                <span className="egc-service-eyebrow">{demo.eyebrow}</span>
+                <strong>{demo.promoTitle || demo.title}</strong>
+                <span className="egc-service-description">
+                  {demo.promoDescription || demo.description}
+                </span>
+                <span className="egc-service-action">
+                  {demo.promoActionLabel || demo.actionLabel}
+                  <Icon name="chevronRight" size={16} color="currentColor" />
+                </span>
+              </ServiceLink>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="egc-why egc-site-about" aria-label="À propos de l’Église">
+        <img
+          className="egc-site-about-background"
+          src={churchImage}
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          decoding="async"
+        />
+        <div className="egc-site-about-gallery">
+          <div className="egc-site-about-stat">
+            <strong>{NATIVE_HOME_ACTIONS.length}</strong>
+            <span>rubriques pour rester connecté à l’Église</span>
+          </div>
+        </div>
+        <div className="egc-site-about-copy">
+          <span>QUI SOMMES-NOUS ?</span>
+          <h2>Une Église qui rassemble et fait grandir</h2>
+          <p>
+            L’Église Glorieuse du Christ vous accompagne dans votre marche avec Dieu,
+            à travers la Parole, la prière et une communauté qui avance ensemble.
+          </p>
+          <div className="egc-site-about-values">
+            {[
+              ["Foi", "Grandir dans la Parole de Dieu"],
+              ["Communion", "Avancer ensemble comme une famille"],
+              ["Service", "Mettre ses dons au service des autres"],
+            ].map(([title, description]) => (
+              <article key={title}>
+                <span aria-hidden="true">✓</span>
+                <div>
+                  <strong>{title}</strong>
+                  <small>{description}</small>
+                </div>
+              </article>
+            ))}
+          </div>
+          <button type="button" onClick={() => navigate("/about")}>
+            En savoir plus
+            <Icon name="chevronRight" size={16} color="currentColor" />
+          </button>
+        </div>
+      </section>
+
+      {isNativeApp && (
+        <section className="native-home" aria-label="Accueil EGC">
+          <section
+            className="native-home-hero"
+            aria-label="Découvrir les fonctions EGC"
+            aria-roledescription="carrousel"
+            onTouchStart={onTouchStart}
+            onTouchEnd={onTouchEnd}
+          >
+            <Link
+              to={nativeCarouselLink}
+              className="native-home-carousel-link"
+            >
+              <img
+                key={activeNativeCarouselSlide.id}
+                className="native-home-slide-image is-entering"
+                src={nativeCarouselImage}
+                alt=""
+                onError={(event) => {
+                  event.currentTarget.onerror = null;
+                  event.currentTarget.src = churchImage;
+                }}
+              />
+              <span
+                className={`native-home-slide-shade ${activeNativeIsOffline ? "is-offline" : activeNativeIsLive ? "is-live" : activeNativeIsBibleReminder ? "is-bible-reminder" : activeNativeIsBibleVerse ? "is-bible-verse" : activeNativeAnnouncement ? "is-announcement" : "is-reading"}`}
+                aria-hidden="true"
+              />
+              {activeNativeSpeakerImage && (
+                <img
+                  className="native-home-speaker-portrait"
+                  src={activeNativeSpeakerImage}
+                  alt=""
+                />
+              )}
+              <div
+                key={`content-${activeNativeCarouselSlide.id}`}
+                className={`native-home-slide-content${activeNativeAnnouncement ? " is-announcement" : ""}${activeNativeSpeakerImage ? " has-speaker-portrait" : ""}${activeNativeIsLive ? " is-live" : ""}${activeNativeIsOffline ? " is-offline" : ""}${activeNativeIsBibleReminder ? " is-bible-reminder" : ""}${activeNativeIsBibleVerse ? " is-bible-verse" : ""}${!activeNativeAnnouncement ? " is-full-copy" : ""}`}
+                aria-live="polite"
+              >
+                {activeNativeIsBibleReminder ? (
+                  <div className="native-home-bible-reminder-panel">
+                    <span className="native-home-slide-kicker">
+                      <WriteOnText text="RAPPEL DE LA PAROLE" />
+                    </span>
+                    <h2>
+                      <WriteOnText text="Ne commence jamais ta journée sans Dieu" delay={120} />
+                    </h2>
+                    <p>
+                      <WriteOnText text="Tu n’as pas encore ouvert ta Bible aujourd’hui." delay={620} />
+                    </p>
+                    <span className="native-home-reading-cta">
+                      <WriteOnText text="Lire la Bible" delay={900} />
+                      <Icon name="chevronRight" size={16} />
+                    </span>
+                  </div>
+                ) : activeNativeIsBibleVerse ? (
+                  <div className="native-home-bible-verse-panel">
+                    <span className="native-home-slide-kicker">
+                      <WriteOnText text="JOSUÉ 1:8" />
+                    </span>
+                    <blockquote>
+                      <WriteOnText text={JOSHUA_1_8_TEXT} delay={160} />
+                    </blockquote>
+                    <span className="native-home-reading-cta">
+                      <WriteOnText text="Lire ce passage" delay={1900} />
+                      <Icon name="chevronRight" size={16} />
+                    </span>
+                  </div>
+                ) : activeNativeIsLive ? (
+                  <div className="native-home-live-panel">
+                    <span className="native-home-live-label">
+                      <span className="native-home-live-dot" aria-hidden="true" />
+                      <WriteOnText text="DIRECT EN COURS" delay={160} />
+                    </span>
+                    <h2>
+                      <WriteOnText text="Rejoignez le direct de l’Église" delay={160} />
+                    </h2>
+                    <p>
+                      <WriteOnText
+                        text="Le culte est en cours. Retrouvez-nous en ligne maintenant."
+                        delay={660}
+                      />
+                    </p>
+                    <span className="native-home-reading-cta">
+                      <WriteOnText text="Regarder le direct" delay={1500} />
+                      <Icon name="chevronRight" size={16} />
+                    </span>
+                  </div>
+                ) : activeNativeIsOffline ? (
+                  <div className="native-home-offline-panel">
+                    <span className="native-home-slide-kicker">
+                      <WriteOnText text="CONNEXION INTERROMPUE" />
+                    </span>
+                    <h2 aria-label="Vous êtes hors ligne">
+                      <WriteOnText text="Vous êtes hors ligne" delay={120} />
+                    </h2>
+                    <p aria-label="Les lectures et les contenus restent toujours disponibles.">
+                      <WriteOnText
+                        text="Les lectures et les contenus restent toujours disponibles."
+                        delay={620}
+                      />
+                    </p>
+                    <span className="native-home-offline-cta">
+                      <WriteOnText text="Continuez votre lecture sereinement" delay={1300} />
+                    </span>
+                    <span className="native-home-offline-plane-track" aria-hidden="true">
+                      <svg className="native-home-offline-plane" viewBox="0 0 64 64">
+                        <defs>
+                          <linearGradient id="offline-plane-gradient" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0" stopColor="#ffffff" />
+                            <stop offset="1" stopColor="#a9d8ff" />
+                          </linearGradient>
+                        </defs>
+                        <path
+                          d="m31 5 5 2 4 20 17 10v5L40 38l-1 14 5 4v3l-9-3-9 3v-3l5-4-1-14-17 4v-5l17-10 4-20Z"
+                          transform="translate(2 2)"
+                          fill="rgba(5, 25, 72, 0.42)"
+                        />
+                        <path
+                          d="m31 5 5 2 4 20 17 10v5L40 38l-1 14 5 4v3l-9-3-9 3v-3l5-4-1-14-17 4v-5l17-10 4-20Z"
+                          fill="url(#offline-plane-gradient)"
+                        />
+                      </svg>
+                    </span>
+                  </div>
+                ) : activeNativeAnnouncement ? (
+                  <>
+                    <span className="native-home-slide-kicker">
+                      <WriteOnText text="ACTUALITÉ DE L’ÉGLISE" />
+                    </span>
+                    <h2>
+                      <WriteOnText text={nativeAnnouncementTitle} delay={120} />
+                    </h2>
+                    <p className="native-home-slide-meta">
+                      <WriteOnText text={nativeAnnouncementMeta} delay={500} />
+                    </p>
+                    <div className="native-home-announcement-footer">
+                      {activeNativeAnnouncement.orateur && (
+                        <span className="native-home-slide-speaker">
+                          {!activeNativeSpeakerImage && (
+                            <span className="native-home-slide-speaker-initial" aria-hidden="true">
+                              {activeNativeAnnouncement.orateur.trim().charAt(0).toUpperCase()}
+                            </span>
+                          )}
+                          <span>
+                            <small><WriteOnText text="ORATEUR" delay={650} /></small>
+                            <strong>
+                              <WriteOnText text={activeNativeAnnouncement.orateur} delay={700} />
+                            </strong>
+                          </span>
+                        </span>
+                      )}
+                      <span className="native-home-slide-category">
+                        <WriteOnText text={activeNativeAnnouncement.type || "Annonce"} delay={850} />
+                      </span>
+                    </div>
+                  </>
+                ) : hasStartedReadingPlan ? (
+                  <>
+                    <span className="native-home-slide-kicker">
+                      <WriteOnText text="VOTRE PARCOURS BIBLIQUE" />
+                    </span>
+                    <div className="native-home-reading-heading">
+                      <h2>
+                        <WriteOnText text="Votre progression du plan de lecture" delay={120} />
+                      </h2>
+                    </div>
+                    <p className="native-home-reading-summary">
+                      <WriteOnText
+                        text="Continuez votre parcours dans la Parole de Dieu."
+                        delay={620}
+                      />
+                    </p>
+                    <div className="native-home-reading-progress-summary">
+                      <span>
+                        <WriteOnText text="Progression accomplie" delay={850} />
+                      </span>
+                      <strong className="native-home-progress-value">
+                        <WriteOnText text={nativePlanProgressLabel} delay={1050} />
+                      </strong>
+                    </div>
+                    <div
+                      className="native-home-reading-progress"
+                      role="progressbar"
+                      aria-label="Progression du plan de lecture"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={readingProgress.loaded ? Math.round(nativePlanProgress) : 0}
+                    >
+                      <span
+                        style={{
+                          width: `${readingProgress.loaded ? nativePlanProgress : 0}%`,
+                        }}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <div className="native-home-welcome">
+                    <span className="native-home-slide-kicker">
+                      <WriteOnText text="HEUREUX DE VOUS ACCUEILLIR" />
+                    </span>
+                    <h2 className="native-home-welcome-title">
+                      <WriteOnText
+                        text={"Bonjour et bienvenue à\nl’Église Glorieuse du Christ"}
+                        delay={80}
+                      />
+                    </h2>
+                    <p className="native-home-welcome-copy">
+                      <WriteOnText
+                        text="Vous pouvez accéder au plan de lecture de l’Église en cliquant juste ici."
+                        delay={1050}
+                      />
+                    </p>
+                    <span className="native-home-reading-cta">
+                      <WriteOnText text="Ouvrir le plan de lecture" delay={2100} />
+                      <Icon name="chevronRight" size={16} />
+                    </span>
+                  </div>
+                )}
+              </div>
+              <img className="native-home-logo" src={logo} alt="" />
+            </Link>
+            <div className="native-home-carousel-dots" aria-label="Choisir une diapositive">
+              {nativeCarouselSlides.map((nativeSlide, index) => (
+                <button
+                  key={nativeSlide.id}
+                  type="button"
+                  aria-label={
+                    nativeSlide.type === "announcement"
+                      ? `Afficher l’annonce ${index + 1}`
+                      : nativeSlide.type === "live"
+                        ? "Afficher le direct en cours"
+                        : nativeSlide.type === "offline"
+                          ? "Afficher le message hors ligne"
+                          : nativeSlide.type === "bible-reminder"
+                            ? "Afficher le rappel de lecture biblique"
+                            : nativeSlide.type === "bible-verse"
+                              ? "Afficher Josué 1:8"
+                          : nativeSlide.id === "reading-welcome"
+                            ? "Afficher le message de bienvenue"
+                            : "Afficher votre progression du plan de lecture"
+                  }
+                  aria-current={index === activeNativeCarouselIndex}
+                  className={index === activeNativeCarouselIndex ? "is-active" : ""}
+                  onClick={() => setNativeCarouselIndex(index)}
+                />
+              ))}
+            </div>
+          </section>
+
+          <section className="native-home-quick" aria-labelledby="native-home-quick-title">
+            <div className="native-home-section-heading">
+              <h2 id="native-home-quick-title">Rubriques</h2>
+            </div>
+            <div className="native-home-quick-grid">
+              <NativeHomeQuickRow
+                actions={NATIVE_HOME_ACTIONS.slice(0, 6)}
+                rowIndex={0}
+                navigate={navigate}
+                activeRowId={activeHomeRowId}
+                onRowActivity={handleHomeRowActivity}
+              />
+              <NativeHomeInsightsRow
+                announcements={homeAnnouncements}
+                readingProgress={readingProgress}
+                readingPlanDayCount={nativePlanDayCount}
+                readingPlanProgress={nativePlanProgress}
+                readingPlanProgressLabel={nativePlanProgressLabel}
+                monthlyShareStats={monthlyShareStats}
+                completedBibleChapterStats={completedBibleChapterStats}
+                navigate={navigate}
+                onSelectAnnouncement={setSelectedAnnouncement}
+                activeRowId={activeHomeRowId}
+                onRowActivity={handleHomeRowActivity}
+              />
+              <NativeHomeQuickRow
+                actions={NATIVE_HOME_ACTIONS.slice(6)}
+                rowIndex={1}
+                navigate={navigate}
+                activeRowId={activeHomeRowId}
+                onRowActivity={handleHomeRowActivity}
+              />
+            </div>
+          </section>
+        </section>
+      )}
+
       <section className="home-welcome" aria-label="Église Glorieuse du Christ">
         <img className="home-welcome-logo" src={logo} alt="Logo EGC" />
         <div className="home-welcome-copy">
@@ -686,9 +1923,9 @@ useEffect(() => {
               </p>
               {activeAnnouncement.orateur && (
                 <div className="home-hero-speaker">
-                  {activeAnnouncement.orateurImage ? (
+                  {activeAnnouncementSpeakerImage ? (
                     <img
-                      src={getImageUrl(activeAnnouncement.orateurImage)}
+                      src={activeAnnouncementSpeakerImage}
                       alt=""
                       onError={(event) => {
                         event.currentTarget.onerror = null;
@@ -731,7 +1968,9 @@ useEffect(() => {
             <span className="home-hero-empty-icon" aria-hidden="true">
               <Icon name="calendar" size={27} color="#f0d68e" />
             </span>
-            <span className="home-hero-intro-eyebrow">LES NOUVELLES DE L’ÉGLISE</span>
+            <span className="home-hero-intro-eyebrow">
+              LES NOUVELLES DE L’ÉGLISE
+            </span>
             <h2>Les prochaines annonces arrivent ici</h2>
             <p>Les annonces publiées et sélectionnées dans l’administration apparaîtront dans ce carrousel.</p>
             <button
@@ -789,6 +2028,37 @@ useEffect(() => {
             « Vous serez mes témoins à Jérusalem, dans toute la Judée, dans la
             Samarie, et jusqu’aux extrémités de la terre. »
           </p>
+        </div>
+      </section>
+
+      <section className="home-community" aria-label="Rejoindre l’Église">
+        <img
+          className="home-community-image"
+          src={churchImage}
+          alt="Assemblée de l’Église Glorieuse du Christ"
+          onError={(event) => {
+            event.currentTarget.onerror = null;
+            event.currentTarget.src = imageLocal;
+          }}
+        />
+        <div className="home-community-shade" aria-hidden="true" />
+        <div className="home-community-content">
+          <span className="home-eyebrow">UNE COMMUNAUTÉ PRÈS DE VOUS</span>
+          <h2>Une famille, une mission</h2>
+          <p>
+            Retrouvez une assemblée, suivez les cultes en direct et grandissez
+            ensemble dans la Parole de Dieu.
+          </p>
+          <div className="home-community-actions">
+            <button type="button" onClick={() => navigate("/localisation")}>
+              <Icon name="location" size={17} color="#17233b" />
+              Trouver une assemblée
+            </button>
+            <button type="button" onClick={() => navigate("/live")}>
+              <Icon name="media" size={17} color="#fff" />
+              Suivre le direct
+            </button>
+          </div>
         </div>
       </section>
 
@@ -886,7 +2156,57 @@ useEffect(() => {
           <p className="home-news-empty">Les actualités de l’église apparaîtront ici.</p>
         )}
       </section>
-      <Footer dark={dark} />
+      {!isNativeApp && (
+        <>
+          <section className="home-section home-donation-section" aria-labelledby="home-donation-title">
+            <div className="home-section-heading">
+              <div>
+                <span className="home-eyebrow">SOUTENIR L’ÉGLISE</span>
+                <h2 id="home-donation-title">Faire un don</h2>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="home-donation-banner-link"
+              onClick={() => navigate("/give")}
+              aria-label="Faire un don à l’Église Glorieuse du Christ"
+            >
+              <img
+                className="home-donation-banner"
+                src={donationBanner}
+                alt=""
+                loading="lazy"
+              />
+              <span className="home-donation-banner-message" aria-hidden="true">
+                <span>Faites un don</span>
+                <span>à l’Église Glorieuse du Christ</span>
+                <span>Soutenez l’œuvre de Dieu</span>
+              </span>
+            </button>
+            <div className="home-donation-copy">
+              <p>Votre générosité soutient la mission et les activités de l’Église Glorieuse du Christ.</p>
+              <button type="button" onClick={() => navigate("/give")}>
+                Découvrir les moyens de don
+                <Icon name="chevronRight" size={17} color="currentColor" />
+              </button>
+            </div>
+          </section>
+          <section className="home-section home-service-invitation" aria-labelledby="home-service-title">
+            <Link to="/formations" className="home-service-image">
+              <img
+                className="home-service-photo"
+                src={joinServiceImage}
+                alt=""
+                loading="lazy"
+              />
+              <h2 id="home-service-title" className="home-service-message">
+                Rejoignez un service de l’Église Glorieuse du Christ
+              </h2>
+            </Link>
+          </section>
+        </>
+      )}
+      <Footer dark={false} />
       {selectedAnnouncement && (
         <AnnouncementDetails
           announcement={selectedAnnouncement}
@@ -899,7 +2219,7 @@ useEffect(() => {
 
   return (
     <div
-      className={`app-shell${hideLayout ? " app-shell-fullscreen" : ""}${location.pathname === "/admin" ? " app-shell-admin" : ""}${activeNav === "home" ? " app-shell-home" : ""}`}
+      className={`app-shell${isNativeApp ? " app-native" : " app-web"}${hideLayout ? " app-shell-fullscreen" : ""}${location.pathname === "/admin" ? " app-shell-admin" : ""}${activeNav === "home" ? " app-shell-home" : ""}`}
       style={{
         "--app-bg": C.bg,
         "--app-card": C.card,
@@ -944,36 +2264,144 @@ useEffect(() => {
           zIndex: 10,
         }}
       >
-        <div className="app-brand-wrap">
-          {activeNav !== "home" && (
-            <button
-              type="button"
-              aria-label="Retour"
-              onClick={() => navigate(-1)}
-              className="app-back-button"
-            >
-              <Icon name="chevronLeft" size={22} color={C.text} />
-            </button>
+        <div className={`app-brand-wrap${isNativeApp ? "" : " app-brand-wrap-web"}`}>
+          {!isNativeApp ? (
+            <Link to="/" className="web-brand-link" aria-label="EGC — Église Glorieuse du Christ, accueil">
+              <img className="app-logo" src={logo} alt="" />
+              <span className="web-brand-name">Église Glorieuse du Christ</span>
+            </Link>
+          ) : (
+            <>
+              {activeNav !== "home" && (
+                <button
+                  type="button"
+                  aria-label="Retour"
+                  onClick={() => navigate(-1)}
+                  className="app-back-button"
+                >
+                  <Icon name="chevronLeft" size={22} color={C.text} />
+                </button>
+              )}
+              <img className="app-logo" src={logo} alt="Logo EGC" />
+              <div className="app-brand-copy">
+                <strong style={{ color: C.text }}>EGC</strong>
+                <span style={{ color: C.textSub }}>ÉGLISE GLORIEUSE DU CHRIST</span>
+              </div>
+            </>
           )}
-
-          <img className="app-logo" src={logo} alt="Logo EGC" />
-          <div className="app-brand-copy">
-            <strong style={{ color: C.text }}>EGC</strong>
-            <span style={{ color: C.textSub }}>ÉGLISE GLORIEUSE DU CHRIST</span>
-          </div>
         </div>
 
+        {!isNativeApp && (
+          <nav className="web-site-nav" aria-label="Navigation du site">
+            <button type="button" className={location.pathname === "/" ? "is-active" : ""} onClick={() => navigate("/")}>
+              Accueil
+            </button>
+            {[
+              {
+                id: "church",
+                label: "Église",
+                links: [["Notre vision", "/about"], ["Nos assemblées", "/localisation"], ["Planifier votre visite", "/visiteurs"]],
+              },
+              {
+                id: "community",
+                label: "Communauté",
+                links: [["Famille EGC", "/impact-groups"], ["Demande de prière", "/prayer"], ["Témoignages", "/testimony"], ["Invitation", "/invitation"]],
+              },
+              {
+                id: "resources",
+                label: "Ressources",
+                links: [["Lire la Bible", "/bible"], ["Formations", "/formations"], ["Recherche", "/search"]],
+              },
+            ].map((group) => (
+              <div className="web-nav-group" key={group.id}>
+                <button
+                  type="button"
+                  aria-expanded={webDropdownOpen === group.id}
+                  onClick={() => setWebDropdownOpen((open) => open === group.id ? "" : group.id)}
+                >
+                  {group.label}<span aria-hidden="true">⌄</span>
+                </button>
+                {webDropdownOpen === group.id && (
+                  <div className="web-nav-dropdown">
+                    {group.links.map(([label, path]) => (
+                      <button
+                        key={path}
+                        type="button"
+                        onClick={() => {
+                          navigate(path);
+                          setWebDropdownOpen("");
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+            <button type="button" className={location.pathname === "/events" ? "is-active" : ""} onClick={() => navigate("/events")}>
+              Actualités
+            </button>
+            <button type="button" className={location.pathname === "/live" ? "is-active" : ""} onClick={() => navigate("/live")}>
+              Direct
+            </button>
+          </nav>
+        )}
+
+        {!isNativeApp && webMenuOpen && (
+          <nav className="web-mobile-menu" aria-label="Menu principal du site">
+            {[
+              ["Accueil", "/"],
+              ["Église · Notre vision", "/about"],
+              ["Église · Nos assemblées", "/localisation"],
+              ["Communauté · Famille EGC", "/impact-groups"],
+              ["Communauté · Demande de prière", "/prayer"],
+              ["Communauté · Témoignages", "/testimony"],
+              ["Ressources · Bible", "/bible"],
+              ["Ressources · Formations", "/formations"],
+              ["Actualités", "/events"],
+              ["Direct", "/live"],
+              ["Faire un don", "/give"],
+            ].map(([label, path]) => (
+              <button
+                key={path}
+                type="button"
+                className={location.pathname === path ? "is-active" : ""}
+                onClick={() => {
+                  navigate(path);
+                  setWebMenuOpen(false);
+                  setWebDropdownOpen("");
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+        )}
+
         <div className="app-header-actions">
-          <button
-            type="button"
-            onClick={() => setDark(!dark)}
-            aria-label={dark ? "Activer le thème clair" : "Activer le thème sombre"}
-            aria-pressed={dark}
-            className="theme-toggle"
-          >
-            <Icon name={dark ? "sun" : "moon"} size={17} color={C.accent} />
-            <span>{dark ? "Sombre" : "Clair"}</span>
-          </button>
+          {!isNativeApp && (
+            <button
+              className="web-donate-button"
+              type="button"
+              onClick={() => navigate("/give")}
+            >
+              Faire un don
+            </button>
+          )}
+          {!isNativeApp && (
+            <button
+              type="button"
+              className={`web-menu-toggle${webMenuOpen ? " is-open" : ""}`}
+              aria-label={webMenuOpen ? "Fermer le menu" : "Ouvrir le menu"}
+              aria-expanded={webMenuOpen}
+              onClick={() => setWebMenuOpen((open) => !open)}
+            >
+              <span />
+              <span />
+              <span />
+            </button>
+          )}
           <button
             type="button"
             className={`profile-header-button${activeNav === "profile" ? " is-active" : ""}`}
@@ -988,7 +2416,7 @@ useEffect(() => {
 
       {/* SCROLLABLE CONTENT */}
       <div
-        className={`app-scroll${hideLayout ? " app-scroll-fullscreen" : ""}`}
+        className={`app-scroll${hideLayout ? " app-scroll-fullscreen" : ""}${location.pathname === "/live" ? " app-scroll-live" : ""}`}
   ref={scrollRef}
   onScroll={handleScroll}
   style={{
@@ -1010,45 +2438,40 @@ useEffect(() => {
         : undefined,
   }}
 >
-        {location.pathname !== "/admin" && location.pathname !== "/connexion" && !isOnline && (
-          <div
-            role="status"
-            style={{
-              padding: "10px 16px",
-              background: dark ? "#3d3420" : "#fff3cd",
-              color: dark ? "#f5e6b8" : "#664d03",
-              textAlign: "center",
-              fontSize: 13,
-            }}
-          >
-            Mode hors connexion — les lectures et contenus enregistrés restent disponibles.
-          </div>
-        )}
         {/* ── Toute la navigation est gérée par React Router ── */}
+        <div
+          className={
+            !isNativeApp &&
+            !hideLayout &&
+            !["home", "LectureBible", "PlanDeLecture", "plan-lecture-personnalise"].includes(activeNav)
+              ? `site-page-frame${location.pathname === "/events" ? " site-page-frame-events" : ""}${location.pathname === "/give" ? " site-page-frame-give" : ""}${location.pathname === "/live" ? " site-page-frame-live" : ""}`
+              : undefined
+          }
+        >
         <Suspense fallback={<div className="screen-loading" role="status">Chargement…</div>}>
         <Routes>
           <Route path="/"        element={renderHome()} />
           <Route path="/bible"   element={<BibleScreen dark={dark} />} />
-          {/* Ancienne fonctionnalité conservée : <Route path="/give" element={<GiveScreen dark={dark} />} /> */}
-          <Route path="/give"    element={<ComingSoonScreen dark={dark} />} />
+          <Route path="/give"    element={<GiveScreen dark={dark} />} />
           <Route path="/profile" element={<ProfileScreen dark={dark} />} />
           <Route path="/events" element={<EventsPage dark={dark} />} />
-          {/* Ancienne fonctionnalité conservée : <Route path="/inscription" element={<Inscription dark={dark} />} /> */}
-          <Route path="/inscription" element={<ComingSoonScreen dark={dark} />} />
-          <Route
-            path="/connexion"
-            element={<Navigate to={isRailwayWeb ? "/admin" : "/"} replace />}
-          />
-          {/* Ancienne fonctionnalité conservée : <Route path="/formations" element={<Formations dark={dark} />} /> */}
-          <Route path="/formations" element={<ComingSoonScreen dark={dark} />} />
+          <Route path="/inscription" element={<Inscription dark={dark} />} />
+          <Route path="/connexion" element={<MemberLogin />} />
+          <Route path="/formations" element={<Formations dark={dark} native={Capacitor.getPlatform() === "android"} />} />
           <Route path="/live" element={<Lives dark={dark} />} />
-          {/* Ancienne fonctionnalité conservée : <Route path="/prayer" element={<Prayer dark={dark} />} /> */}
-          <Route path="/prayer" element={<ComingSoonScreen dark={dark} />} />
-          <Route path="/LectureBible" element={<LectureBible dark={dark} />} />
+          <Route path="/prayer" element={<PrayerRequest dark={dark} />} />
+          <Route path="/LectureBible" element={<LectureBible dark={dark} native={isNativeApp} />} />
           <Route path="/about" element={<About dark={dark} />} />
-          {/* Ancienne fonctionnalité conservée : <Route path="/testimony" element={<Testimony dark={dark} />} /> */}
-          <Route path="/testimony" element={<ComingSoonScreen dark={dark} />} />
-          <Route path="/PlanDeLecture" element={<Plandelecture dark={dark} />} />
+          <Route path="/testimony" element={<TestimonyLibrary dark={dark} native={isNativeApp} />} />
+          <Route path="/impact-groups" element={<ImpactGroups dark={dark} />} />
+          <Route path="/search" element={<SearchPage dark={dark} />} />
+          <Route
+            path="/visiteurs"
+            element={isNativeApp
+              ? <VisitorJourney dark={dark} />
+              : <PlanVisit dark={dark} />}
+          />
+          <Route path="/PlanDeLecture" element={<Plandelecture dark={dark} native={isNativeApp} />} />
           <Route path="/plan-lecture-personnalise" element={<PersonalizedReadingPlan dark={dark} />} />
           <Route path="/Historique" element={<Historique dark={dark} />} />
           <Route path="/Rappel" element={<Rappel dark={dark} />} />
@@ -1065,10 +2488,11 @@ useEffect(() => {
           />
         </Routes>
         </Suspense>
+        </div>
       </div>
 
-      {/* BOTTOM NAV */}
-      {!hideLayout && (
+      {/* BOTTOM NAV — application native uniquement */}
+      {!hideLayout && isNativeApp && (
       <nav
         aria-label="Navigation principale"
         className="app-bottom-nav"
@@ -1105,11 +2529,12 @@ useEffect(() => {
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
-                padding: "9px 0 10px",
+                justifyContent: "center",
+                minHeight: 48,
+                padding: "10px 4px",
                 background: "none",
                 border: "none",
                 cursor: "pointer",
-                gap: 3,
               }}
             >
               {active && (
@@ -1124,27 +2549,9 @@ useEffect(() => {
                   }}
                 />
               )}
-              <div
-                style={{
-                  padding: "4px 12px",
-                  borderRadius: 12,
-                  background: active
-                    ? dark
-                      ? "rgba(229,201,120,0.16)"
-                      : "rgba(26,39,68,0.07)"
-                    : "transparent",
-                  transition: "background 0.2s",
-                }}
-              >
-                <Icon
-                  name={item.icon}
-                  size={22}
-                  color={active ? C.accent : C.textSub}
-                />
-              </div>
               <span
                 style={{
-                  fontSize: 10.5,
+                  fontSize: 12.5,
                   fontWeight: active ? 700 : 500,
                   color: active ? C.accent : C.textSub,
                   transition: "color 0.2s",

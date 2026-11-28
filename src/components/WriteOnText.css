@@ -1,0 +1,25 @@
+.write-on-text {
+  font-size: max(18px, 1.12em);
+  white-space: pre-line;
+}
+
+.write-on-word {
+  display: inline-block;
+  clip-path: inset(-10% 100% -10% 0);
+  animation-name: write-on-word;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+@keyframes write-on-word {
+  to {
+    clip-path: inset(-10% 0 -10% 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .write-on-word {
+    clip-path: none;
+    animation: none;
+  }
+}

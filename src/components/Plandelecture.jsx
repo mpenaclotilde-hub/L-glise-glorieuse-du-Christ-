@@ -6,10 +6,12 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { WriteOnText } from "./WriteOnText.jsx";
 import {
   getOfflinePreference,
   setOfflinePreference,
 } from "../services/offlineStorage.js";
+import egcLogo from "../assets/logoNew-transparent.png";
 
 import planLecture from "../plan_lecture.json";
 import bible from "../bible_segond_21_fr.json";
@@ -707,7 +709,7 @@ function getLastVerseNumber(
 // COMPOSANT
 // ============================================================
 
-function Plandelecture({ dark }) {
+function Plandelecture({ dark, native = false }) {
   const total =
     planLecture?.length || 0;
 
@@ -780,6 +782,18 @@ useEffect(() => {
           ((jourActuel - 1) /
             total) *
             100
+        ).toFixed(1)
+      : "0.0";
+  const aCommenceLePlan =
+    Number(jourActuel) > 1 || matinLu || soirLu;
+  const nativePourcentage =
+    total > 0
+      ? Math.min(
+          100,
+          ((Math.min(Math.max(1, Number(jourActuel) || 1), total) - 1 +
+            (Number(matinLu) + Number(soirLu)) / 2) /
+            total) *
+            100,
         ).toFixed(1)
       : "0.0";
 
@@ -1298,6 +1312,7 @@ function ouvrirLecture(type) {
 
     return (
       <div
+        className={native ? `native-reading-plan${dark ? " is-dark" : ""}` : undefined}
         style={{
           minHeight: "100vh",
           padding: "30px 20px",
@@ -1490,20 +1505,21 @@ function ouvrirLecture(type) {
     <div
       style={{
         minHeight: "100vh",
-        padding: "40px 20px",
+        padding: native ? "24px 16px 32px" : "40px 20px",
         background: dark
-          ? "#101c2e"
-          : "#ffffff",
+          ? native ? "#111b2b" : "#101c2e"
+          : native ? "#eef3fb" : "#ffffff",
         color: dark
           ? "#f0e6c8"
-          : "#173b70",
-        transition:
-          "all 0.3s ease",
+          : native ? "#1d3557" : "#173b70",
+        transition: native
+          ? "background 0.3s ease, color 0.3s ease"
+          : "all 0.3s ease",
       }}
     >
       <div
         style={{
-          maxWidth: 700,
+          maxWidth: native ? 720 : 700,
           margin: "0 auto",
         }}
       >
@@ -1513,8 +1529,8 @@ function ouvrirLecture(type) {
 
         <div
           style={{
-            textAlign: "center",
-            marginBottom: 22,
+            textAlign: native ? "left" : "center",
+            marginBottom: native ? 18 : 22,
           }}
         >
           <h1
@@ -1523,8 +1539,9 @@ function ouvrirLecture(type) {
               color: dark
                 ? "#f0e6c8"
                 : "#173b70",
-              fontSize: 20,
-              fontWeight: 700,
+              fontSize: native ? 26 : 20,
+              fontWeight: native ? 750 : 700,
+              letterSpacing: native ? "-0.04em" : undefined,
             }}
           >
             Psaumes 119:105
@@ -1532,12 +1549,12 @@ function ouvrirLecture(type) {
 
           <p
             style={{
-              margin: "6px auto 0",
+              margin: native ? "8px 0 0" : "6px auto 0",
               color: dark
-                ? "#a1a1a6"
-                : "#6e6e73",
-              fontSize: 12.5,
-              lineHeight: 1.5,
+                ? native ? "#aab7ca" : "#a1a1a6"
+                : native ? "#6e7f98" : "#6e6e73",
+              fontSize: native ? 14 : 12.5,
+              lineHeight: native ? 1.6 : 1.5,
               maxWidth: 500,
             }}
           >
@@ -1548,21 +1565,87 @@ function ouvrirLecture(type) {
           </p>
         </div>
 
+        {native && (
+          <section
+            className={`native-reading-carousel${aCommenceLePlan ? " is-progress" : " is-welcome"}`}
+            aria-label="Bienvenue dans votre plan de lecture biblique"
+          >
+            {aCommenceLePlan ? (
+              <>
+                <span className="native-reading-carousel-eyebrow">
+                  <WriteOnText text="VOTRE PARCOURS BIBLIQUE" />
+                </span>
+                <h2>
+                  <WriteOnText
+                    text="Bienvenue dans votre plan de lecture biblique"
+                    delay={120}
+                  />
+                </h2>
+                <p><WriteOnText text="Votre progression est de" delay={500} /></p>
+                <strong className="native-reading-carousel-value">
+                  <WriteOnText text={`${nativePourcentage}%`} delay={650} />
+                </strong>
+                <div
+                  className="native-reading-carousel-progress"
+                  role="progressbar"
+                  aria-label="Progression du plan de lecture"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Number(nativePourcentage)}
+                >
+                  <span style={{ width: `${nativePourcentage}%` }} />
+                </div>
+                <span className="native-reading-carousel-caption">
+                  <WriteOnText
+                    text={`${jourActuel} jour${jourActuel > 1 ? "s" : ""} sur ${total}`}
+                    delay={800}
+                  />
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="native-reading-carousel-eyebrow">
+                  <WriteOnText text="UN PAS CHAQUE JOUR" />
+                </span>
+                <h2>
+                  <WriteOnText
+                    text="Bienvenue dans le plan de lecture de l’Église Glorieuse du Christ"
+                    delay={120}
+                  />
+                </h2>
+                <img
+                  className="native-reading-carousel-logo"
+                  src={egcLogo}
+                  alt="Logo de l’Église Glorieuse du Christ"
+                />
+                <a className="native-reading-carousel-cta" href="#native-reading-day">
+                  <WriteOnText text="Commencez maintenant" delay={800} />
+                </a>
+              </>
+            )}
+          </section>
+        )}
+
         {/* ==================================================
             PROGRESSION
         ================================================== */}
 
-        <div
+        {!native && <div
           style={{
             padding: 20,
-            borderRadius: 16,
+            borderRadius: native ? 22 : 16,
             background: dark
-              ? "#2c2c2e"
-              : "#f0f4fb",
+              ? native ? "#1e2d43" : "#2c2c2e"
+              : native ? "#ffffff" : "#f0f4fb",
             border: dark
-              ? "1px solid #2c3e6b"
-              : "1px solid #e1e7f0",
-            marginBottom: 20,
+              ? native ? "1px solid #344964" : "1px solid #2c3e6b"
+              : native ? "1px solid #e1e9f4" : "1px solid #e1e7f0",
+            boxShadow: native
+              ? dark
+                ? "0 8px 24px rgba(0,0,0,0.18)"
+                : "0 8px 24px rgba(38,72,126,0.08)"
+              : undefined,
+            marginBottom: native ? 16 : 20,
           }}
         >
           <div
@@ -1577,8 +1660,8 @@ function ouvrirLecture(type) {
             <span
               style={{
                 color: dark
-                  ? "#a1a1a6"
-                  : "#6e6e73",
+                  ? "#aab7ca"
+                  : native ? "#71819a" : "#6e6e73",
                 fontSize: 14,
               }}
             >
@@ -1589,7 +1672,7 @@ function ouvrirLecture(type) {
               style={{
                 color: dark
                   ? "#f0e6c8"
-                  : "#173b70",
+                  : native ? "#29466f" : "#173b70",
               }}
             >
               {jourActuel} /{" "}
@@ -1600,11 +1683,11 @@ function ouvrirLecture(type) {
           <div
             style={{
               width: "100%",
-              height: 10,
+              height: native ? 9 : 10,
               background: dark
-                ? "#31425d"
-                : "#dce4f0",
-              borderRadius: 20,
+                ? "#344760"
+                : native ? "#e4ecf7" : "#dce4f0",
+              borderRadius: native ? 999 : 20,
               overflow: "hidden",
             }}
           >
@@ -1612,9 +1695,8 @@ function ouvrirLecture(type) {
               style={{
                 width: `${pourcentage}%`,
                 height: "100%",
-                background:
-                  "#c9a84c",
-                borderRadius: 20,
+                background: native ? "#4f78d1" : "#c9a84c",
+                borderRadius: native ? 999 : 20,
                 transition:
                   "width 0.4s ease",
               }}
@@ -1625,34 +1707,40 @@ function ouvrirLecture(type) {
             style={{
               margin: "10px 0 0",
               color: dark
-                ? "#a1a1a6"
-                : "#6e6e73",
+                  ? native ? "#aab7ca" : "#a1a1a6"
+                : native ? "#71819a" : "#6e6e73",
               fontSize: 13,
             }}
           >
             {pourcentage}% du plan
             terminé
           </p>
-        </div>
+        </div>}
 
         {/* ==================================================
             JOUR
         ================================================== */}
 
         <div
+          id={native ? "native-reading-day" : undefined}
+          tabIndex={native ? -1 : undefined}
           style={{
-            padding: 24,
-            borderRadius: 18,
+            padding: native ? 20 : 24,
+            borderRadius: native ? 24 : 18,
             background: dark
-              ? "#16243a"
+              ? native ? "#19283d" : "#16243a"
               : "#ffffff",
             border: dark
-              ? "1px solid #2c3e6b"
-              : "1px solid #e1e7f0",
-            boxShadow: dark
-              ? "0 5px 20px rgba(0,0,0,0.25)"
-              : "0 5px 20px rgba(26,39,68,0.08)",
-            marginBottom: 20,
+              ? native ? "1px solid #344964" : "1px solid #2c3e6b"
+              : native ? "1px solid #e1e9f4" : "1px solid #e1e7f0",
+            boxShadow: native
+              ? dark
+                ? "0 10px 28px rgba(0,0,0,0.2)"
+                : "0 10px 28px rgba(38,72,126,0.08)"
+              : dark
+                ? "0 5px 20px rgba(0,0,0,0.25)"
+                : "0 5px 20px rgba(26,39,68,0.08)",
+            marginBottom: native ? 16 : 20,
           }}
         >
           {/* HEADER */}
@@ -1663,17 +1751,18 @@ function ouvrirLecture(type) {
               alignItems: "center",
               justifyContent:
                 "space-between",
-              marginBottom: 25,
+              marginBottom: native ? 18 : 25,
             }}
           >
             <div>
               <div
                 style={{
-                  color: "#c9a84c",
-                  fontSize: 12,
+                  color: native ? "#5579bd" : "#c9a84c",
+                  fontSize: native ? 10 : 12,
                   fontWeight: 700,
                   textTransform:
                     "uppercase",
+                  letterSpacing: native ? "0.12em" : undefined,
                   marginBottom: 5,
                 }}
               >
@@ -1686,7 +1775,8 @@ function ouvrirLecture(type) {
                   color: dark
                     ? "#f0e6c8"
                     : "#173b70",
-                  fontSize: 24,
+                  fontSize: native ? 23 : 24,
+                  letterSpacing: native ? "-0.03em" : undefined,
                 }}
               >
                 Jour{" "}
@@ -1696,15 +1786,14 @@ function ouvrirLecture(type) {
 
             <div
               style={{
-                width: 46,
-                height: 46,
-                borderRadius: 12,
+                width: native ? 52 : 46,
+                height: native ? 52 : 46,
+                borderRadius: native ? 16 : 12,
                 background: dark
-                  ? "#2c2c2e"
-                  : "#f0f4fb",
-                border:
-                  "1px solid #c9a84c",
-                color: "#c9a84c",
+                  ? native ? "#263b57" : "#2c2c2e"
+                  : native ? "#e9f0fc" : "#f0f4fb",
+                border: `1px solid ${native ? dark ? "#47648b" : "#d6e2f4" : "#c9a84c"}`,
+                color: native ? dark ? "#b9d1f6" : "#4f78c6" : "#c9a84c",
                 display: "flex",
                 alignItems:
                   "center",
@@ -1727,15 +1816,15 @@ function ouvrirLecture(type) {
                 ouvrirLecture("matin")
               }
               style={{
-                padding: 17,
-                borderRadius: 14,
+                padding: native ? 16 : 17,
+                borderRadius: native ? 18 : 14,
                 marginBottom: 12,
                 border: dark
-                  ? "1px solid #2c3e6b"
-                  : "1px solid #e1e7f0",
+                  ? native ? "1px solid #344964" : "1px solid #2c3e6b"
+                  : native ? "1px solid #e1e9f4" : "1px solid #e1e7f0",
                 background: dark
-                  ? "#2c2c2e"
-                  : "#f5f5f7",
+                  ? native ? "#22334b" : "#2c2c2e"
+                  : native ? "#f5f8fd" : "#f5f5f7",
                 cursor: "pointer",
               }}
             >
@@ -1750,10 +1839,11 @@ function ouvrirLecture(type) {
                 <div>
                   <div
                     style={{
-                      color: "#c9a84c",
-                      fontSize: 12,
+                      color: native ? "#5579bd" : "#c9a84c",
+                      fontSize: native ? 10 : 12,
                       fontWeight: 700,
                       marginBottom: 6,
+                      letterSpacing: native ? "0.1em" : undefined,
                     }}
                   >
                     MATIN
@@ -1763,8 +1853,8 @@ function ouvrirLecture(type) {
                     style={{
                       color: dark
                         ? "#f0e6c8"
-                        : "#173b70",
-                      fontSize: 16,
+                        : native ? "#253f63" : "#173b70",
+                      fontSize: native ? 15 : 16,
                       fontWeight: 600,
                     }}
                   >
@@ -1786,8 +1876,7 @@ function ouvrirLecture(type) {
                   style={{
                     width: 20,
                     height: 20,
-                    accentColor:
-                      "#c9a84c",
+                    accentColor: native ? "#4f78d1" : "#c9a84c",
                     cursor: "pointer",
                   }}
                 />
@@ -1805,15 +1894,15 @@ function ouvrirLecture(type) {
                 ouvrirLecture("soir")
               }
               style={{
-                padding: 17,
-                borderRadius: 14,
-                marginBottom: 25,
+                padding: native ? 16 : 17,
+                borderRadius: native ? 18 : 14,
+                marginBottom: native ? 20 : 25,
                 border: dark
-                  ? "1px solid #2c3e6b"
-                  : "1px solid #e1e7f0",
+                  ? native ? "1px solid #344964" : "1px solid #2c3e6b"
+                  : native ? "1px solid #e1e9f4" : "1px solid #e1e7f0",
                 background: dark
-                  ? "#2c2c2e"
-                  : "#f5f5f7",
+                  ? native ? "#22334b" : "#2c2c2e"
+                  : native ? "#f5f8fd" : "#f5f5f7",
                 cursor: "pointer",
               }}
             >
@@ -1828,10 +1917,11 @@ function ouvrirLecture(type) {
                 <div>
                   <div
                     style={{
-                      color: "#c9a84c",
-                      fontSize: 12,
+                      color: native ? "#5579bd" : "#c9a84c",
+                      fontSize: native ? 10 : 12,
                       fontWeight: 700,
                       marginBottom: 6,
+                      letterSpacing: native ? "0.1em" : undefined,
                     }}
                   >
                     SOIR
@@ -1841,8 +1931,8 @@ function ouvrirLecture(type) {
                     style={{
                       color: dark
                         ? "#f0e6c8"
-                        : "#173b70",
-                      fontSize: 16,
+                        : native ? "#253f63" : "#173b70",
+                      fontSize: native ? 15 : 16,
                       fontWeight: 600,
                     }}
                   >
@@ -1864,8 +1954,7 @@ function ouvrirLecture(type) {
                   style={{
                     width: 20,
                     height: 20,
-                    accentColor:
-                      "#c9a84c",
+                    accentColor: native ? "#4f78d1" : "#c9a84c",
                     cursor: "pointer",
                   }}
                 />
@@ -1886,25 +1975,27 @@ function ouvrirLecture(type) {
             style={{
               width: "100%",
               padding: "14px 20px",
-              borderRadius: 12,
+              borderRadius: native ? 16 : 12,
               border: "none",
               background:
                 matinLu && soirLu
-                  ? "#c9a84c"
+                  ? native ? "#4f78d1" : "#c9a84c"
                   : dark
-                  ? "#2c3e6b"
-                  : "#173b70",
-              color: "#fff",
+                    ? native ? "#344761" : "#2c3e6b"
+                    : native ? "#e1e9f5" : "#173b70",
+              color: matinLu && soirLu
+                ? "#fff"
+                : native
+                  ? dark ? "#c4d0e0" : "#73839d"
+                  : "#fff",
               fontWeight: 700,
-              fontSize: 15,
+              fontSize: native ? 14 : 15,
               cursor:
                 matinLu && soirLu
                   ? "pointer"
                   : "not-allowed",
               opacity:
-                matinLu && soirLu
-                  ? 1
-                  : 0.75,
+                native ? 1 : matinLu && soirLu ? 1 : 0.75,
               display: "flex",
               alignItems: "center",
               justifyContent:
@@ -1936,23 +2027,23 @@ function ouvrirLecture(type) {
             display: "grid",
             gridTemplateColumns:
               "1fr 1fr",
-            gap: 12,
+            gap: native ? 10 : 12,
           }}
         >
           <Link
             to="/Historique"
             style={{
-              padding: 15,
-              borderRadius: 12,
+              padding: native ? 14 : 15,
+              borderRadius: native ? 16 : 12,
               border: dark
-                ? "1px solid #2c3e6b"
-                : "1px solid #dce4f0",
+                ? native ? "1px solid #344964" : "1px solid #2c3e6b"
+                : native ? "1px solid #e1e9f4" : "1px solid #dce4f0",
               background: dark
-                ? "#16243a"
+                ? native ? "#19283d" : "#16243a"
                 : "#ffffff",
               color: dark
                 ? "#f0e6c8"
-                : "#173b70",
+                : native ? "#4c6fac" : "#173b70",
               fontWeight: 600,
               display: "flex",
               justifyContent:
@@ -1961,6 +2052,11 @@ function ouvrirLecture(type) {
               gap: 8,
               textDecoration:
                 "none",
+              boxShadow: native
+                ? dark
+                  ? "0 6px 16px rgba(0,0,0,0.16)"
+                  : "0 6px 16px rgba(38,72,126,0.06)"
+                : undefined,
             }}
           >
             <History size={18} />
@@ -1970,17 +2066,17 @@ function ouvrirLecture(type) {
           <Link
             to="/Rappel"
             style={{
-              padding: 15,
-              borderRadius: 12,
+              padding: native ? 14 : 15,
+              borderRadius: native ? 16 : 12,
               border: dark
-                ? "1px solid #2c3e6b"
-                : "1px solid #dce4f0",
+                ? native ? "1px solid #344964" : "1px solid #2c3e6b"
+                : native ? "1px solid #e1e9f4" : "1px solid #dce4f0",
               background: dark
-                ? "#16243a"
+                ? native ? "#19283d" : "#16243a"
                 : "#ffffff",
               color: dark
                 ? "#f0e6c8"
-                : "#173b70",
+                : native ? "#4c6fac" : "#173b70",
               fontWeight: 600,
               display: "flex",
               justifyContent:
@@ -1989,6 +2085,11 @@ function ouvrirLecture(type) {
               gap: 8,
               textDecoration:
                 "none",
+              boxShadow: native
+                ? dark
+                  ? "0 6px 16px rgba(0,0,0,0.16)"
+                  : "0 6px 16px rgba(38,72,126,0.06)"
+                : undefined,
             }}
           >
             <Bell size={18} />

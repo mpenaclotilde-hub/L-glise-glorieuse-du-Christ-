@@ -3,8 +3,6 @@ import { useEffect, useState } from "react";
 import {
   Bell,
   Clock,
-  Moon,
-  Sun,
 } from "lucide-react";
 
 import {
@@ -573,34 +571,6 @@ const handleAcceptNotifications = async () => {
 
     alignItems: "center",
 
-    gap: 12,
-
-  };
-
-
-  const iconContainerStyle = {
-
-    width: 42,
-
-    height: 42,
-
-    borderRadius: 12,
-
-    background:
-      dark
-        ? "#263957"
-        : "#ffffff",
-
-    display: "flex",
-
-    alignItems: "center",
-
-    justifyContent: "center",
-
-    color: "#c9a84c",
-
-    flexShrink: 0,
-
   };
 
 
@@ -820,12 +790,6 @@ const handleAcceptNotifications = async () => {
 
             <div style={labelStyle}>
 
-              <div style={iconContainerStyle}>
-
-                <Sun size={21} />
-
-              </div>
-
               <div>
 
                 <div
@@ -972,12 +936,6 @@ const handleAcceptNotifications = async () => {
           >
 
             <div style={labelStyle}>
-
-              <div style={iconContainerStyle}>
-
-                <Moon size={21} />
-
-              </div>
 
               <div>
 

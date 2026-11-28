@@ -51,10 +51,28 @@ export function openDatabase(databasePath) {
       phone TEXT NOT NULL,
       normalized_phone TEXT NOT NULL,
       amount_xaf INTEGER NOT NULL CHECK (amount_xaf >= 100),
-      operator TEXT NOT NULL CHECK (operator = 'MTN Mobile Money'),
+      operator TEXT NOT NULL CHECK (operator IN (
+        'MTN Mobile Money', 'Airtel Money', 'Visa / Mastercard', 'PayPal'
+      )),
       status TEXT NOT NULL DEFAULT 'pending_provider'
         CHECK (status IN ('pending_provider', 'pending', 'succeeded', 'failed')),
       provider_reference TEXT UNIQUE,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS visit_plans (
+      id INTEGER PRIMARY KEY,
+      first_name TEXT NOT NULL,
+      contact TEXT NOT NULL,
+      visit_date TEXT NOT NULL,
+      adults INTEGER NOT NULL CHECK (adults BETWEEN 1 AND 12),
+      children INTEGER NOT NULL CHECK (children BETWEEN 0 AND 12),
+      first_visit INTEGER NOT NULL DEFAULT 1 CHECK (first_visit IN (0, 1)),
+      needs TEXT NOT NULL DEFAULT '',
+      consent INTEGER NOT NULL CHECK (consent = 1),
+      status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'contacted')),
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
@@ -73,6 +91,8 @@ export function openDatabase(databasePath) {
       ON registrations(registration_kind, id DESC);
     CREATE INDEX IF NOT EXISTS donations_status_id
       ON donation_intents(status, id DESC);
+    CREATE INDEX IF NOT EXISTS visit_plans_date_id
+      ON visit_plans(visit_date, id DESC);
 
     CREATE TABLE IF NOT EXISTS announcements (
       id INTEGER PRIMARY KEY,
@@ -89,7 +109,79 @@ export function openDatabase(databasePath) {
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
+
+    CREATE TABLE IF NOT EXISTS prayer_requests (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL DEFAULT '',
+      phone TEXT NOT NULL DEFAULT '',
+      request TEXT NOT NULL,
+      anonymous INTEGER NOT NULL DEFAULT 0 CHECK (anonymous IN (0, 1)),
+      status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'in_progress', 'completed')),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS testimonies (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      consent INTEGER NOT NULL DEFAULT 0 CHECK (consent IN (0, 1)),
+      anonymous INTEGER NOT NULL DEFAULT 0 CHECK (anonymous IN (0, 1)),
+      audio_filename TEXT NOT NULL DEFAULT '',
+      published INTEGER NOT NULL DEFAULT 0 CHECK (published IN (0, 1)),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS impact_groups (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL,
+      area TEXT NOT NULL,
+      leader TEXT NOT NULL DEFAULT '',
+      phone TEXT NOT NULL DEFAULT '',
+      schedule TEXT NOT NULL DEFAULT '',
+      active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
   `);
+
+  const donationTableSql = db.prepare(`
+    SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'donation_intents'
+  `).get()?.sql ?? "";
+  if (!donationTableSql.includes("'Visa / Mastercard'") || !donationTableSql.includes("'PayPal'")) {
+    db.exec(`
+      BEGIN IMMEDIATE;
+      DROP INDEX IF EXISTS donations_status_id;
+      ALTER TABLE donation_intents RENAME TO donation_intents_legacy;
+      CREATE TABLE donation_intents (
+        id INTEGER PRIMARY KEY,
+        full_name TEXT NOT NULL,
+        phone TEXT NOT NULL,
+        normalized_phone TEXT NOT NULL,
+        amount_xaf INTEGER NOT NULL CHECK (amount_xaf >= 100),
+        operator TEXT NOT NULL CHECK (operator IN (
+          'MTN Mobile Money', 'Airtel Money', 'Visa / Mastercard', 'PayPal'
+        )),
+        status TEXT NOT NULL DEFAULT 'pending_provider'
+          CHECK (status IN ('pending_provider', 'pending', 'succeeded', 'failed')),
+        provider_reference TEXT UNIQUE,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      INSERT INTO donation_intents (
+        id, full_name, phone, normalized_phone, amount_xaf, operator,
+        status, provider_reference, created_at, updated_at
+      )
+      SELECT id, full_name, phone, normalized_phone, amount_xaf, operator,
+             status, provider_reference, created_at, updated_at
+      FROM donation_intents_legacy;
+      DROP TABLE donation_intents_legacy;
+      CREATE INDEX donations_status_id ON donation_intents(status, id DESC);
+      COMMIT;
+    `);
+  }
 
   const announcementColumns = new Set(
     db.prepare("PRAGMA table_info(announcements)").all().map((column) => column.name),
@@ -127,6 +219,21 @@ export function openDatabase(databasePath) {
       CHECK (training_status IN ('', 'in_progress', 'passed', 'failed'))
     `);
   }
+
+  const testimonyColumns = new Set(
+    db.prepare("PRAGMA table_info(testimonies)").all().map((column) => column.name),
+  );
+  if (!testimonyColumns.has("anonymous")) {
+    db.exec(`
+      ALTER TABLE testimonies ADD COLUMN anonymous INTEGER NOT NULL DEFAULT 0
+      CHECK (anonymous IN (0, 1))
+    `);
+  }
+  if (!testimonyColumns.has("audio_filename")) {
+    db.exec("ALTER TABLE testimonies ADD COLUMN audio_filename TEXT NOT NULL DEFAULT ''");
+  }
+  db.exec("CREATE INDEX IF NOT EXISTS testimonies_published_id ON testimonies(published, id DESC)");
+
   db.exec(`
     CREATE INDEX IF NOT EXISTS registrations_church_status_id
       ON registrations(church_status, id DESC);

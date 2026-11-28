@@ -17,7 +17,7 @@ function getElement(entry, name) {
   return match ? decodeXml(match[1].trim()) : "";
 }
 
-function getSundayDate(title, published) {
+function getVideoDate(title, published) {
   const titleDate = title.match(DATE_PATTERN);
   if (titleDate) {
     return `${titleDate[3]}-${titleDate[2].padStart(2, "0")}-${titleDate[1].padStart(2, "0")}`;
@@ -32,25 +32,61 @@ function getSundayOfMonth(dateValue) {
   return Math.ceil(date.getUTCDate() / 7);
 }
 
-export function parseSundayVideos(xml, limit = 4) {
+export function parseChannelFeedVideos(xml) {
   const videos = [];
-  const seenDates = new Set();
+  const seenIds = new Set();
   for (const [, entry] of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
     const id = getElement(entry, "yt:videoId");
     const title = getElement(entry, "title");
     const published = getElement(entry, "published");
-    if (!/^[\w-]{11}$/.test(id) || !title || !SUNDAY_TITLE_PATTERN.test(title)) continue;
+    if (!/^[\w-]{11}$/.test(id) || !title || seenIds.has(id)) continue;
 
-    const date = getSundayDate(title, published);
-    if (!date || seenDates.has(date)) continue;
-    seenDates.add(date);
-    videos.push({ id, title, published, date, sundayOfMonth: getSundayOfMonth(date) });
-    if (videos.length === limit) break;
+    seenIds.add(id);
+    const date = getVideoDate(title, published);
+    videos.push({
+      id,
+      title,
+      published,
+      date,
+      sundayOfMonth: date && SUNDAY_TITLE_PATTERN.test(title) ? getSundayOfMonth(date) : null,
+    });
   }
   return videos;
 }
 
-export function parseChannelVideos(html, limit = 4) {
+export function parseYouTubePlaylistVideos(items) {
+  const videos = [];
+  const seenIds = new Set();
+  for (const item of items) {
+    const snippet = item?.snippet;
+    const id = snippet?.resourceId?.videoId;
+    const title = snippet?.title;
+    if (!/^[\w-]{11}$/.test(id || "") || !title || seenIds.has(id)) continue;
+
+    seenIds.add(id);
+    const published = snippet.publishedAt || null;
+    const date = published ? getVideoDate(title, published) : null;
+    videos.push({
+      id,
+      title,
+      published,
+      date,
+      sundayOfMonth: date && SUNDAY_TITLE_PATTERN.test(title) ? getSundayOfMonth(date) : null,
+    });
+  }
+  return videos;
+}
+
+export function parseSundayVideos(xml, limit = 4) {
+  const seenDates = new Set();
+  return parseChannelFeedVideos(xml).filter((video) => {
+    if (!video.sundayOfMonth || !video.date || seenDates.has(video.date)) return false;
+    seenDates.add(video.date);
+    return true;
+  }).slice(0, limit);
+}
+
+export function parseChannelVideos(html) {
   const videos = [];
   const seenIds = new Set();
   for (const match of html.matchAll(/"videoId":"([\w-]{11})"/g)) {
@@ -59,11 +95,10 @@ export function parseChannelVideos(html, limit = 4) {
     seenIds.add(id);
     videos.push({
       id,
-      title: "Prédication de l’église",
+      title: "Vidéo de l’église",
       published: null,
       date: null,
     });
-    if (videos.length === limit) break;
   }
   return videos;
 }

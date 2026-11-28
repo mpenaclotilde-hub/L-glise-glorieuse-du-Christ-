@@ -1,10 +1,22 @@
 // src/screens/FormationScreen.jsx
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { API_URL as API } from "../services/apiConfig";
+import formationsInvitation from "../assets/formations-invitation.jpeg";
+import "./FormationsWeb.css";
+
+const FORMATION_INTRO_DURATION_MS = 15000;
+const FORMATION_INTRO_MESSAGES = [
+  "Inscrivez-vous aux formations afin de prendre part aux prochaines sessions.",
+  "La formation de la Miséricorde est le premier module pour intégrer le service de l’Église.",
+  "Règle de validation : bien comprendre le contenu et ne pas avoir deux absences pendant une formation.",
+  "Que le Seigneur vous guide tout au long de ce parcours.",
+];
 
 // ── Icône Formation ──────────────────────────────────────────
 const FormationIcon = () => (
   <div
+    className="formation-icon"
+    aria-hidden="true"
     style={{
       width: 50,
       height: 50,
@@ -22,64 +34,75 @@ const FormationIcon = () => (
 
 // ── Styles ──────────────────────────────────────────────────
 const S = {
-  overlay: {
+  overlay: (native) => ({
     position: "fixed",
     inset: 0,
-    background: "rgba(0,0,0,0.55)",
+    background: native ? "rgba(0,0,0,0.55)" : "rgba(40,25,76,0.72)",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
     zIndex: 999,
-    padding: "0 16px",
-  },
+    padding: native ? "0 16px" : "0",
+    overflowY: native ? undefined : "auto",
+  }),
 
-  modal: (dark) => ({
-    background: dark ? "#2c2c2e" : "#fff",
-    borderRadius: 16,
+  modal: (dark, native) => ({
+    background: native ? (dark ? "#2c2c2e" : "#fff") : "#fbf9ff",
+    border: native ? undefined : "1px solid rgba(112, 82, 184, 0.2)",
+    borderRadius: native ? 16 : 20,
+    boxShadow: native ? undefined : "0 24px 70px rgba(55, 35, 99, 0.22)",
+    boxSizing: native ? undefined : "border-box",
     padding: "24px",
     width: "100%",
-    maxWidth: 380,
+    maxWidth: native ? 380 : 600,
   }),
 
-  input: (dark) => ({
+  input: (dark, native) => ({
     width: "100%",
-    padding: "12px",
-    marginBottom: 12,
-    borderRadius: 10,
-    border: `1px solid ${dark ? "#38383a" : "#d2d2d7"}`,
-    background: dark ? "#242426" : "#f5f5f7",
-    color: dark ? "#f5f5f7" : "#173b70",
+    padding: native ? "12px" : "14px 16px",
+    marginBottom: native ? 12 : 0,
+    borderRadius: native ? 10 : 16,
+    border: `1px solid ${native ? (dark ? "#38383a" : "#d2d2d7") : "#e1d8f2"}`,
+    background: native ? (dark ? "#242426" : "#f5f5f7") : "#fff",
+    color: native ? (dark ? "#f5f5f7" : "#173b70") : "#282044",
     outline: "none",
     boxSizing: "border-box",
+    fontSize: native ? undefined : "clamp(16px, calc(1.3vw + 6px), 18px)",
+    fontFamily: native ? undefined : "inherit",
   }),
 
-  btnPrimary: {
+  btnPrimary: (native) => ({
     width: "100%",
-    padding: "12px",
+    minHeight: native ? undefined : "clamp(54px, calc(5.5vw + 12px), 72px)",
+    padding: native ? "12px" : "14px 16px",
     border: "none",
-    borderRadius: 10,
-    background: "#d4af37",
+    borderRadius: native ? 10 : 16,
+    background: native ? "#d4af37" : "#714dad",
     color: "#fff",
-    fontWeight: 600,
+    fontWeight: native ? 600 : 700,
     cursor: "pointer",
-    marginTop: 10,
-  },
+    marginTop: native ? 10 : "clamp(18px, calc(2vw + 4px), 24px)",
+    fontSize: native ? undefined : "clamp(15px, calc(1.4vw + 5px), 19px)",
+  }),
 
-  btnCancel: (dark) => ({
+  btnCancel: (dark, native) => ({
     width: "100%",
-    padding: "12px",
-    marginTop: 8,
-    borderRadius: 10,
-    border: `1px solid ${dark ? "#38383a" : "#d2d2d7"}`,
+    minHeight: native ? undefined : "clamp(52px, calc(2vw + 34px), 58px)",
+    padding: native ? "12px" : "12px 16px",
+    marginTop: native ? 8 : 12,
+    borderRadius: native ? 10 : 16,
+    border: `1px solid ${native ? (dark ? "#38383a" : "#d2d2d7") : "#d9cdee"}`,
     background: "transparent",
-    color: dark ? "#6e6e73" : "#6e6e73",
+    color: native ? "#6e6e73" : "#714dad",
     cursor: "pointer",
+    fontSize: native ? undefined : "clamp(15px, calc(1.2vw + 6px), 18px)",
   }),
 };
 
 // ── Carte Formation ─────────────────────────────────────────
 const FormationRow = ({ dark, formation, onClick }) => (
   <div
+    className="formation-row"
     onClick={() => onClick(formation)}
     style={{
       display: "flex",
@@ -95,7 +118,7 @@ const FormationRow = ({ dark, formation, onClick }) => (
   >
     <FormationIcon />
 
-    <div style={{ flex: 1, textAlign: "left" }}>
+    <div className="formation-row-copy" style={{ flex: 1, textAlign: "left" }}>
       <p
         style={{
           margin: 0,
@@ -121,8 +144,31 @@ const FormationRow = ({ dark, formation, onClick }) => (
   </div>
 );
 
+const FormationCourseCard = ({ formation, index, onClick }) => (
+  <button
+    type="button"
+    className="formation-web-course-card"
+    onClick={() => onClick(formation)}
+  >
+    <span className="formation-web-course-card-top">
+      <span className="formation-web-course-icon" aria-hidden="true">📖</span>
+      <span className="formation-web-course-number">{String(index + 1).padStart(2, "0")}</span>
+    </span>
+    <span className="formation-web-course-eyebrow">PARCOURS DE FORMATION</span>
+    <span className="formation-web-course-title">{formation}</span>
+    <span className="formation-web-course-description">
+      {formation === "Miséricorde"
+        ? "Le premier module pour intégrer le service de l’Église."
+        : "Cliquez pour découvrir ce parcours et envoyer votre inscription."}
+    </span>
+    <span className="formation-web-course-action">
+      Je m’inscris <span aria-hidden="true">→</span>
+    </span>
+  </button>
+);
+
 // ── Modal d'inscription ─────────────────────────────────────
-const FormationModal = ({ formation, dark, onClose }) => {
+const FormationModal = ({ formation, dark, onClose, native }) => {
   const [loading, setLoading] = useState(false);
   const requestKeyRef = useRef(null);
 
@@ -184,54 +230,94 @@ const FormationModal = ({ formation, dark, onClose }) => {
   };
 
   return (
-    <div style={S.overlay} onClick={onClose}>
+    <div className={`formation-modal-overlay${native ? " is-native" : " is-web"}`} style={S.overlay(native)} onClick={onClose}>
       <div
-        style={S.modal(dark)}
+        className={`formation-modal-card${native ? " is-native" : " is-web"}`}
+        style={S.modal(dark, native)}
         onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="formation-modal-title"
       >
-        <h3
-          style={{
-            color: dark ? "#f0e6c8" : "#173b70",
-            marginTop: 0,
-          }}
-        >
-          Formation : {formation}
-        </h3>
-
-        <input
-          style={S.input(dark)}
-          placeholder="Nom"
-          name="nom"
-          value={form.nom}
-          onChange={handleChange}
-        />
-
-        <input
-          style={S.input(dark)}
-          placeholder="Prénom"
-          name="prenom"
-          value={form.prenom}
-          onChange={handleChange}
-        />
-
-        <input
-          style={S.input(dark)}
-          placeholder="Téléphone"
-          name="telephone"
-          value={form.telephone}
-          onChange={handleChange}
-        />
-
-        <input
-          style={S.input(dark)}
-          placeholder="Email"
-          name="email"
-          value={form.email}
-          onChange={handleChange}
-        />
+        {native ? (
+          <>
+            <div className="formation-modal-heading">
+              <div>
+                <span>PARCOURS DE FORMATION</span>
+                <h3 id="formation-modal-title">{formation}</h3>
+              </div>
+              <button
+                className="formation-modal-close"
+                type="button"
+                onClick={onClose}
+                aria-label="Fermer le formulaire"
+              >
+                ×
+              </button>
+            </div>
+            <p className="formation-modal-intro">
+              Renseignez vos coordonnées pour envoyer votre demande d’inscription.
+            </p>
+          </>
+        ) : (
+          <h3
+            id="formation-modal-title"
+            style={{
+              color: native ? (dark ? "#f0e6c8" : "#173b70") : "#282044",
+              marginTop: 0,
+            }}
+          >
+            Formation : {formation}
+          </h3>
+        )}
+        <div className="formation-modal-fields">
+          <input
+            className="formation-modal-input"
+            style={S.input(dark, native)}
+            placeholder="Nom"
+            name="nom"
+            autoComplete="family-name"
+            aria-label="Nom"
+            value={form.nom}
+            onChange={handleChange}
+          />
+          <input
+            className="formation-modal-input"
+            style={S.input(dark, native)}
+            placeholder="Prénom"
+            name="prenom"
+            autoComplete="given-name"
+            aria-label="Prénom"
+            value={form.prenom}
+            onChange={handleChange}
+          />
+          <input
+            className="formation-modal-input"
+            style={S.input(dark, native)}
+            placeholder="Téléphone"
+            name="telephone"
+            type="tel"
+            autoComplete="tel"
+            aria-label="Téléphone"
+            value={form.telephone}
+            onChange={handleChange}
+          />
+          <input
+            className="formation-modal-input"
+            style={S.input(dark, native)}
+            placeholder="Email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            aria-label="Email"
+            value={form.email}
+            onChange={handleChange}
+          />
+        </div>
 
         <button
-          style={S.btnPrimary}
+          className="formation-modal-submit"
+          style={S.btnPrimary(native)}
           onClick={handleSubmit}
           disabled={loading}
         >
@@ -241,7 +327,8 @@ const FormationModal = ({ formation, dark, onClose }) => {
         </button>
 
         <button
-          style={S.btnCancel(dark)}
+          className="formation-modal-cancel"
+          style={S.btnCancel(dark, native)}
           onClick={onClose}
         >
           Annuler
@@ -252,9 +339,11 @@ const FormationModal = ({ formation, dark, onClose }) => {
 };
 
 // ── Écran principal ──────────────────────────────────────────
-const FormationScreen = ({ dark = false }) => {
+const FormationScreen = ({ dark = false, native = false }) => {
   const [selectedFormation, setSelectedFormation] =
     useState(null);
+  const [showFormations, setShowFormations] = useState(native);
+  const [introMessageIndex, setIntroMessageIndex] = useState(0);
 
   const formations = [
     "Miséricorde",
@@ -263,29 +352,137 @@ const FormationScreen = ({ dark = false }) => {
     "Autre a preciser",
   ];
 
+  useEffect(() => {
+    if (!native) return undefined;
+    import("./Formations.css").catch((error) => {
+      console.error("Impossible de charger le thème Formation Android :", error);
+    });
+    return undefined;
+  }, [native]);
+
+  useEffect(() => {
+    if (native) {
+      setShowFormations(true);
+      return undefined;
+    }
+
+    setShowFormations(false);
+    setIntroMessageIndex(0);
+    const messageTimer = window.setInterval(() => {
+      setIntroMessageIndex((index) => (index + 1) % FORMATION_INTRO_MESSAGES.length);
+    }, FORMATION_INTRO_DURATION_MS / FORMATION_INTRO_MESSAGES.length);
+    const formationTimer = window.setTimeout(
+      () => setShowFormations(true),
+      FORMATION_INTRO_DURATION_MS,
+    );
+    return () => {
+      window.clearInterval(messageTimer);
+      window.clearTimeout(formationTimer);
+    };
+  }, [native]);
+
   return (
     <div
-      style={{
+      className={`formation-screen${native ? " is-native" : " is-web"}${dark ? " is-dark" : ""}`}
+      style={native ? {
         padding: "40px 20px",
         maxWidth: 450,
         margin: "0 auto",
         textAlign: "center",
-      }}
+      } : undefined}
     >
+      {!native && (
+        <section className="formation-web-intro" aria-labelledby="formation-web-intro-title">
+          <div className="formation-web-intro-copy">
+            <span className="formation-web-intro-eyebrow">FORMATION · ÉGLISE GLORIEUSE DU CHRIST</span>
+            <h1 id="formation-web-intro-title" aria-live="polite" aria-atomic="true">
+              <span className="formation-web-intro-message" key={introMessageIndex}>
+                {FORMATION_INTRO_MESSAGES[introMessageIndex]}
+              </span>
+            </h1>
+            <p>Grandissez dans la foi et préparez-vous à servir.</p>
+            <div className="formation-web-intro-pagination" role="group" aria-label="Messages de présentation">
+              {FORMATION_INTRO_MESSAGES.map((message, index) => (
+                <button
+                  key={message}
+                  type="button"
+                  className={index === introMessageIndex ? "is-active" : ""}
+                  aria-label={`Afficher le message ${index + 1}`}
+                  aria-pressed={index === introMessageIndex}
+                  onClick={() => setIntroMessageIndex(index)}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="formation-web-intro-visual">
+            <img
+              className="formation-web-intro-photo"
+              src={formationsInvitation}
+              alt=""
+            />
+          </div>
+        </section>
+      )}
 
-      {formations.map((formation) => (
-        <FormationRow
-          key={formation}
-          formation={formation}
-          dark={dark}
-          onClick={setSelectedFormation}
-        />
-      ))}
+      {native && (
+        <>
+          <header className="formation-page-heading">
+            <span>EGC · GRANDIR DANS LA FOI</span>
+            <h1>Nos formations</h1>
+            <p>Choisissez un parcours pour approfondir votre marche avec Dieu.</p>
+          </header>
+          <section className="formation-highlight" aria-label="Parcours de formation EGC">
+            <span>VOTRE PROCHAIN PAS</span>
+            <strong>Grandissez à votre rythme</strong>
+            <p>Découvrez nos parcours et inscrivez-vous en quelques instants.</p>
+          </section>
+          <div className="formation-section-heading">
+            <h2>Parcours disponibles</h2>
+            <span>{formations.length} parcours</span>
+          </div>
+        </>
+      )}
+
+      {showFormations && (
+        native ? (
+          <div className="formation-list">
+            {formations.map((formation) => (
+              <FormationRow
+                key={formation}
+                formation={formation}
+                dark={dark}
+                onClick={setSelectedFormation}
+              />
+            ))}
+          </div>
+        ) : (
+          <section className="formation-web-curriculum formation-web-list-enter" aria-labelledby="formation-web-curriculum-title">
+            <header className="formation-web-curriculum-heading">
+              <div>
+                <span className="formation-web-curriculum-eyebrow">GRANDIR DANS LA FOI</span>
+                <h2 id="formation-web-curriculum-title">Les parcours de formation</h2>
+                <p>Choisissez un parcours et inscrivez-vous pour prendre part aux prochaines formations.</p>
+              </div>
+            </header>
+            <div className="formation-web-course-grid">
+              {formations.map((formation, index) => (
+                <FormationCourseCard
+                  key={formation}
+                  formation={formation}
+                  index={index}
+                  onClick={setSelectedFormation}
+                />
+              ))}
+            </div>
+          </section>
+        )
+      )}
 
       {selectedFormation && (
         <FormationModal
           formation={selectedFormation}
           dark={dark}
+          native={native}
           onClose={() =>
             setSelectedFormation(null)
           }

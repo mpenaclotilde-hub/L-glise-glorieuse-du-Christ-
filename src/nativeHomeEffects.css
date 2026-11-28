@@ -1,0 +1,86 @@
+.native-home-quick-row,
+.native-home-insights {
+  transition: opacity 160ms ease-out;
+}
+
+.native-home-quick-row.is-deemphasized,
+.native-home-insights.is-deemphasized {
+  opacity: 0.72;
+}
+
+.native-home-quick-row,
+.native-home-insights-row {
+  scroll-snap-type: none;
+}
+
+.native-home-quick-action.is-focused {
+  outline: 2px solid rgba(255, 255, 255, 0.92);
+  outline-offset: -4px;
+}
+
+.native-home-insight-announcement.is-focused,
+.native-home-insight-stat.is-focused,
+.native-home-insight-empty.is-focused {
+  outline: 2px solid rgba(255, 255, 255, 0.92);
+  outline-offset: -4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .native-home-quick-row,
+  .native-home-insights,
+  .native-home-insight-announcement,
+  .native-home-insight-stat,
+  .native-home-insight-empty {
+    transition: none;
+  }
+
+  .native-home-quick-row.is-deemphasized,
+  .native-home-insights.is-deemphasized,
+  .native-home-quick-action.is-focused,
+  .native-home-insight-announcement.is-focused,
+  .native-home-insight-stat.is-focused,
+  .native-home-insight-empty.is-focused {
+    opacity: 1;
+  }
+}
+
+.native-home-quick-row .native-home-quick-action {
+  flex-basis: 110px;
+  width: 110px;
+  min-width: 110px;
+  height: 110px;
+  min-height: 110px;
+  border: 1px solid rgba(222, 243, 255, 0.86);
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 86% 16%, rgba(177, 220, 255, 0.48), transparent 44%),
+    linear-gradient(
+      130deg,
+      rgba(88, 170, 241, 0.84) 0%,
+      rgba(40, 121, 232, 0.78) 58%,
+      rgba(23, 96, 199, 0.76) 100%
+    );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.76),
+    inset 0 -12px 22px rgba(38, 123, 174, 0.12),
+    0 8px 18px rgba(33, 115, 171, 0.18);
+  color: #fff;
+  transition:
+    transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background 220ms ease,
+    box-shadow 220ms ease;
+}
+
+.native-home-quick-row .native-home-quick-track {
+  padding: 17px 18px;
+}
+
+.native-home-quick-row .native-home-quick-action strong {
+  color: #fff;
+  font-weight: 800;
+  text-shadow: 0 1px 3px rgba(8, 38, 86, 0.38);
+}
+
+.app-native.app-shell-home .app-scroll {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+}

@@ -21,6 +21,7 @@ const { app } = createApp({
   publicOrigins: process.env.PUBLIC_ORIGINS?.split(","),
   trustProxyHops,
   youtubeChannelId: process.env.YOUTUBE_CHANNEL_ID,
+  youtubeApiKey: process.env.YOUTUBE_API_KEY,
 });
 
 const server = app.listen(port, "0.0.0.0", () => {

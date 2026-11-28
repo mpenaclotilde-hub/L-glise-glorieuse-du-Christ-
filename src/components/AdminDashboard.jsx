@@ -2,11 +2,13 @@ import { createElement, useCallback, useEffect, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import {
   CheckCircle2,
+  CalendarDays,
   ChevronRight,
   ClipboardList,
   Clock3,
   FileText,
   GraduationCap,
+  Mic,
   LogOut,
   Menu,
   Megaphone,
@@ -19,7 +21,7 @@ import {
 } from "lucide-react";
 import AdminAnnouncements from "./AdminAnnouncements.jsx";
 import AdminDonutCard from "./AdminDonutCard.jsx";
-import adminLogo from "../assets/admin-logo.png";
+import adminLogo from "../assets/logoNew-transparent.png";
 import { API_URL } from "../services/apiConfig.js";
 
 const API = API_URL;
@@ -28,6 +30,7 @@ const LABELS = {
   pending: "À examiner",
   confirmed: "Validée",
   rejected: "Refusée",
+  contacted: "Contacté(e)",
   pending_provider: "Prestataire non configuré",
 };
 
@@ -64,7 +67,69 @@ function formatDate(value) {
 }
 
 function StatusBadge({ status }) {
-  return <span className={`admin-status admin-status-${status}`}>{LABELS[status] ?? status}</span>;
+  return (
+    <span
+      className={`admin-status admin-status-${status}`}
+      style={status === "contacted" ? { color: "#155e75", background: "#cffafe" } : undefined}
+    >
+      {LABELS[status] ?? status}
+    </span>
+  );
+}
+
+function AdminTestimonyAudio({ testimony, token, onSessionExpired }) {
+  const [audioUrl, setAudioUrl] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => () => {
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
+  }, [audioUrl]);
+
+  const loadAudio = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}/api/admin/testimonies/${testimony.id}/audio`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (response.status === 401) {
+        onSessionExpired();
+        return;
+      }
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.message || "Lecture audio impossible.");
+      }
+      setAudioUrl(URL.createObjectURL(await response.blob()));
+    } catch (requestError) {
+      console.error("Admin testimony audio load failed:", requestError);
+      setError(requestError.message || "Lecture audio impossible.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="admin-testimony-audio">
+      {audioUrl ? (
+        <audio controls preload="metadata" src={audioUrl}>
+          Votre navigateur ne prend pas en charge la lecture audio.
+        </audio>
+      ) : (
+        <button
+          type="button"
+          className="admin-secondary-button"
+          onClick={loadAudio}
+          disabled={loading}
+        >
+          <Mic size={15} aria-hidden="true" />
+          {loading ? "Chargement de l’audio…" : "Écouter le témoignage audio"}
+        </button>
+      )}
+      {error && <p className="admin-error" role="alert">{error}</p>}
+    </div>
+  );
 }
 
 function escapeHtml(value) {
@@ -304,6 +369,26 @@ function RegistrationRecord({
 }
 
 function StatusOverviewCard({ eyebrow, title, icon, metrics, maxValue }) {
+  const chartWidth = 640;
+  const baseline = 166;
+  const points = metrics.map((metric, index) => {
+    const ratio = Math.min(Math.max(Number(metric.value) / Math.max(maxValue, 1), 0), 1);
+    return {
+      x: metrics.length === 1 ? chartWidth / 2 : 28 + (index * 584) / (metrics.length - 1),
+      y: baseline - ratio * 118,
+      label: metric.label,
+      value: metric.value,
+    };
+  });
+  const linePath = points.slice(1).reduce((path, point, index) => {
+    const previous = points[index];
+    const controlOffset = (point.x - previous.x) / 3;
+    return `${path} C ${previous.x + controlOffset} ${previous.y}, ${point.x - controlOffset} ${point.y}, ${point.x} ${point.y}`;
+  }, points.length > 0 ? `M ${points[0].x} ${points[0].y}` : "");
+  const areaPath = points.length > 0
+    ? `${linePath} L ${points[points.length - 1].x} ${baseline} L ${points[0].x} ${baseline} Z`
+    : "";
+
   return (
     <article className="admin-analytics-card">
       <div className="admin-panel-heading">
@@ -313,25 +398,46 @@ function StatusOverviewCard({ eyebrow, title, icon, metrics, maxValue }) {
         </div>
         <span className="admin-panel-icon">{createElement(icon, { size: 17, "aria-hidden": true })}</span>
       </div>
-      <div className="admin-status-bars">
-        {metrics.map((metric) => (
-          <div className="admin-status-row" key={metric.label}>
-            <div className="admin-status-row-label">
+      <div
+        className="admin-curve-chart"
+        role="img"
+        aria-label={`${title} : ${metrics.map((metric) => `${metric.label}, ${metric.value}`).join("; ")}`}
+      >
+        <svg className="admin-curve-svg" viewBox="0 0 640 190" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="admin-curve-line" x1="0" x2="1">
+              <stop offset="0%" stopColor="#52b7e9" />
+              <stop offset="100%" stopColor="#8762e9" />
+            </linearGradient>
+            <linearGradient id="admin-curve-area" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="#7284ed" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="#7284ed" stopOpacity="0.015" />
+            </linearGradient>
+          </defs>
+          <path className="admin-curve-gridline" d="M28 48 H612 M28 106 H612 M28 166 H612" />
+          {areaPath && <path className="admin-curve-area" d={areaPath} />}
+          {points.length > 1 && <path className="admin-curve-line" d={linePath} />}
+          {points.map((point) => (
+            <circle
+              className="admin-curve-node"
+              key={point.label}
+              cx={point.x}
+              cy={point.y}
+              r="4.5"
+            >
+              <title>{`${point.label} : ${point.value}`}</title>
+            </circle>
+          ))}
+        </svg>
+        <div className="admin-curve-legend">
+          {metrics.map((metric) => (
+            <div className="admin-curve-legend-item" key={metric.label}>
+              <span className={`admin-curve-legend-mark ${metric.className || "is-role"}`} />
               <span>{metric.label}</span>
               <strong>{metric.value}</strong>
             </div>
-            <div
-              className="admin-status-track"
-              role="img"
-              aria-label={`${metric.label} : ${metric.value}`}
-            >
-              <span
-                className={metric.className || "is-role"}
-                style={{ width: `${(metric.value / maxValue) * 100}%` }}
-              />
-            </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     </article>
   );
@@ -407,11 +513,15 @@ export default function AdminDashboard() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [registrations, setRegistrations] = useState([]);
   const [donations, setDonations] = useState([]);
+  const [visitPlans, setVisitPlans] = useState([]);
+  const [testimonies, setTestimonies] = useState([]);
   const [summary, setSummary] = useState({ registrations: {}, donations: {} });
   const [registrationPagination, setRegistrationPagination] = useState(null);
   const [donationPagination, setDonationPagination] = useState(null);
   const [registrationPage, setRegistrationPage] = useState(1);
   const [donationPage, setDonationPage] = useState(1);
+  const [visitPage, setVisitPage] = useState(1);
+  const [visitPagination, setVisitPagination] = useState(null);
   const [statusFilter, setStatusFilter] = useState("all");
   const [churchStatusFilter, setChurchStatusFilter] = useState("all");
   const [churchRoleFilter, setChurchRoleFilter] = useState("all");
@@ -428,6 +538,8 @@ export default function AdminDashboard() {
     localStorage.removeItem(ADMIN_DATA_KEY);
     setRegistrations([]);
     setDonations([]);
+    setVisitPlans([]);
+    setTestimonies([]);
     setSummary({ registrations: {}, memberships: {}, servants: {}, training: {}, donations: {} });
     setRegistrationPagination(null);
     setDonationPagination(null);
@@ -537,6 +649,78 @@ export default function AdminDashboard() {
     }
   }, [statusFilter, churchStatusFilter, churchRoleFilter, trainingStatusFilter, expireSession]);
 
+  const loadTestimonies = useCallback(async (token, signal) => {
+    try {
+      const response = await fetch(`${API}/api/admin/testimonies`, {
+        signal,
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (sessionTokenRef.current !== token) return;
+      if (response.status === 401) {
+        expireSession();
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Chargement impossible.");
+      setTestimonies(data.testimonies);
+    } catch (requestError) {
+      if (signal?.aborted || sessionTokenRef.current !== token) return;
+      console.error("Admin testimonies load failed:", requestError);
+      setError(requestError.message || "Impossible de charger les témoignages.");
+    } finally {
+      if (!signal?.aborted && sessionTokenRef.current === token) setLoading(false);
+    }
+  }, [expireSession]);
+
+  const loadVisitPlans = useCallback(async (token, page = 1, signal) => {
+    try {
+      const response = await fetch(`${API}/api/admin/visit-plans?page=${page}&limit=${PAGE_SIZE}`, {
+        signal,
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (sessionTokenRef.current !== token) return;
+      if (response.status === 401) {
+        expireSession();
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Chargement impossible.");
+      setVisitPlans(data.visitPlans);
+      setVisitPagination(data.pagination);
+    } catch (requestError) {
+      if (signal?.aborted || sessionTokenRef.current !== token) return;
+      console.error("Admin visit plan load failed:", requestError);
+      setError(requestError.message || "Impossible de charger les visites prévues.");
+    } finally {
+      if (!signal?.aborted && sessionTokenRef.current === token) setLoading(false);
+    }
+  }, [expireSession]);
+
+  const updateVisitPlanStatus = async (plan, status) => {
+    setError("");
+    try {
+      const response = await fetch(`${API}/api/admin/visit-plans/${plan.id}`, {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${session.token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ status }),
+      });
+      if (response.status === 401) {
+        expireSession();
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Mise à jour impossible.");
+      setVisitPlans((current) => current.map((item) =>
+        item.id === plan.id ? { ...item, status: data.status } : item));
+    } catch (requestError) {
+      console.error("Admin visit plan status update failed:", requestError);
+      setError(requestError.message || "Impossible de mettre à jour la visite.");
+    }
+  };
+
   useEffect(() => {
     if (!session || (!REGISTRATION_SECTIONS.includes(section) && section !== "donations")) return;
     const page = REGISTRATION_SECTIONS.includes(section) ? registrationPage : donationPage;
@@ -548,6 +732,30 @@ export default function AdminDashboard() {
     });
     return () => controller.abort();
   }, [session, section, registrationPage, donationPage, loadData]);
+
+  useEffect(() => {
+    if (!session || section !== "testimonies") return undefined;
+    const controller = new AbortController();
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) {
+        setLoading(true);
+        loadTestimonies(session.token, controller.signal);
+      }
+    });
+    return () => controller.abort();
+  }, [session, section, loadTestimonies]);
+
+  useEffect(() => {
+    if (!session || section !== "visits") return undefined;
+    const controller = new AbortController();
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) {
+        setLoading(true);
+        loadVisitPlans(session.token, visitPage, controller.signal);
+      }
+    });
+    return () => controller.abort();
+  }, [session, section, visitPage, loadVisitPlans]);
 
   const handleLogin = (token, admin) => {
     setLoading(true);
@@ -649,6 +857,35 @@ export default function AdminDashboard() {
 
   const updateRegistration = (registration, status) =>
     updateRegistrationProfile(registration, { status });
+  const updateTestimonyStatus = async (testimony, published) => {
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API}/api/admin/testimonies/${testimony.id}`, {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${session.token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ published }),
+      });
+      if (response.status === 401) {
+        expireSession();
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Mise à jour impossible.");
+      setTestimonies((current) => current.map((item) => (
+        item.id === testimony.id ? { ...item, published: data.published } : item
+      )));
+      setNotice(published
+        ? "Le témoignage a été publié."
+        : "Le témoignage a été retiré de l’espace public.");
+    } catch (requestError) {
+      console.error("Admin testimony publication update failed:", requestError);
+      setError(requestError.message || "Impossible de mettre à jour le témoignage.");
+    }
+  };
   const selectSection = (nextSection) => {
     setMobileSidebarOpen(false);
     setError("");
@@ -660,6 +897,12 @@ export default function AdminDashboard() {
       } else if (nextSection === "donations") {
         setLoading(true);
         loadData(session.token, nextSection, donationPage);
+      } else if (nextSection === "testimonies") {
+        setLoading(true);
+        loadTestimonies(session.token);
+      } else if (nextSection === "visits") {
+        setLoading(true);
+        loadVisitPlans(session.token, visitPage);
       }
       return;
     }
@@ -671,6 +914,11 @@ export default function AdminDashboard() {
     } else if (nextSection === "donations") {
       setLoading(true);
       setDonationPage(1);
+    } else if (nextSection === "testimonies") {
+      setLoading(true);
+    } else if (nextSection === "visits") {
+      setLoading(true);
+      setVisitPage(1);
     } else {
       setLoading(false);
     }
@@ -684,6 +932,7 @@ export default function AdminDashboard() {
   const donationCounts = summary.donations ?? {};
   const pendingCount = registrationCounts.pending ?? 0;
   const pendingDonationCount = donationCounts.pending_provider ?? 0;
+  const pendingTestimonyCount = testimonies.filter((testimony) => !testimony.published).length;
   const totalRegistrationCount = Object.values(registrationCounts)
     .reduce((total, count) => total + Number(count || 0), 0);
   const confirmedCount = registrationCounts.confirmed ?? 0;
@@ -735,6 +984,8 @@ export default function AdminDashboard() {
     servants: ["Serviteurs", "Consultez les serviteurs et filtrez-les selon leur fonction."],
     training: ["Formations", "Suivez les personnes en formation, leurs réussites et leurs résultats."],
     donations: ["Dons", "Consultez les demandes de dons en attente d’activation."],
+    visits: ["Visites prévues", "Consultez les demandes et préparez l’accueil des visiteurs."],
+    testimonies: ["Témoignages", "Écoutez, modérez et publiez les témoignages de la communauté."],
     announcements: ["Annonces", "Publiez et gérez les événements de la communauté."],
   }[section];
   const renderDirectorySection = (directory) => {
@@ -891,6 +1142,23 @@ export default function AdminDashboard() {
           </button>
           <button
             type="button"
+            className={section === "visits" ? "is-active" : ""}
+            onClick={() => selectSection("visits")}
+          >
+            <CalendarDays size={17} aria-hidden="true" />
+            <span>Visites prévues</span>
+          </button>
+          <button
+            type="button"
+            className={section === "testimonies" ? "is-active" : ""}
+            onClick={() => selectSection("testimonies")}
+          >
+            <Mic size={17} aria-hidden="true" />
+            <span>Témoignages</span>
+            {pendingTestimonyCount > 0 && <span className="admin-nav-count">{pendingTestimonyCount}</span>}
+          </button>
+          <button
+            type="button"
             className={section === "announcements" ? "is-active" : ""}
             onClick={() => selectSection("announcements")}
           >
@@ -962,11 +1230,17 @@ export default function AdminDashboard() {
                 onClick={() => {
                   setLoading(true);
                   setError("");
-                  loadData(
-                    session.token,
-                    section,
-                    REGISTRATION_SECTIONS.includes(section) ? registrationPage : donationPage,
-                  );
+                  if (section === "testimonies") {
+                    loadTestimonies(session.token);
+                  } else if (section === "visits") {
+                    loadVisitPlans(session.token, visitPage);
+                  } else {
+                    loadData(
+                      session.token,
+                      section,
+                      REGISTRATION_SECTIONS.includes(section) ? registrationPage : donationPage,
+                    );
+                  }
                 }}
                 disabled={loading}
               >
@@ -1382,6 +1656,116 @@ export default function AdminDashboard() {
               setDonationPage(page);
             }}
           />
+        </section>
+      ) : section === "visits" ? (
+        <section className="admin-content">
+          <div className="admin-list-heading">
+            <div>
+              <h2>Accueil des visiteurs</h2>
+              <p>Ces coordonnées sont confidentielles et réservées à l’équipe d’accueil.</p>
+            </div>
+          </div>
+          {loading && visitPlans.length === 0 ? (
+            <p className="admin-empty">Chargement des visites prévues…</p>
+          ) : visitPlans.length === 0 ? (
+            <p className="admin-empty">Aucune visite prévue pour le moment.</p>
+          ) : (
+            <div className="admin-record-list">
+              {visitPlans.map((plan) => (
+                <article className="admin-record" key={plan.id}>
+                  <div className="admin-record-main">
+                    <div className="admin-record-title">
+                      <h3>{plan.first_name}</h3>
+                      <StatusBadge status={plan.status} />
+                    </div>
+                    <p className="admin-record-activity">
+                      Visite prévue le <strong>{new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(new Date(`${plan.visit_date}T12:00:00`))}</strong>
+                      {" · "}{plan.first_visit ? "Première visite" : "Déjà venu(e)"}
+                      {" · "}{plan.adults} adulte{plan.adults > 1 ? "s" : ""}
+                      {plan.children > 0 && ` · ${plan.children} enfant${plan.children > 1 ? "s" : ""}`}
+                    </p>
+                    <p>
+                      Contact : <a href={plan.contact.includes("@") ? `mailto:${plan.contact}` : `tel:${plan.contact}`}>
+                        {plan.contact}
+                      </a>
+                    </p>
+                    {plan.needs && <p>Besoin particulier : {plan.needs}</p>}
+                    <time>Demande reçue le {formatDate(plan.created_at)}</time>
+                  </div>
+                  <div className="admin-record-actions">
+                    <button
+                      type="button"
+                      className={plan.status === "contacted" ? "admin-secondary-button" : "admin-approve-button"}
+                      onClick={() => updateVisitPlanStatus(
+                        plan,
+                        plan.status === "contacted" ? "pending" : "contacted",
+                      )}
+                    >
+                      {plan.status === "contacted" ? "À recontacter" : "Marquer comme contacté"}
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+          <PaginationControls
+            pagination={visitPagination}
+            onPageChange={(page) => {
+              setLoading(true);
+              setVisitPage(page);
+            }}
+          />
+        </section>
+      ) : section === "testimonies" ? (
+        <section className="admin-content">
+          <div className="admin-list-heading">
+            <div>
+              <h2>Témoignages reçus</h2>
+              <p>Les témoignages ne sont visibles au public qu’après validation.</p>
+            </div>
+          </div>
+          {loading && testimonies.length === 0 ? (
+            <p className="admin-empty">Chargement des témoignages…</p>
+          ) : testimonies.length === 0 ? (
+            <p className="admin-empty">Aucun témoignage à modérer.</p>
+          ) : (
+            <div className="admin-record-list">
+              {testimonies.map((testimony) => (
+                <article className="admin-record" key={testimony.id}>
+                  <div className="admin-record-main">
+                    <div className="admin-record-title">
+                      <h3>{testimony.title}</h3>
+                      <span className={`admin-status admin-status-${testimony.published ? "confirmed" : "pending"}`}>
+                        {testimony.published ? "Publié" : "À examiner"}
+                      </span>
+                    </div>
+                    <p className="admin-record-activity">
+                      Auteur : <strong>{testimony.name || "Non renseigné"}</strong>
+                      {testimony.anonymous && " · Anonyme pour le public"}
+                    </p>
+                    {testimony.message && <p className="admin-testimony-message">{testimony.message}</p>}
+                    {testimony.hasAudio && (
+                      <AdminTestimonyAudio
+                        testimony={testimony}
+                        token={session.token}
+                        onSessionExpired={expireSession}
+                      />
+                    )}
+                    <time>{formatDate(testimony.createdAt)}</time>
+                  </div>
+                  <div className="admin-record-actions">
+                    <button
+                      type="button"
+                      className={testimony.published ? "admin-reject-button" : "admin-approve-button"}
+                      onClick={() => updateTestimonyStatus(testimony, !testimony.published)}
+                    >
+                      {testimony.published ? "Retirer du public" : "Valider et publier"}
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
       ) : (
         <AdminAnnouncements token={session.token} onSessionExpired={expireSession} />

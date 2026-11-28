@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Megaphone } from "lucide-react";
 import AdminDonutCard from "./AdminDonutCard.jsx";
 import { API_URL } from "../services/apiConfig.js";
+import { getSpeakerPortrait } from "../services/speakerPortraits.js";
 
 const API = API_URL;
 const ADMIN_ANNOUNCEMENTS_CACHE_KEY = "egc-admin-announcements";
@@ -62,6 +63,8 @@ export default function AdminAnnouncements({ token, onSessionExpired }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const knownSpeakerPortrait =
+    !speakerImageFile && !form.orateurImage ? getSpeakerPortrait(form.orateur) : "";
   const publishedCount = announcements.filter((announcement) => announcement.published).length;
   const carouselCount = announcements.filter(
     (announcement) => announcement.published && announcement.showInCarousel,
@@ -442,6 +445,18 @@ export default function AdminAnnouncements({ token, onSessionExpired }) {
             src={`${API}${form.orateurImage}`}
             alt={`Photo de ${form.orateur || "l’orateur"}`}
           />
+        )}
+        {knownSpeakerPortrait && (
+          <>
+            <p className="admin-announcement-file">
+              Portrait prédéfini associé à cet orateur.
+            </p>
+            <img
+              className="admin-announcement-preview"
+              src={knownSpeakerPortrait}
+              alt={`Photo de ${form.orateur}`}
+            />
+          </>
         )}
         <div className="admin-announcement-actions">
           <button className="admin-primary-button" type="submit" disabled={saving}>

@@ -302,13 +302,24 @@ export const Icon = ({ name, size = 24, color = "currentColor" }) => {
     ),
 
     prayer: (
-      <path
-        d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"
-        stroke={color}
-        strokeWidth="1.7"
-        fill="none"
-        strokeLinejoin="round"
-      />
+      <>
+        <path
+          d="M12 21v-7m0 0-4.2-4.2A2 2 0 0 0 5 12.6l5.1 6h3.8l5.1-6a2 2 0 0 0-2.8-2.8L12 14Z"
+          stroke={color}
+          strokeWidth="1.7"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M8.5 10V4.5a1.5 1.5 0 0 1 3 0V11m0-1V3.5a1.5 1.5 0 0 1 3 0V10"
+          stroke={color}
+          strokeWidth="1.7"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </>
     ),
 
     give2: (
@@ -459,6 +470,32 @@ export const BibleScreen = ({ dark }) => {
           <span className="bible-resource-copy">
             <strong>Encouragement</strong>
             <span>Une parole pour fortifier votre foi</span>
+          </span>
+          <span className="bible-resource-arrow" aria-hidden="true">
+            <Icon name="chevronRight" size={19} color={dark ? "#e5c978" : "#173b70"} />
+          </span>
+        </Link>
+
+        <Link to="/Historique" className="bible-resource">
+          <span className="bible-resource-icon" aria-hidden="true">
+            <Icon name="news" size={22} color={dark ? "#e5c978" : "#173b70"} />
+          </span>
+          <span className="bible-resource-copy">
+            <strong>Historique de lecture</strong>
+            <span>Retrouvez vos lectures précédentes</span>
+          </span>
+          <span className="bible-resource-arrow" aria-hidden="true">
+            <Icon name="chevronRight" size={19} color={dark ? "#e5c978" : "#173b70"} />
+          </span>
+        </Link>
+
+        <Link to="/Rappel" className="bible-resource">
+          <span className="bible-resource-icon" aria-hidden="true">
+            <Icon name="bell" size={22} color={dark ? "#e5c978" : "#173b70"} />
+          </span>
+          <span className="bible-resource-copy">
+            <strong>Rappels de lecture</strong>
+            <span>Gérez vos rappels bibliques</span>
           </span>
           <span className="bible-resource-arrow" aria-hidden="true">
             <Icon name="chevronRight" size={19} color={dark ? "#e5c978" : "#173b70"} />

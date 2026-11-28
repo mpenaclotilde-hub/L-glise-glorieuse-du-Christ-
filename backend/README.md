@@ -40,6 +40,8 @@ does not overwrite an existing account.
      local development and only trust a proxy hop when the API is behind it.
    - `PUBLIC_ORIGINS=https://egliseglorieuseduchrist.up.railway.app,capacitor://localhost,https://localhost,http://localhost`
    - `YOUTUBE_CHANNEL_ID=UCQi00Q-CJ5mGtbeMnrlqc4Q`
+   - `YOUTUBE_API_KEY` to a YouTube Data API v3 key. Keep it on the backend
+     only; it is required to load every public upload in the website archive.
 4. Deploy the service. Railway uses `railway.json` to start the API and check
    `/api/health`. Generate a public domain in the service's Networking settings;
    that HTTPS domain is the API URL.
@@ -57,6 +59,11 @@ generate its public domain.
 
 - Public membership sign-up at `POST /api/inscription`.
 - Public training sign-up at `POST /api/formations`.
+- The website video archive uses the YouTube uploads playlist with pagination
+  when `YOUTUBE_API_KEY` is configured. Without it, the endpoint shows the
+  recent public RSS feed; the response header `X-Video-Archive: recent-only`
+  identifies that limited mode. The mobile endpoint continues to return up to
+  four Sunday services.
 - Admin login at `POST /api/admin/auth/login` with a 20-minute JWT.
 - Admin-only registration list and status changes under `/api/admin`.
 - Admin-only read access to donation intents.
@@ -104,19 +111,20 @@ past 2,000 records and submits 2,000 simulated registrations through the API
 in batches of 100 concurrent users. This local test is not a production
 capacity guarantee; the SQLite deployment limitations below still apply.
 
-## Donations and MTN MoMo limitation
+## Donation requests and provider integration limits
 
-MTN MoMo credentials and sandbox access have not been provided, and a real
-provider integration/webhook has not been implemented. `POST /api/pay` only
-stores an **unpaid intent** with status `pending_provider`; it does not contact
-MTN, initiate a charge, or mark a payment successful. The admin dashboard
-labels these records accordingly. Do not treat them as received donations.
+`POST /api/pay` accepts MTN Mobile Money, Airtel Money, Visa / Mastercard, and
+PayPal requests. It only stores an **unpaid intent** with status
+`pending_provider`; it does not contact a provider, initiate a charge, store
+card details, or mark a payment successful. No merchant credentials or hosted
+checkout links are configured. The admin dashboard labels these records as
+pending; do not treat them as received donations.
 
 The idempotency key makes retries of the same request return the same intent.
-Before accepting real payments, implement MTN's official sandbox and production
-API flow, verify signed provider callbacks server-side, and enforce unique
-provider transaction references. Never mark a donation paid from a client
-request or from an unverified manual status change.
+Before accepting real payments, implement each provider's official sandbox
+and production flow, verify signed provider callbacks server-side, and enforce
+unique provider transaction references. Never mark a donation paid from a
+client request or from an unverified manual status change.
 
 ## Prototype and deployment limits
 

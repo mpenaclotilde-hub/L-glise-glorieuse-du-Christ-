@@ -3,18 +3,33 @@ import cors from "cors";
 import { createHash, randomUUID } from "node:crypto";
 import express from "express";
 import { mkdirSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import jwt from "jsonwebtoken";
+import multer from "multer";
 import { z } from "zod";
 import { openDatabase } from "./db.js";
-import { parseChannelVideos, parseLiveVideo, parseSundayVideos } from "./youtube.js";
+import {
+  parseChannelFeedVideos,
+  parseChannelVideos,
+  parseLiveVideo,
+  parseYouTubePlaylistVideos,
+  parseSundayVideos,
+} from "./youtube.js";
 
 const DEFAULT_YOUTUBE_CHANNEL_ID = "UCQi00Q-CJ5mGtbeMnrlqc4Q";
 const FALLBACK_VIDEO_IDS = ["-L5muQwfe28", "5e6qmOq2spA", "_SN_Nf5rjBg", "MHBnX57oivs"];
 const MAX_CAROUSEL_ANNOUNCEMENTS = 7;
+const MAX_TESTIMONY_AUDIO_BYTES = 12 * 1024 * 1024;
+const TESTIMONY_AUDIO_TYPES = new Map([
+  ["audio/webm", { extension: "webm", contentType: "audio/webm" }],
+  ["audio/ogg", { extension: "ogg", contentType: "audio/ogg" }],
+  ["audio/mp4", { extension: "m4a", contentType: "audio/mp4" }],
+  ["audio/wav", { extension: "wav", contentType: "audio/wav" }],
+  ["audio/mpeg", { extension: "mp3", contentType: "audio/mpeg" }],
+]);
 
 const registrationAnswerSchema = z.record(
   z.string().min(1).max(60),
@@ -30,8 +45,27 @@ const donationSchema = z.object({
   noms_prenoms: z.string().trim().min(3).max(120),
   phone: z.string().trim().regex(/^\d{9}$/),
   amount: z.coerce.number().int().min(100).max(10_000_000),
-  operator: z.literal("MTN Mobile Money"),
+  operator: z.enum(["MTN Mobile Money", "Airtel Money", "Visa / Mastercard", "PayPal"]),
 }).strict();
+
+const visitPlanSchema = z.object({
+  firstName: z.string().trim().min(1).max(80),
+  contact: z.string().trim().min(5).max(254),
+  visitDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
+    const date = new Date(`${value}T00:00:00.000Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }),
+  adults: z.number().int().min(1).max(12),
+  children: z.number().int().min(0).max(12),
+  firstVisit: z.boolean().default(true),
+  needs: z.string().trim().max(300).default(""),
+  consent: z.literal(true),
+}).strict().refine(
+  ({ contact }) => contact.includes("@")
+    ? z.string().email().safeParse(contact).success
+    : /^\+?[\d\s()-]{8,24}$/.test(contact),
+  { message: "Indiquez un e-mail ou un numéro de téléphone valide.", path: ["contact"] },
+);
 
 const churchProfileSchema = z.object({
   status: z.enum(["pending", "confirmed", "rejected"]).optional(),
@@ -57,6 +91,16 @@ const announcementSchema = z.object({
   { message: "Une image est nécessaire pour afficher l’annonce dans le carrousel.", path: ["image"] },
 );
 
+const testimonySchema = z.object({
+  name: z.string().trim().max(120).default(""),
+  title: z.string().trim().min(3).max(160),
+  message: z.string().trim().max(5000).default(""),
+  consent: z.boolean(),
+  anonymous: z.boolean().default(false),
+}).strict();
+
+const testimonyPublicationSchema = z.object({ published: z.boolean() }).strict();
+
 const paginationSchema = z.object({
   page: z.coerce.number().int().min(1).max(1_000_000).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(25),
@@ -67,6 +111,25 @@ const UUID_PATTERN =
 
 function hashRequest(value) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+}
+
+function hasValidAudioSignature(buffer, contentType) {
+  if (contentType === "audio/webm") {
+    return buffer.length >= 4
+      && buffer[0] === 0x1a && buffer[1] === 0x45
+      && buffer[2] === 0xdf && buffer[3] === 0xa3;
+  }
+  if (contentType === "audio/ogg") return buffer.subarray(0, 4).toString() === "OggS";
+  if (contentType === "audio/mp4") return buffer.subarray(4, 8).toString() === "ftyp";
+  if (contentType === "audio/wav") {
+    return buffer.subarray(0, 4).toString() === "RIFF"
+      && buffer.subarray(8, 12).toString() === "WAVE";
+  }
+  if (contentType === "audio/mpeg") {
+    return buffer.subarray(0, 3).toString() === "ID3"
+      || (buffer.length >= 2 && buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0);
+  }
+  return false;
 }
 
 function hasCarouselCapacity(db, announcement, excludedId) {
@@ -365,6 +428,7 @@ export function createApp({
   publicOrigins,
   trustProxyHops = 0,
   youtubeChannelId = DEFAULT_YOUTUBE_CHANNEL_ID,
+  youtubeApiKey = "",
   fetchYouTubeFeed = globalThis.fetch,
 }) {
   if (typeof jwtSecret !== "string" || jwtSecret.length < 32) {
@@ -380,6 +444,8 @@ export function createApp({
   const db = openDatabase(databasePath);
   const uploadDirectory = join(dirname(resolve(databasePath)), "uploads");
   mkdirSync(uploadDirectory, { recursive: true });
+  const testimonyAudioDirectory = join(dirname(resolve(databasePath)), "testimony-audio");
+  mkdirSync(testimonyAudioDirectory, { recursive: true });
   const existingAdmin = db.prepare("SELECT id FROM admins LIMIT 1").get();
   if (!existingAdmin) {
     const passwordHash = bcrypt.hashSync(adminPassword, 12);
@@ -400,6 +466,10 @@ export function createApp({
     "http://localhost",
     "http://localhost:3001",
   ].map((origin) => origin.trim()).filter(Boolean));
+  const isAllowedLocalDevelopmentOrigin = (origin) =>
+    process.env.NODE_ENV !== "production"
+    && !process.env.RAILWAY_ENVIRONMENT
+    && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 
   const app = express();
   app.disable("x-powered-by");
@@ -407,9 +477,10 @@ export function createApp({
   app.use(helmet());
   app.use(cors({
     origin(origin, callback) {
-      callback(null, !origin || allowedOrigins.has(origin));
+      callback(null, !origin || allowedOrigins.has(origin) || isAllowedLocalDevelopmentOrigin(origin));
     },
     allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key"],
+    exposedHeaders: ["X-Video-Archive"],
     methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
   }));
   app.use(express.json({ limit: "32kb", strict: true }));
@@ -439,6 +510,29 @@ export function createApp({
     legacyHeaders: false,
     message: { message: "Trop de requêtes administrateur. Réessayez plus tard." },
   });
+  const testimonyAudioUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_TESTIMONY_AUDIO_BYTES, files: 1, fields: 8, parts: 10 },
+  }).single("audio");
+
+  function parseTestimonyAudio(request, response, next) {
+    testimonyAudioUpload(request, response, (error) => {
+      if (!error) {
+        next();
+        return;
+      }
+      if (error instanceof multer.MulterError) {
+        const status = error.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+        response.status(status).json({
+          message: status === 413
+            ? "Le fichier audio dépasse la limite de 12 Mo."
+            : "Le fichier audio envoyé est invalide.",
+        });
+        return;
+      }
+      next(error);
+    });
+  }
 
   function authenticateAdmin(request, response, next) {
     const authorization = request.get("Authorization") ?? "";
@@ -491,49 +585,273 @@ export function createApp({
     response.json(announcements);
   });
 
-  let sundayVideosCache = { expiresAt: 0, videos: null };
-  app.get("/api/videos", async (_request, response) => {
-    if (sundayVideosCache.videos && sundayVideosCache.expiresAt > Date.now()) {
+  app.post("/api/prayers", publicWriteLimit, (request, response) => {
+    const parsed = z.object({
+      name: z.string().trim().max(120).default(""),
+      phone: z.string().trim().max(40).default(""),
+      request: z.string().trim().min(5).max(3000),
+      anonymous: z.boolean().default(false),
+    }).strict().safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({ message: "La demande de prière est invalide." });
+      return;
+    }
+    const value = parsed.data;
+    const result = db.prepare(`
+      INSERT INTO prayer_requests (name, phone, request, anonymous)
+      VALUES (?, ?, ?, ?)
+    `).run(value.anonymous ? "" : value.name, value.anonymous ? "" : value.phone, value.request, value.anonymous ? 1 : 0);
+    response.status(201).json({ id: Number(result.lastInsertRowid), status: "pending" });
+  });
+
+  app.post("/api/testimonies", publicWriteLimit, parseTestimonyAudio, async (request, response, next) => {
+    const body = request.is("multipart/form-data")
+      ? {
+        ...request.body,
+        consent: request.body.consent === "true",
+        anonymous: request.body.anonymous === "true",
+      }
+      : request.body;
+    const parsed = testimonySchema.safeParse(body);
+    if (!parsed.success || !parsed.data.consent) {
+      response.status(400).json({ message: "Le témoignage est invalide ou n’a pas été autorisé." });
+      return;
+    }
+
+    const file = request.file;
+    if (!parsed.data.message || parsed.data.message.length < 10) {
+      if (!file) {
+        response.status(400).json({ message: "Ajoutez un texte ou un enregistrement audio à votre témoignage." });
+        return;
+      }
+    }
+    const contentType = file?.mimetype.split(";")[0].toLowerCase();
+    const audioType = contentType ? TESTIMONY_AUDIO_TYPES.get(contentType) : null;
+    if (file && (!audioType || !hasValidAudioSignature(file.buffer, contentType))) {
+      response.status(400).json({ message: "Le format du fichier audio n’est pas pris en charge." });
+      return;
+    }
+
+    const value = parsed.data;
+    const audioFilename = file ? `${randomUUID()}.${audioType.extension}` : "";
+    const audioPath = file ? join(testimonyAudioDirectory, audioFilename) : "";
+    let result;
+    try {
+      if (file) await writeFile(audioPath, file.buffer, { flag: "wx" });
+      result = db.prepare(`
+        INSERT INTO testimonies (name, title, message, consent, anonymous, audio_filename)
+        VALUES (?, ?, ?, 1, ?, ?)
+      `).run(value.name, value.title, value.message, value.anonymous ? 1 : 0, audioFilename);
+    } catch (error) {
+      if (audioPath) {
+        try {
+          await unlink(audioPath);
+        } catch (cleanupError) {
+          if (cleanupError.code !== "ENOENT") {
+            console.error("Unable to remove an unlinked testimony audio file:", cleanupError);
+          }
+        }
+      }
+      next(error);
+      return;
+    }
+    response.status(201).json({ id: Number(result.lastInsertRowid), status: "pending" });
+  });
+
+  app.get("/api/testimonies", (_request, response) => {
+    response.set("Cache-Control", "no-store");
+    response.json(db.prepare(`
+      SELECT id,
+             CASE WHEN anonymous = 1 THEN 'Anonyme' ELSE name END AS name,
+             title, message, created_at AS createdAt,
+             CASE WHEN audio_filename <> ''
+               THEN '/api/testimonies/' || id || '/audio'
+               ELSE NULL
+             END AS audioUrl
+      FROM testimonies
+      WHERE published = 1
+      ORDER BY id DESC
+    `).all());
+  });
+
+  function sendTestimonyAudio(filename, response, next) {
+    const match = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(webm|ogg|m4a|wav|mp3)$/i.exec(filename);
+    if (!match) {
+      response.status(404).json({ message: "Fichier audio introuvable." });
+      return;
+    }
+    const contentType = [...TESTIMONY_AUDIO_TYPES.values()]
+      .find((type) => type.extension === match[2].toLowerCase())?.contentType;
+    if (!contentType) {
+      response.status(404).json({ message: "Fichier audio introuvable." });
+      return;
+    }
+    response.set({
+      "Cache-Control": "private, no-store",
+      "Cross-Origin-Resource-Policy": "cross-origin",
+      "Content-Type": contentType,
+    });
+    response.sendFile(join(testimonyAudioDirectory, filename), (error) => {
+      if (error) next(error);
+    });
+  }
+
+  app.get("/api/testimonies/:id/audio", (request, response, next) => {
+    const id = Number(request.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) {
+      response.status(404).json({ message: "Fichier audio introuvable." });
+      return;
+    }
+    const testimony = db.prepare(`
+      SELECT audio_filename FROM testimonies WHERE id = ? AND published = 1
+    `).get(id);
+    if (!testimony?.audio_filename) {
+      response.status(404).json({ message: "Fichier audio introuvable." });
+      return;
+    }
+    sendTestimonyAudio(testimony.audio_filename, response, next);
+  });
+
+  app.get("/api/impact-groups", (_request, response) => {
+    const groups = db.prepare(`
+      SELECT id, name, area, leader, phone, schedule
+      FROM impact_groups
+      WHERE active = 1
+      ORDER BY name ASC
+    `).all();
+    response.set("Cache-Control", "no-store");
+    response.json(groups);
+  });
+
+  let channelVideosCache = { expiresAt: 0, allVideos: null, sundayVideos: null };
+  const fetchAllYouTubeVideos = async () => {
+    if (!/^UC[\w-]{22}$/.test(youtubeChannelId)) {
+      throw new Error("YOUTUBE_CHANNEL_ID must be a valid YouTube channel ID.");
+    }
+
+    const uploadsPlaylistId = `UU${youtubeChannelId.slice(2)}`;
+    const videos = [];
+    const pageTokens = new Set();
+    let pageToken = null;
+    do {
+      const url = new URL("https://www.googleapis.com/youtube/v3/playlistItems");
+      url.searchParams.set("part", "snippet");
+      url.searchParams.set("playlistId", uploadsPlaylistId);
+      url.searchParams.set("maxResults", "50");
+      url.searchParams.set("key", youtubeApiKey);
+      if (pageToken) url.searchParams.set("pageToken", pageToken);
+
+      const playlistResponse = await fetchYouTubeFeed(
+        url,
+        { signal: AbortSignal.timeout(8000) },
+      );
+      if (!playlistResponse.ok) {
+        throw new Error(`YouTube Data API HTTP ${playlistResponse.status}`);
+      }
+
+      const page = await playlistResponse.json();
+      if (!Array.isArray(page.items)) {
+        throw new Error("YouTube Data API returned an invalid playlist page.");
+      }
+      videos.push(...parseYouTubePlaylistVideos(page.items));
+      pageToken = page.nextPageToken || null;
+      if (pageToken && pageTokens.has(pageToken)) {
+        throw new Error("YouTube Data API repeated a playlist page token.");
+      }
+      if (pageToken) pageTokens.add(pageToken);
+    } while (pageToken);
+
+    return videos;
+  };
+
+  app.get("/api/videos", async (request, response) => {
+    const includeAllVideos = request.query.scope === "all";
+    const cachedVideos = includeAllVideos
+      ? channelVideosCache.allVideos
+      : channelVideosCache.sundayVideos;
+    if (cachedVideos && channelVideosCache.expiresAt > Date.now()) {
       response.set("Cache-Control", "public, max-age=300");
-      response.json(sundayVideosCache.videos);
+      response.set(
+        "X-Video-Archive",
+        includeAllVideos && !youtubeApiKey ? "recent-only" : "complete",
+      );
+      response.json(cachedVideos);
       return;
     }
     try {
-      const feedUrl =
-        `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(youtubeChannelId)}`;
-      const feedResponse = await fetchYouTubeFeed(
-        feedUrl,
-        { signal: AbortSignal.timeout(8000) },
-      );
-      let videos;
-      if (feedResponse.ok) {
-        videos = parseSundayVideos(await feedResponse.text());
+      let allVideos;
+      let sundayVideos;
+      if (includeAllVideos && youtubeApiKey) {
+        allVideos = await fetchAllYouTubeVideos();
+        const seenDates = new Set();
+        sundayVideos = allVideos.filter((video) => {
+          if (!video.sundayOfMonth || !video.date || seenDates.has(video.date)) return false;
+          seenDates.add(video.date);
+          return true;
+        }).slice(0, 4);
       } else {
-        console.warn(`YouTube RSS HTTP ${feedResponse.status}; using channel page fallback.`);
-        const channelResponse = await fetchYouTubeFeed(
-          "https://www.youtube.com/@egliseglorieuseduchrist/videos",
+        const feedUrl =
+          `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(youtubeChannelId)}`;
+        const feedResponse = await fetchYouTubeFeed(
+          feedUrl,
           { signal: AbortSignal.timeout(8000) },
         );
-        if (!channelResponse.ok) {
-          throw new Error(`YouTube channel page HTTP ${channelResponse.status}`);
+        if (feedResponse.ok) {
+          const feed = await feedResponse.text();
+          allVideos = parseChannelFeedVideos(feed);
+          sundayVideos = parseSundayVideos(feed);
+        } else {
+          console.warn(`YouTube RSS HTTP ${feedResponse.status}; using channel page fallback.`);
+          const channelResponse = await fetchYouTubeFeed(
+            "https://www.youtube.com/@egliseglorieuseduchrist/videos",
+            { signal: AbortSignal.timeout(8000) },
+          );
+          if (!channelResponse.ok) {
+            throw new Error(`YouTube channel page HTTP ${channelResponse.status}`);
+          }
+          allVideos = parseChannelVideos(await channelResponse.text());
+          sundayVideos = FALLBACK_VIDEO_IDS.map((id, index) => ({
+            id,
+            title: `Prédication du ${index === 0 ? "1er" : `${index + 1}e`} dimanche du mois`,
+            published: null,
+            date: null,
+            sundayOfMonth: index + 1,
+          }));
         }
-        videos = parseChannelVideos(await channelResponse.text());
       }
-      sundayVideosCache = { expiresAt: Date.now() + 5 * 60 * 1000, videos };
+      channelVideosCache = {
+        expiresAt: Date.now() + 5 * 60 * 1000,
+        allVideos,
+        sundayVideos,
+      };
       response.set("Cache-Control", "public, max-age=300");
-      response.json(videos);
+      response.set(
+        "X-Video-Archive",
+        includeAllVideos && !youtubeApiKey ? "recent-only" : "complete",
+      );
+      response.json(includeAllVideos ? allVideos : sundayVideos);
     } catch (error) {
-      console.error("Unable to load Sunday videos from YouTube:", error.message);
-      const videos = FALLBACK_VIDEO_IDS.map((id, index) => ({
+      console.error("Unable to load channel videos from YouTube:", error.message);
+      if (includeAllVideos && youtubeApiKey) {
+        response.status(502).json({
+          message: "Impossible de charger l’archive complète de YouTube pour le moment.",
+        });
+        return;
+      }
+      const sundayVideos = FALLBACK_VIDEO_IDS.map((id, index) => ({
         id,
-        title: "Prédication de l’église",
+        title: `Prédication du ${index === 0 ? "1er" : `${index + 1}e`} dimanche du mois`,
         published: null,
         date: null,
         sundayOfMonth: index + 1,
       }));
-      sundayVideosCache = { expiresAt: Date.now() + 5 * 60 * 1000, videos };
+      channelVideosCache = {
+        expiresAt: Date.now() + 5 * 60 * 1000,
+        allVideos: sundayVideos,
+        sundayVideos,
+      };
       response.set("Cache-Control", "public, max-age=300");
-      response.json(videos);
+      response.json(sundayVideos);
     }
   });
 
@@ -638,6 +956,30 @@ export function createApp({
     });
   });
 
+  app.post("/api/visits", publicWriteLimit, (request, response) => {
+    const parsed = visitPlanSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({ message: "Vérifiez les informations de votre visite." });
+      return;
+    }
+
+    const plan = parsed.data;
+    const result = db.prepare(`
+      INSERT INTO visit_plans (
+        first_name, contact, visit_date, adults, children, first_visit, needs, consent
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+    `).run(
+      plan.firstName,
+      plan.contact,
+      plan.visitDate,
+      plan.adults,
+      plan.children,
+      plan.firstVisit ? 1 : 0,
+      plan.needs,
+    );
+    response.status(201).json({ success: true, id: Number(result.lastInsertRowid) });
+  });
+
   app.post("/api/pay", publicWriteLimit, (request, response) => {
     const parsed = donationSchema.safeParse(request.body);
     if (!parsed.success) {
@@ -702,11 +1044,107 @@ export function createApp({
       status: "pending_provider",
       donationId: result.donation.id,
       replay: result.replay,
-      message: "Demande enregistrée en attente de l’activation MTN MoMo. Aucun paiement n’a été effectué.",
+      message: `Demande enregistrée en attente de l’activation de ${value.operator}. Aucun paiement n’a été effectué.`,
     });
   });
 
   app.use("/api/admin", adminLimit, authenticateAdmin);
+
+  app.get("/api/admin/visit-plans", (request, response) => {
+    const pagination = paginationSchema.safeParse(request.query);
+    if (!pagination.success) {
+      response.status(400).json({ message: "Paramètres de pagination invalides." });
+      return;
+    }
+
+    const { limit, page: requestedPage } = pagination.data;
+    const total = db.prepare("SELECT COUNT(*) AS total FROM visit_plans").get().total;
+    const totalPages = Math.ceil(total / limit);
+    const page = Math.min(requestedPage, Math.max(1, totalPages));
+    const visitPlans = db.prepare(`
+      SELECT id, first_name, contact, visit_date, adults, children, first_visit, needs,
+             status, created_at, updated_at
+      FROM visit_plans
+      ORDER BY
+        CASE WHEN visit_date >= date('now') THEN 0 ELSE 1 END,
+        CASE WHEN visit_date >= date('now') THEN visit_date END ASC,
+        visit_date DESC,
+        id DESC
+      LIMIT ? OFFSET ?
+    `).all(limit, (page - 1) * limit);
+    response.json({
+      visitPlans,
+      pagination: { page, limit, total, totalPages },
+    });
+  });
+
+  app.patch("/api/admin/visit-plans/:id", (request, response) => {
+    const id = Number(request.params.id);
+    const parsed = z.object({ status: z.enum(["pending", "contacted"]) }).strict()
+      .safeParse(request.body);
+    if (!Number.isSafeInteger(id) || id < 1 || !parsed.success) {
+      response.status(400).json({ message: "Mise à jour de la visite invalide." });
+      return;
+    }
+    const updated = db.prepare(`
+      UPDATE visit_plans
+      SET status = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).run(parsed.data.status, id);
+    if (updated.changes === 0) {
+      response.status(404).json({ message: "Visite introuvable." });
+      return;
+    }
+    response.json({ success: true, id, status: parsed.data.status });
+  });
+
+  app.get("/api/admin/testimonies", (_request, response) => {
+    const testimonies = db.prepare(`
+      SELECT id, name, title, message, anonymous, published,
+             audio_filename <> '' AS hasAudio, created_at AS createdAt
+      FROM testimonies
+      ORDER BY id DESC
+    `).all().map((testimony) => ({
+      ...testimony,
+      anonymous: Boolean(testimony.anonymous),
+      published: Boolean(testimony.published),
+      hasAudio: Boolean(testimony.hasAudio),
+    }));
+    response.json({ testimonies });
+  });
+
+  app.patch("/api/admin/testimonies/:id", (request, response) => {
+    const id = Number(request.params.id);
+    const parsed = testimonyPublicationSchema.safeParse(request.body);
+    if (!Number.isSafeInteger(id) || id < 1 || !parsed.success) {
+      response.status(400).json({ message: "La mise à jour du témoignage est invalide." });
+      return;
+    }
+    const result = db.prepare(`
+      UPDATE testimonies
+      SET published = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).run(parsed.data.published ? 1 : 0, id);
+    if (result.changes === 0) {
+      response.status(404).json({ message: "Témoignage introuvable." });
+      return;
+    }
+    response.json({ id, published: parsed.data.published });
+  });
+
+  app.get("/api/admin/testimonies/:id/audio", (request, response, next) => {
+    const id = Number(request.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) {
+      response.status(404).json({ message: "Fichier audio introuvable." });
+      return;
+    }
+    const testimony = db.prepare("SELECT audio_filename FROM testimonies WHERE id = ?").get(id);
+    if (!testimony?.audio_filename) {
+      response.status(404).json({ message: "Fichier audio introuvable." });
+      return;
+    }
+    sendTestimonyAudio(testimony.audio_filename, response, next);
+  });
 
   app.get("/api/admin/annonces", (_request, response) => {
     const announcements = db.prepare(`

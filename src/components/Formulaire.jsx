@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { API_URL as API } from "../services/apiConfig";
+import "./Formulaire.css";
 const createRequestKey = () => crypto.randomUUID();
 // ── Google Fonts injection
 const fontLink = document.createElement("link");
@@ -141,8 +142,8 @@ const CheckIcon = () => (
 // ─────────────────────────────────────────────
 function LoadingScreen() {
   return (
-    <div className="result-enter" style={{ display:"flex", flexDirection:"column", alignItems:"center", textAlign:"center" }}>
-      <div style={{ position:"relative", width:90, height:90, marginBottom:"1.8rem" }}>
+    <div className="result-enter egc-registration-feedback egc-registration-loading">
+      <div className="egc-registration-loading-mark" style={{ position:"relative", width:90, height:90, marginBottom:"1.8rem" }}>
         <div className="pulse-ring" style={{ position:"absolute", inset:0, borderRadius:"50%", border:"3px solid #c8783a" }}/>
         <div style={{ position:"absolute", inset:0, display:"flex", alignItems:"center", justifyContent:"center" }}>
           <svg className="spinner" width="58" height="58" viewBox="0 0 58 58" fill="none">
@@ -152,10 +153,10 @@ function LoadingScreen() {
         </div>
         <div style={{ position:"absolute", inset:0, display:"flex", alignItems:"center", justifyContent:"center", fontSize:"1.3rem", color:"#c8783a" }}>✝</div>
       </div>
-      <div style={{ fontFamily:"'Playfair Display', serif", fontSize:"clamp(1.2rem, 4vw, 1.55rem)", fontWeight:500, color:"#1a1410", marginBottom:"0.5rem", lineHeight:1.3 }}>
+      <div className="egc-registration-state-title" style={{ fontFamily:"'Playfair Display', serif", fontSize:"clamp(1.2rem, 4vw, 1.55rem)", fontWeight:500, color:"#1a1410", marginBottom:"0.5rem", lineHeight:1.3 }}>
         Enregistrement en cours…
       </div>
-      <div style={{ color:"#9e9080", fontSize:"0.85rem", fontWeight:300 }}>
+      <div className="egc-registration-state-copy" style={{ color:"#9e9080", fontSize:"0.85rem", fontWeight:300 }}>
         Veuillez patienter quelques instants.
       </div>
     </div>
@@ -191,17 +192,17 @@ function ResultScreen({ status, answers, onRestart, onRetry }) {
   if (!cfg) return null;
 
   return (
-    <div className="result-enter" style={{ display:"flex", flexDirection:"column", alignItems:"center", textAlign:"center" }}>
-      <div className="circle-pop" style={{ width:90, height:90, background:cfg.circleBg, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize: status === "error" ? "1.8rem" : "2.5rem", fontWeight: status === "error" ? 700 : "normal", color: cfg.emojiColor || "inherit", marginBottom:"1.5rem" }}>
+    <div className={`result-enter egc-registration-feedback egc-registration-result is-${status}`}>
+      <div className="circle-pop egc-registration-result-mark" style={{ width:90, height:90, background:cfg.circleBg, borderRadius:"50%", display:"flex", alignItems:"center", justifyContent:"center", fontSize: status === "error" ? "1.8rem" : "2.5rem", fontWeight: status === "error" ? 700 : "normal", color: cfg.emojiColor || "inherit", marginBottom:"1.5rem" }}>
         {cfg.emoji}
       </div>
-      <div style={{ fontFamily:"'Playfair Display', serif", fontSize:"clamp(1.4rem, 5vw, 1.9rem)", fontWeight:700, color:"#1a1410", marginBottom:"0.6rem", lineHeight:1.3 }}>
+      <div className="egc-registration-state-title" style={{ fontFamily:"'Playfair Display', serif", fontSize:"clamp(1.4rem, 5vw, 1.9rem)", fontWeight:700, color:"#1a1410", marginBottom:"0.6rem", lineHeight:1.3 }}>
         {cfg.title}
       </div>
-      <div style={{ color:"#9e9080", fontSize:"0.95rem", lineHeight:1.65, maxWidth:340, marginBottom:"2rem" }}>
+      <div className="egc-registration-state-copy" style={{ color:"#9e9080", fontSize:"0.95rem", lineHeight:1.65, maxWidth:340, marginBottom:"2rem" }}>
         {cfg.sub}
       </div>
-      <button onClick={cfg.btn.action}
+      <button className={`egc-registration-result-primary${status === "error" ? " is-error" : ""}`} onClick={cfg.btn.action}
         style={{ padding:"0.85rem 2.2rem", background:cfg.btn.bg, color:"#fff", border:"none", borderRadius:100, fontFamily:"'DM Sans', sans-serif", fontSize:"0.92rem", fontWeight:500, cursor:"pointer", transition:"all 0.2s", letterSpacing:"0.03em", marginBottom: cfg.secondary ? "0.75rem" : 0 }}
         onMouseEnter={e => { e.currentTarget.style.opacity="0.85"; e.currentTarget.style.transform="translateY(-1px)"; }}
         onMouseLeave={e => { e.currentTarget.style.opacity="1"; e.currentTarget.style.transform="translateY(0)"; }}
@@ -209,7 +210,7 @@ function ResultScreen({ status, answers, onRestart, onRetry }) {
         {cfg.btn.label}
       </button>
       {cfg.secondary && (
-        <button onClick={cfg.secondary.action}
+        <button className="egc-registration-result-secondary" onClick={cfg.secondary.action}
           style={{ padding:"0.65rem 1.8rem", background:"transparent", color:"#9e9080", border:"2px solid #e8e0d0", borderRadius:100, fontFamily:"'DM Sans', sans-serif", fontSize:"0.85rem", fontWeight:500, cursor:"pointer", transition:"all 0.2s" }}
           onMouseEnter={e => { e.currentTarget.style.borderColor="#9e9080"; e.currentTarget.style.color="#4a4035"; }}
           onMouseLeave={e => { e.currentTarget.style.borderColor="#e8e0d0"; e.currentTarget.style.color="#9e9080"; }}
@@ -495,35 +496,36 @@ useEffect(() => {
 }, [currentStep, advance, submitStatus]);
   // Shared input style helpers
   const baseInputStyle = (error=false) => ({
-    width:"100%", background: error ? "#fde8e8" : "#f2ede4",
-    border: error ? "2px solid #c84040" : "2px solid transparent",
+    width:"100%", background: error ? "#fde8e8" : "#f7f6fc",
+    border: error ? "2px solid #c84040" : "1px solid #e8e5f1",
     borderRadius:14, padding:"1rem 1.2rem",
-    fontFamily:"'DM Sans', sans-serif", fontSize:"1rem", color:"#1a1410",
+    fontFamily:"'DM Sans', sans-serif", fontSize:"1rem", color:"#27243c",
     outline:"none", WebkitAppearance:"none", appearance:"none",
     boxShadow: error ? "0 0 0 4px rgba(200,64,64,0.1)" : "none",
     transition:"all 0.25s",
   });
-  const focusIn  = e => { e.target.style.borderColor="#c8783a"; e.target.style.background="#fff"; e.target.style.boxShadow="0 0 0 4px #f5e6d3"; };
-  const focusOut = e => { e.target.style.borderColor="transparent"; e.target.style.background="#f2ede4"; e.target.style.boxShadow="none"; };
+  const focusIn  = e => { e.target.style.borderColor="#7560c8"; e.target.style.background="#fff"; e.target.style.boxShadow="0 0 0 4px #eeeafd"; };
+  const focusOut = e => { e.target.style.borderColor="#e8e5f1"; e.target.style.background="#f7f6fc"; e.target.style.boxShadow="none"; };
 
   return (
-    <div style={{ fontFamily:"'DM Sans', sans-serif", background:"#faf8f4", color:"#1a1410", height:"100dvh", overflow:"hidden", position:"relative" }}>
+    <div className="egc-registration-flow">
 
       {/* Blobs */}
-      <div style={{ position:"fixed", inset:0, zIndex:0, pointerEvents:"none", overflow:"hidden"  }}>
-        <div className="blob-1" style={{ position:"absolute", width:500, height:400, background:"#f5d4a8", top:-100, right:-100, borderRadius:"60% 40% 70% 30% / 50% 60% 40% 50%", opacity:0.55, filter:"blur(60px)" }}/>
-        <div className="blob-2" style={{ position:"absolute", width:400, height:350, background:"#c8e6d8", bottom:-80, left:-80, borderRadius:"60% 40% 70% 30% / 50% 60% 40% 50%", opacity:0.55, filter:"blur(60px)" }}/>
-        <div className="blob-3" style={{ position:"absolute", width:250, height:200, background:"#fce4c8", top:"40%", left:"20%", borderRadius:"60% 40% 70% 30% / 50% 60% 40% 50%", opacity:0.55, filter:"blur(60px)" }}/>
+      <div className="egc-registration-ambient">
+        <div className="blob-1 egc-registration-orb" style={{ position:"absolute", width:500, height:400, background:"#f5d4a8", top:-100, right:-100, borderRadius:"60% 40% 70% 30% / 50% 60% 40% 50%", opacity:0.55, filter:"blur(60px)" }}/>
+        <div className="blob-2 egc-registration-orb" style={{ position:"absolute", width:400, height:350, background:"#c8e6d8", bottom:-80, left:-80, borderRadius:"60% 40% 70% 30% / 50% 60% 40% 50%", opacity:0.55, filter:"blur(60px)" }}/>
+        <div className="blob-3 egc-registration-orb" style={{ position:"absolute", width:250, height:200, background:"#fce4c8", top:"40%", left:"20%", borderRadius:"60% 40% 70% 30% / 50% 60% 40% 50%", opacity:0.55, filter:"blur(60px)" }}/>
       </div>
 
       {/* Progress bar */}
-      <div style={{ position:"fixed", top:0, left:0, right:0, height:3, background:"#e8e0d0", zIndex:100 }}>
-        <div className="progress-fill" style={{ height:"100%", width:`${progress}%`, background:"linear-gradient(90deg, #c8783a, #e8a060)", borderRadius:"0 2px 2px 0" }}/>
+      <div className="egc-registration-progress" style={{ position:"fixed", top:0, left:0, right:0, height:3, background:"#e8e0d0", zIndex:100 }}>
+        <div className="progress-fill egc-registration-progress-fill" style={{ height:"100%", width:`${progress}%`, background:"linear-gradient(90deg, #7058c7, #a18ee9)", borderRadius:"0 2px 2px 0" }}/>
       </div>
 
 
       {/* ── Bouton Retour — visible avec carte blanche et bordure */}
       <button
+        className="egc-registration-back"
         onClick={goBack}
         style={{
           position:"fixed", top:"0.8rem", left:"1rem",
@@ -550,14 +552,14 @@ useEffect(() => {
 
       {/* Step counter */}
       {!isDone && (
-        <div style={{ position:"fixed", top:"1.2rem", right:"1.5rem", fontSize:"0.75rem", fontWeight:500, color:"#9e9080", letterSpacing:"0.05em", zIndex:100, marginTop:"80px" }}>
-          <span style={{ color:"#c8783a", fontWeight:600 }}>{currentIdx + 1}</span> / {totalSteps}
+        <div className="egc-registration-counter" style={{ position:"fixed", top:"1.2rem", right:"1.5rem", fontSize:"0.75rem", fontWeight:500, color:"#85819a", letterSpacing:"0.05em", zIndex:100, marginTop:"80px" }}>
+          <span style={{ color:"#7058c7", fontWeight:600 }}>{currentIdx + 1}</span> / {totalSteps}
         </div>
       )}
 
       {/* Main */}
-      <div style={{ position:"relative", zIndex:1, height:"100dvh", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:"1.5rem" }}>
-        <div style={{ width:"100%", maxWidth:560, position:"relative" }}>
+      <div className="egc-registration-main" style={{ position:"relative", zIndex:1, height:"100dvh", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:"1.5rem" }}>
+        <div className="egc-registration-content" style={{ width:"100%", maxWidth:560, position:"relative" }}>
 
           {/* Loading */}
           {submitStatus === "loading" && <LoadingScreen />}
@@ -574,24 +576,24 @@ useEffect(() => {
 
           {/* Question card */}
           {!isDone && currentStep && (
-            <div key={cardKey} className={leaving ? "card-leave" : "card-enter"}
+            <div key={cardKey} className={`egc-registration-card ${leaving ? "card-leave" : "card-enter"}`}
               style={{ background:"#ffffff", borderRadius:24, boxShadow:"0 4px 6px rgba(26,20,16,0.08), 0 20px 60px rgba(26,20,16,0.14)", padding:"2.5rem 2.5rem 2rem", position:"relative", overflow:"hidden" }}
             >
               {/* Top gradient */}
-              <div style={{ position:"absolute", top:0, left:0, right:0, height:4, background:"linear-gradient(90deg, #c8783a, #e8b070, #c8783a)" }}/>
+              <div className="egc-registration-card-band" style={{ position:"absolute", top:0, left:0, right:0, height:4, background:"linear-gradient(90deg, #7058c7, #b2a1f0, #7058c7)" }}/>
 
               {/* Tag */}
-              <div style={{ display:"inline-flex", alignItems:"center", gap:"0.35rem", fontSize:"0.68rem", fontWeight:500, letterSpacing:"0.12em", textTransform:"uppercase", color:tc, background:`${tc}18`, padding:"0.3rem 0.75rem", borderRadius:100, marginBottom:"1.4rem" }}>
-                <span style={{ width:5, height:5, borderRadius:"50%", background:tc, display:"inline-block" }}/>
+              <div className="egc-registration-tag" style={{ display:"inline-flex", alignItems:"center", gap:"0.35rem", fontSize:"0.68rem", fontWeight:500, letterSpacing:"0.12em", textTransform:"uppercase", color:tc, background:`${tc}18`, padding:"0.3rem 0.75rem", borderRadius:100, marginBottom:"1.4rem" }}>
+                <span className="egc-registration-tag-dot" style={{ width:5, height:5, borderRadius:"50%", background:tc, display:"inline-block" }}/>
                 {currentStep.tag}
               </div>
 
               {/* Question text */}
-              <div style={{ fontFamily:"'Playfair Display', serif", fontSize:"clamp(1.3rem, 4vw, 1.75rem)", fontWeight:500, lineHeight:1.35, color:"#1a1410", marginBottom:"0.5rem" }}>
+              <div className="egc-registration-question" style={{ fontFamily:"'Playfair Display', serif", fontSize:"clamp(1.3rem, 4vw, 1.75rem)", fontWeight:500, lineHeight:1.35, color:"#27243c", marginBottom:"0.5rem" }}>
                 {currentStep.q}
               </div>
               {currentStep.sub
-                ? <div style={{ fontSize:"0.85rem", color:"#9e9080", marginBottom:"1.8rem", fontWeight:300, lineHeight:1.5 }}>{currentStep.sub}</div>
+                ? <div className="egc-registration-subtitle" style={{ fontSize:"0.85rem", color:"#85819a", marginBottom:"1.8rem", fontWeight:300, lineHeight:1.5 }}>{currentStep.sub}</div>
                 : <div style={{ marginBottom:"1.8rem" }}/>
               }
 
@@ -602,19 +604,19 @@ useEffect(() => {
                     placeholder={currentStep.placeholder || ""}
                     value={answers[currentStep.id] || ""}
                     onChange={e => setValue(e.target.value)}
-                    className={inputError ? "input-shake" : ""}
+                    className={`egc-registration-input${inputError ? " is-invalid input-shake" : ""}`}
                     style={baseInputStyle(inputError)}
                     onFocus={focusIn} onBlur={e => { if (!inputError) focusOut(e); }}
                   />
                   {!currentStep.required && (
-                    <div style={{ fontSize:"0.75rem", color:"#9e9080", marginTop:"0.5rem" }}>Facultatif</div>
+                    <div className="egc-registration-optional" style={{ fontSize:"0.75rem", color:"#85819a", marginTop:"0.5rem" }}>Facultatif</div>
                   )}
                 </>
               )}
 
               {/* select */}
               {currentStep.type === "select" && (
-                <select ref={inputRef} value={answers[currentStep.id] || ""} onChange={e => setValue(e.target.value)}
+                <select className={`egc-registration-input${inputError ? " is-invalid" : ""}`} ref={inputRef} value={answers[currentStep.id] || ""} onChange={e => setValue(e.target.value)}
                   style={{ ...baseInputStyle(), background:`#f2ede4 ${selectArrowBg}`, padding:"1rem 3rem 1rem 1.2rem", cursor:"pointer" }}
                   onFocus={e => { e.target.style.borderColor="#c8783a"; e.target.style.background=`#fff ${selectArrowBg}`; e.target.style.boxShadow="0 0 0 4px #f5e6d3"; }}
                   onBlur={e => { e.target.style.borderColor="transparent"; e.target.style.background=`#f2ede4 ${selectArrowBg}`; e.target.style.boxShadow="none"; }}
@@ -628,13 +630,13 @@ useEffect(() => {
               {currentStep.type === "dynamic_arr" && (() => {
                 const arr = arrData[answers.ville];
                 if (!arr || arr.length === 0) return (
-                  <input ref={inputRef} type="text" placeholder="Votre arrondissement..."
+                  <input className={`egc-registration-input${inputError ? " is-invalid" : ""}`} ref={inputRef} type="text" placeholder="Votre arrondissement..."
                     value={answers[currentStep.id] || ""} onChange={e => setValue(e.target.value)}
                     style={baseInputStyle()} onFocus={focusIn} onBlur={focusOut}
                   />
                 );
                 return (
-                  <select ref={inputRef} value={answers[currentStep.id] || ""} onChange={e => setValue(e.target.value)}
+                  <select className={`egc-registration-input${inputError ? " is-invalid" : ""}`} ref={inputRef} value={answers[currentStep.id] || ""} onChange={e => setValue(e.target.value)}
                     style={{ ...baseInputStyle(), background:`#f2ede4 ${selectArrowBg}`, padding:"1rem 3rem 1rem 1.2rem", cursor:"pointer" }}
                     onFocus={e => { e.target.style.borderColor="#c8783a"; e.target.style.background=`#fff ${selectArrowBg}`; e.target.style.boxShadow="0 0 0 4px #f5e6d3"; }}
                     onBlur={e => { e.target.style.borderColor="transparent"; e.target.style.background=`#f2ede4 ${selectArrowBg}`; e.target.style.boxShadow="none"; }}
@@ -647,14 +649,12 @@ useEffect(() => {
 
               {/* choices */}
               {currentStep.type === "choices" && (
-                <div style={{ display:"flex", flexWrap:"wrap", gap:"0.6rem", marginBottom:"0.5rem" }}>
+                <div className="egc-registration-options" style={{ display:"flex", flexWrap:"wrap", gap:"0.6rem", marginBottom:"0.5rem" }}>
                   {currentStep.choices.map(c => {
                     const sel = (answers[currentStep.id] || "") === c;
                     return (
-                      <button key={c} onClick={() => handleAutoAdvance(c)}
+                      <button className={`egc-registration-option${sel ? " is-selected" : ""}`} key={c} onClick={() => handleAutoAdvance(c)}
                         style={{ padding:"0.65rem 1.2rem", borderRadius:100, border: sel ? "2px solid #c8783a" : "2px solid #e8e0d0", background: sel ? "#c8783a" : "#f2ede4", cursor:"pointer", fontSize:"0.9rem", fontWeight:500, color: sel ? "#fff" : "#4a4035", boxShadow: sel ? "0 4px 16px rgba(200,120,58,0.35)" : "none", transform: sel ? "scale(1.04)" : "scale(1)", transition:"all 0.2s cubic-bezier(0.34,1.3,0.64,1)", userSelect:"none", whiteSpace:"nowrap" }}
-                        onMouseEnter={e => { if (!sel) { e.currentTarget.style.borderColor="#e8c49a"; e.currentTarget.style.background="#f5e6d3"; e.currentTarget.style.transform="scale(1.03)"; }}}
-                        onMouseLeave={e => { if (!sel) { e.currentTarget.style.borderColor="#e8e0d0"; e.currentTarget.style.background="#f2ede4"; e.currentTarget.style.transform="scale(1)"; }}}
                       >{c}</button>
                     );
                   })}
@@ -663,15 +663,13 @@ useEffect(() => {
 
               {/* yn */}
               {currentStep.type === "yn" && (
-                <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0.8rem" }}>
+                <div className="egc-registration-options egc-registration-yes-no" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0.8rem" }}>
                   {[{value:"oui",icon:"✓",label:"Oui"},{value:"non",icon:"×",label:"Non"}].map(opt => {
                     const sel = (answers[currentStep.id] || "") === opt.value;
                     const isOui = opt.value === "oui";
                     return (
-                      <button key={opt.value} onClick={() => handleAutoAdvance(opt.value)}
+                      <button className={`egc-registration-option egc-registration-answer${sel ? " is-selected" : ""}${isOui ? " is-yes" : " is-no"}`} key={opt.value} onClick={() => handleAutoAdvance(opt.value)}
                         style={{ padding:"1rem", borderRadius:16, border: sel ? `2px solid ${isOui?"#4a7c59":"#c84040"}` : "2px solid #e8e0d0", background: sel ? (isOui?"#e0ede4":"#fde8e8") : "#f2ede4", cursor:"pointer", fontSize:"1rem", fontWeight:500, color: sel ? (isOui?"#4a7c59":"#c84040") : "#4a4035", display:"flex", flexDirection:"column", alignItems:"center", gap:"0.3rem", boxShadow: sel ? (isOui?"0 4px 16px rgba(74,124,89,0.25)":"0 4px 16px rgba(200,64,64,0.2)") : "none", transform: sel ? "translateY(-2px)" : "translateY(0)", transition:"all 0.22s cubic-bezier(0.34,1.3,0.64,1)" }}
-                        onMouseEnter={e => { if (!sel) { e.currentTarget.style.transform="translateY(-2px)"; e.currentTarget.style.boxShadow="0 6px 20px rgba(26,20,16,0.08)"; }}}
-                        onMouseLeave={e => { if (!sel) { e.currentTarget.style.transform="translateY(0)"; e.currentTarget.style.boxShadow="none"; }}}
                       >
                         <span style={{ fontSize:"1.5rem" }}>{opt.icon}</span>{opt.label}
                       </button>
@@ -690,13 +688,14 @@ useEffect(() => {
 
         {/* Hint */}
         {!isDone && (
-          <div style={{ textAlign:"center", marginTop:"1rem", fontFamily:"'Caveat', cursive", fontSize:"1.05rem", color:"#9e9080", opacity:0.8, transition:"opacity 0.3s" }}>
+          <div className="egc-registration-hint" style={{ textAlign:"center", marginTop:"1rem", fontFamily:"'Caveat', cursive", fontSize:"1.05rem", color:"#85819a", opacity:0.8, transition:"opacity 0.3s" }}>
             {hint}
           </div>
         )}
       </div>
       {toast && (
   <div
+        className="egc-registration-toast"
     style={{
       position:"fixed",
       top:"1.5rem",
@@ -725,8 +724,8 @@ useEffect(() => {
 function NextButton({ isLast, onClick }) {
   const [hovered, setHovered] = useState(false);
   return (
-    <button onClick={onClick} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
-      style={{ marginTop:"1.6rem", width:"100%", padding:"1rem", background: hovered ? "#c8783a" : "#1a1410", color:"#fff", border:"none", borderRadius:14, fontFamily:"'DM Sans', sans-serif", fontSize:"1rem", fontWeight:500, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:"0.6rem", transition:"all 0.22s", letterSpacing:"0.02em", position:"relative", overflow:"hidden", transform: hovered ? "translateY(-1px)" : "translateY(0)", boxShadow: hovered ? "0 8px 24px rgba(200,120,58,0.35)" : "none" }}
+    <button className="egc-registration-next" onClick={onClick} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
+      style={{ marginTop:"1.6rem", width:"100%", padding:"1rem", background: hovered ? "#624bb3" : "#7259c4", color:"#fff", border:"none", borderRadius:14, fontFamily:"'DM Sans', sans-serif", fontSize:"1rem", fontWeight:500, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:"0.6rem", transition:"all 0.22s", letterSpacing:"0.02em", position:"relative", overflow:"hidden", transform: hovered ? "translateY(-1px)" : "translateY(0)", boxShadow: hovered ? "0 8px 24px rgba(113,89,196,0.3)" : "none" }}
     >
       <span style={{ position:"absolute", inset:0, background:"linear-gradient(135deg, rgba(255,255,255,0.1), transparent)", pointerEvents:"none" }}/>
       {isLast ? "Soumettre" : "Continuer"}

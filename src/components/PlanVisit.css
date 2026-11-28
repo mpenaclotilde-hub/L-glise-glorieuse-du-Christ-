@@ -1,0 +1,532 @@
+.plan-visit-page {
+  --visit-ink: #17233b;
+  --visit-muted: #647084;
+  --visit-line: #e7e4dc;
+  --visit-paper: #fff;
+  --visit-blue: #173b70;
+  --visit-gold: #c9a84c;
+  width: 100%;
+  min-height: 100%;
+  padding: 0 0 64px;
+  background: #f7f6f2;
+  color: var(--visit-ink);
+}
+
+.plan-visit-page.is-dark {
+  --visit-ink: #f3f5fa;
+  --visit-muted: #b9c1cf;
+  --visit-line: #374254;
+  --visit-paper: #202a39;
+  --visit-blue: #e4c96e;
+  background: #141c28;
+}
+
+.plan-visit-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 0.9fr);
+  gap: clamp(24px, 5vw, 72px);
+  align-items: center;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: clamp(32px, 6vw, 76px) 28px 54px;
+}
+
+.plan-visit-hero-copy {
+  max-width: 610px;
+}
+
+.plan-visit-eyebrow {
+  display: block;
+  color: #947529;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.16em;
+}
+
+.is-dark .plan-visit-eyebrow {
+  color: #e8cf8a;
+}
+
+.plan-visit-hero h1 {
+  margin: 16px 0;
+  color: var(--visit-ink);
+  font-size: clamp(42px, 6vw, 76px);
+  letter-spacing: -0.06em;
+  line-height: 0.98;
+}
+
+.plan-visit-hero h1 em {
+  color: #9a792b;
+  font-style: normal;
+}
+
+.is-dark .plan-visit-hero h1 em {
+  color: #e8cf8a;
+}
+
+.plan-visit-hero-copy > p,
+.plan-visit-section-heading > p,
+.plan-visit-map-copy > p,
+.plan-visit-form-intro > p {
+  color: var(--visit-muted);
+  line-height: 1.7;
+}
+
+.plan-visit-hero-copy > p {
+  max-width: 530px;
+  font-size: 17px;
+}
+
+.plan-visit-primary-link,
+.plan-visit-map-link {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 12px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: #173b70;
+  color: white;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.plan-visit-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 25px;
+  color: var(--visit-muted);
+  font-size: 13px;
+}
+
+.plan-visit-hero-meta span,
+.plan-visit-map-link,
+.plan-visit-form-intro > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.plan-visit-hero-image {
+  position: relative;
+  min-height: 380px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #102a50;
+  box-shadow: 0 20px 50px rgba(16, 42, 80, 0.2);
+}
+
+.plan-visit-hero-image img {
+  width: 100%;
+  height: 100%;
+  min-height: 380px;
+  object-fit: cover;
+  object-position: center 38%;
+}
+
+.plan-visit-hero-image > span {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  left: 16px;
+  padding: 13px 15px;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 12px;
+  background: rgba(15, 29, 52, .78);
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  backdrop-filter: blur(8px);
+}
+
+.plan-visit-content {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+
+.plan-visit-section-heading {
+  margin: 0 0 22px;
+}
+
+.plan-visit-section-heading h2,
+.plan-visit-map-copy h2,
+.plan-visit-form-intro h2 {
+  margin: 8px 0;
+  color: var(--visit-ink);
+  font-size: clamp(25px, 3.5vw, 38px);
+  letter-spacing: -0.035em;
+}
+
+.plan-visit-section-heading > p {
+  margin: 0;
+}
+
+.plan-visit-info-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.plan-visit-info-card {
+  min-height: 200px;
+  padding: 22px;
+  border: 1px solid var(--visit-line);
+  border-radius: 18px;
+  background: var(--visit-paper);
+}
+
+.plan-visit-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 13px;
+  background: rgba(201, 168, 76, .16);
+  color: #8e6e20;
+}
+
+.plan-visit-info-card h3 {
+  margin: 14px 0 8px;
+  color: var(--visit-ink);
+  font-size: 18px;
+}
+
+.plan-visit-info-card p {
+  margin: 7px 0;
+  color: var(--visit-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.plan-visit-info-card a,
+.plan-visit-map-copy > a:not(.plan-visit-map-link) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  color: var(--visit-blue);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.plan-visit-other-locations {
+  margin: 11px 0 0;
+  color: var(--visit-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.plan-visit-other-locations a {
+  color: var(--visit-blue);
+  font-weight: 750;
+}
+
+.plan-visit-map-section {
+  display: grid;
+  grid-template-columns: minmax(250px, .75fr) minmax(0, 1.25fr);
+  gap: 24px;
+  margin-top: 54px;
+  padding: 24px;
+  border: 1px solid var(--visit-line);
+  border-radius: 22px;
+  background: var(--visit-paper);
+}
+
+.plan-visit-map-copy {
+  align-self: center;
+  padding: 10px;
+}
+
+.plan-visit-map-copy > p {
+  margin: 8px 0;
+}
+
+.plan-visit-map-link {
+  width: fit-content;
+  min-height: 42px;
+  margin-top: 16px;
+  padding: 0 13px;
+  background: #173b70;
+  color: #fff !important;
+}
+
+.plan-visit-map {
+  width: 100%;
+  min-height: 310px;
+  border: 0;
+  border-radius: 16px;
+  background: #e7e4dc;
+}
+
+.plan-visit-gallery,
+.plan-visit-faq {
+  margin-top: 54px;
+}
+
+.plan-visit-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 190px;
+  gap: 12px;
+}
+
+.plan-visit-photo-grid img {
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  object-fit: cover;
+}
+
+.plan-visit-photo-grid img:first-child {
+  grid-row: span 2;
+}
+
+.plan-visit-photo-grid img:last-child {
+  grid-column: span 2;
+  object-position: center 35%;
+}
+
+.plan-visit-faq-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.plan-visit-faq-list details {
+  padding: 17px 18px;
+  border: 1px solid var(--visit-line);
+  border-radius: 14px;
+  background: var(--visit-paper);
+}
+
+.plan-visit-faq-list summary {
+  color: var(--visit-ink);
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.plan-visit-faq-list details p {
+  margin: 10px 0 0;
+  color: var(--visit-muted);
+  line-height: 1.6;
+}
+
+.plan-visit-form-section {
+  display: grid;
+  grid-template-columns: minmax(240px, .8fr) minmax(0, 1.2fr);
+  gap: clamp(22px, 5vw, 58px);
+  margin-top: 54px;
+  padding: clamp(22px, 4vw, 42px);
+  border-radius: 24px;
+  background: #102a50;
+  color: white;
+}
+
+.plan-visit-form-intro h2 {
+  color: white;
+}
+
+.plan-visit-form-intro > p {
+  color: #d3dae5;
+}
+
+.plan-visit-form-intro > a {
+  color: #f4dc8c;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.plan-visit-form-intro small {
+  display: block;
+  margin-top: 10px;
+  color: #c0cad8;
+}
+
+.plan-visit-form {
+  display: grid;
+  gap: 14px;
+  padding: 22px;
+  border-radius: 18px;
+  background: white;
+  color: #17233b;
+}
+
+.plan-visit-form > label,
+.plan-visit-form-row > label {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.plan-visit-form label > span {
+  color: #6e7787;
+  font-weight: 500;
+}
+
+.plan-visit-form input:not([type="checkbox"]),
+.plan-visit-form textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #d6dbe4;
+  border-radius: 10px;
+  background: #fbfcfe;
+  color: #17233b;
+  font: inherit;
+}
+
+.plan-visit-form textarea {
+  resize: vertical;
+}
+
+.plan-visit-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.plan-visit-form .plan-visit-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #485368;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.plan-visit-consent input {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  margin: 1px 0 0;
+  accent-color: #173b70;
+}
+
+.plan-visit-form > button {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 11px;
+  background: #c9a84c;
+  color: #17233b;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.plan-visit-form > button:disabled {
+  opacity: .7;
+  cursor: wait;
+}
+
+.plan-visit-success,
+.plan-visit-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.plan-visit-success {
+  color: #17653a;
+}
+
+.plan-visit-error {
+  color: #a52e2e;
+}
+
+.plan-visit-privacy {
+  color: #6e7787;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+@media (max-width: 800px) {
+  .plan-visit-hero {
+    grid-template-columns: 1fr;
+    padding-top: 34px;
+  }
+
+  .plan-visit-hero-image,
+  .plan-visit-hero-image img {
+    min-height: 280px;
+    max-height: 420px;
+  }
+
+  .plan-visit-info-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .plan-visit-map-section,
+  .plan-visit-form-section {
+    grid-template-columns: 1fr;
+  }
+
+  .plan-visit-photo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 160px;
+  }
+}
+
+@media (max-width: 520px) {
+  .plan-visit-page {
+    padding-bottom: 36px;
+  }
+
+  .plan-visit-hero {
+    padding: 28px 18px 38px;
+  }
+
+  .plan-visit-content {
+    padding: 0 18px;
+  }
+
+  .plan-visit-hero h1 {
+    font-size: clamp(40px, 12vw, 58px);
+  }
+
+  .plan-visit-hero-copy > p {
+    font-size: 15px;
+  }
+
+  .plan-visit-info-grid,
+  .plan-visit-faq-list {
+    grid-template-columns: 1fr;
+  }
+
+  .plan-visit-info-card {
+    min-height: auto;
+  }
+
+  .plan-visit-map-section {
+    padding: 16px;
+  }
+
+  .plan-visit-map {
+    min-height: 250px;
+  }
+
+  .plan-visit-photo-grid {
+    grid-auto-rows: 135px;
+    gap: 8px;
+  }
+
+  .plan-visit-form-section {
+    padding: 19px;
+  }
+
+  .plan-visit-form {
+    padding: 16px;
+  }
+}

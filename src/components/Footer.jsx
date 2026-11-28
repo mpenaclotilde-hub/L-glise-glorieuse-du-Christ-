@@ -9,16 +9,18 @@ import {
   FaDownload,
 } from "react-icons/fa";
 import { Capacitor } from "@capacitor/core";
+import { Link } from "react-router-dom";
+import logo from "../assets/logoNew-transparent.png";
 
 export default function Footer({ dark }) {
   if (Capacitor.isNativePlatform()) return null;
 
   const C = {
-    bg: dark ? "#1c1c1e" : "#ffffff",
-    card: dark ? "#14243a" : "#f5f5f7",
-    text: dark ? "#f5f5f7" : "#173b70",
-    sub: dark ? "#a1a1a6" : "#6e6e73",
-    border: dark ? "#38383a" : "#d2d2d7",
+    bg: dark ? "#141f2e" : "#f7f6f2",
+    card: dark ? "#14243a" : "#ffffff",
+    text: dark ? "#f5f5f7" : "#263244",
+    sub: dark ? "#a1a1a6" : "#687386",
+    border: dark ? "#35445a" : "#e5e3dd",
     accent: "#c9a84c",
   };
 
@@ -76,16 +78,26 @@ export default function Footer({ dark }) {
           =================================================== */}
 
           <div>
-            <div
+            <Link
+              to="/"
               style={{
-                display: "flex",
+                display: "inline-flex",
                 alignItems: "center",
-                gap: 10,
+                gap: 12,
                 marginBottom: 10,
+                color: C.text,
+                textDecoration: "none",
               }}
             >
-              
-
+              <img
+                src={logo}
+                alt=""
+                width="56"
+                height="45"
+                loading="lazy"
+                decoding="async"
+                style={{ objectFit: "contain" }}
+              />
               <h3
                 style={{
                   margin: 0,
@@ -96,7 +108,7 @@ export default function Footer({ dark }) {
               >
                 Église Glorieuse du Christ
               </h3>
-            </div>
+            </Link>
 
             <p
               style={{
@@ -152,7 +164,7 @@ export default function Footer({ dark }) {
                     padding: "11px 15px",
                     borderRadius: 12,
                     background: C.accent,
-                    color: "#fff",
+                    color: "#173b70",
                     fontSize: 14,
                     fontWeight: 700,
                     textDecoration: "none",

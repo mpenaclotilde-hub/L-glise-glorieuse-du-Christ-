@@ -8,11 +8,55 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { createApp } from "../src/app.js";
+import { openDatabase } from "../src/db.js";
 
 const ADMIN_EMAIL = "admin@example.org";
 const ADMIN_PASSWORD = "test-password-that-is-long-enough";
 const JWT_SECRET = "unit-test-jwt-secret-with-at-least-32-characters";
 const key = (lastDigit) => `d5a4e5f0-1200-4000-8000-00000000000${lastDigit}`;
+
+test("donation provider migration keeps existing records and accepts card methods", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "egc-donation-migration-"));
+  const databasePath = path.join(directory, "legacy.sqlite");
+  const legacyDb = new DatabaseSync(databasePath);
+  legacyDb.exec(`
+    CREATE TABLE donation_intents (
+      id INTEGER PRIMARY KEY,
+      full_name TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      normalized_phone TEXT NOT NULL,
+      amount_xaf INTEGER NOT NULL CHECK (amount_xaf >= 100),
+      operator TEXT NOT NULL CHECK (operator IN ('MTN Mobile Money', 'Airtel Money')),
+      status TEXT NOT NULL DEFAULT 'pending_provider'
+        CHECK (status IN ('pending_provider', 'pending', 'succeeded', 'failed')),
+      provider_reference TEXT UNIQUE,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    INSERT INTO donation_intents (full_name, phone, normalized_phone, amount_xaf, operator)
+    VALUES ('Aline Mabiala', '061234567', '061234567', 5000, 'MTN Mobile Money');
+  `);
+  legacyDb.close();
+
+  let db;
+  t.after(async () => {
+    db?.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  db = openDatabase(databasePath);
+  assert.deepEqual(
+    { ...db.prepare("SELECT full_name, operator, amount_xaf FROM donation_intents").get() },
+    { full_name: "Aline Mabiala", operator: "MTN Mobile Money", amount_xaf: 5000 },
+  );
+  const insertDonation = db.prepare(`
+    INSERT INTO donation_intents (full_name, phone, normalized_phone, amount_xaf, operator)
+    VALUES (?, ?, ?, ?, ?)
+  `);
+  for (const operator of ["Visa / Mastercard", "PayPal"]) {
+    assert.doesNotThrow(() => insertDonation.run("Aline Mabiala", "061234567", "061234567", 5000, operator));
+  }
+});
 
 test("registrations are idempotent, validated duplicates are blocked, and donations stay unpaid", async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "egc-api-test-"));
@@ -120,6 +164,111 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     body: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
   });
   assert.equal(unauthenticatedUpload.status, 401);
+
+  const invalidAudioForm = new FormData();
+  invalidAudioForm.append("name", "Sœur Aline");
+  invalidAudioForm.append("title", "Mon témoignage");
+  invalidAudioForm.append("message", "");
+  invalidAudioForm.append("consent", "true");
+  invalidAudioForm.append("anonymous", "true");
+  invalidAudioForm.append(
+    "audio",
+    new Blob([Buffer.from("not audio")], { type: "audio/webm" }),
+    "temoignage.webm",
+  );
+  const invalidAudioSubmission = await request("/api/testimonies", {
+    method: "POST",
+    body: invalidAudioForm,
+  });
+  assert.equal(invalidAudioSubmission.status, 400);
+
+  const anonymousAudioForm = new FormData();
+  anonymousAudioForm.append("name", "Sœur Aline");
+  anonymousAudioForm.append("title", "Ma guérison");
+  anonymousAudioForm.append("message", "");
+  anonymousAudioForm.append("consent", "true");
+  anonymousAudioForm.append("anonymous", "true");
+  anonymousAudioForm.append(
+    "audio",
+    new Blob([Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x01])], { type: "audio/webm" }),
+    "temoignage.webm",
+  );
+  const anonymousAudioSubmission = await request("/api/testimonies", {
+    method: "POST",
+    body: anonymousAudioForm,
+  });
+  assert.equal(anonymousAudioSubmission.status, 201);
+  const anonymousAudioData = await anonymousAudioSubmission.json();
+  assert.equal(anonymousAudioData.status, "pending");
+
+  const anonymousAudioPendingPublicList = await request("/api/testimonies");
+  assert.equal((await anonymousAudioPendingPublicList.json()).length, 0);
+  const unauthorizedPrivateAudio = await request(
+    `/api/admin/testimonies/${anonymousAudioData.id}/audio`,
+  );
+  assert.equal(unauthorizedPrivateAudio.status, 401);
+  const privateAudio = await request(
+    `/api/admin/testimonies/${anonymousAudioData.id}/audio`,
+    { headers: adminHeaders },
+  );
+  assert.equal(privateAudio.status, 200);
+  assert.match(privateAudio.headers.get("content-type"), /audio\/webm/);
+  assert.deepEqual(
+    Buffer.from(await privateAudio.arrayBuffer()),
+    Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x01]),
+  );
+  const hiddenPendingAudio = await request(`/api/testimonies/${anonymousAudioData.id}/audio`);
+  assert.equal(hiddenPendingAudio.status, 404);
+
+  const adminTestimonies = await request("/api/admin/testimonies", {
+    headers: adminHeaders,
+  });
+  assert.equal(adminTestimonies.status, 200);
+  const adminTestimonyList = await adminTestimonies.json();
+  assert.equal(adminTestimonyList.testimonies.length, 1);
+  const privateTestimony = adminTestimonyList.testimonies.find(
+    (testimony) => testimony.id === anonymousAudioData.id,
+  );
+  assert.equal(privateTestimony.name, "Sœur Aline");
+  assert.equal(privateTestimony.anonymous, true);
+  assert.equal(privateTestimony.hasAudio, true);
+
+  const publishAudioTestimony = await jsonRequest(
+    `/api/admin/testimonies/${anonymousAudioData.id}`,
+    "PATCH",
+    { published: true },
+    adminHeaders,
+  );
+  assert.equal(publishAudioTestimony.status, 200);
+  const publicTestimony = (await (await request("/api/testimonies")).json())
+    .find((testimony) => testimony.id === anonymousAudioData.id);
+  assert.equal(publicTestimony.name, "Anonyme");
+  assert.equal(publicTestimony.audioUrl, `/api/testimonies/${anonymousAudioData.id}/audio`);
+  const publicAudio = await request(publicTestimony.audioUrl);
+  assert.equal(publicAudio.status, 200);
+  assert.deepEqual(
+    Buffer.from(await publicAudio.arrayBuffer()),
+    Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x01]),
+  );
+  const unpublishAudioTestimony = await jsonRequest(
+    `/api/admin/testimonies/${anonymousAudioData.id}`,
+    "PATCH",
+    { published: false },
+    adminHeaders,
+  );
+  assert.equal(unpublishAudioTestimony.status, 200);
+  assert.equal(
+    (await request(`/api/testimonies/${anonymousAudioData.id}/audio`)).status,
+    404,
+  );
+
+  const legacyTextSubmission = await jsonRequest("/api/testimonies", "POST", {
+    name: "Jean",
+    title: "Une nouvelle vie",
+    message: "Je partage mon témoignage écrit avec toute la communauté.",
+    consent: true,
+  });
+  assert.equal(legacyTextSubmission.status, 201);
 
   for (const telephone of ["06ABC123456", "1234567890123"]) {
     const invalidPhone = await jsonRequest("/api/inscription", "POST", {
@@ -407,6 +556,7 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   assert.equal(firstDonation.status, 202);
   const firstDonationData = await firstDonation.json();
   assert.match(firstDonationData.message, /Aucun paiement n’a été effectué/);
+  assert.match(firstDonationData.message, /MTN Mobile Money/);
 
   const retriedDonation = await jsonRequest("/api/pay", "POST", donation, {
     "Idempotency-Key": key(4),
@@ -423,6 +573,29 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   }, { "Idempotency-Key": key(4) });
   assert.equal(conflictingReplay.status, 409);
 
+  const airtelDonation = await jsonRequest("/api/pay", "POST", {
+    ...donation,
+    operator: "Airtel Money",
+  }, { "Idempotency-Key": key(7) });
+  assert.equal(airtelDonation.status, 202);
+  const airtelDonationData = await airtelDonation.json();
+  assert.match(airtelDonationData.message, /Airtel Money/);
+  assert.match(airtelDonationData.message, /Aucun paiement n’a été effectué/);
+
+  for (const [operator, requestKey] of [
+    ["Visa / Mastercard", key(8)],
+    ["PayPal", key(9)],
+  ]) {
+    const response = await jsonRequest("/api/pay", "POST", {
+      ...donation,
+      operator,
+    }, { "Idempotency-Key": requestKey });
+    assert.equal(response.status, 202);
+    const responseData = await response.json();
+    assert.ok(responseData.message.includes(operator));
+    assert.match(responseData.message, /Aucun paiement n’a été effectué/);
+  }
+
   const registrations = await request("/api/admin/registrations?status=confirmed", {
     headers: adminHeaders,
   });
@@ -433,11 +606,15 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   assert.equal(donations.status, 200);
   const donationData = await donations.json();
   const donationRows = donationData.donations;
-  assert.equal(donationRows.length, 1);
+  assert.equal(donationRows.length, 4);
   assert.equal(donationRows[0].status, "pending_provider");
+  assert.deepEqual(
+    donationRows.map((row) => row.operator).sort(),
+    ["Airtel Money", "MTN Mobile Money", "PayPal", "Visa / Mastercard"].sort(),
+  );
   assert.deepEqual(donationData.summary.donations, {
-    total: 1,
-    pending_provider: 1,
+    total: 4,
+    pending_provider: 4,
     pending: 0,
     succeeded: 0,
     failed: 0,
@@ -486,7 +663,74 @@ test("server refuses weak secrets and bootstrap passwords", () => {
   }), /TRUST_PROXY_HOPS/);
 });
 
-test("existing registration addresses and announcement fields are migrated", async () => {
+test("visit plans require consent and are available only in the authenticated admin area", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "egc-visit-plan-test-"));
+  const { app, db } = createApp({
+    databasePath: path.join(directory, "test.sqlite"),
+    jwtSecret: JWT_SECRET,
+    adminEmail: ADMIN_EMAIL,
+    adminPassword: ADMIN_PASSWORD,
+  });
+  const server = createServer(app);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const request = (route, options = {}) => fetch(`${baseUrl}${route}`, options);
+  const jsonRequest = (route, method, body, headers = {}) => request(route, {
+    method,
+    headers: { "Content-Type": "application/json", ...headers },
+    body: JSON.stringify(body),
+  });
+  t.after(async () => {
+    await new Promise((resolve, reject) => {
+      server.close((error) => error ? reject(error) : resolve());
+    });
+    db.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  const plan = {
+    firstName: "Aline",
+    contact: "aline@example.org",
+    visitDate: "2026-12-06",
+    adults: 2,
+    children: 1,
+    firstVisit: true,
+    needs: "Accueil avec une poussette",
+    consent: true,
+  };
+  assert.equal((await request("/api/admin/visit-plans")).status, 401);
+  assert.equal((await jsonRequest("/api/visits", "POST", { ...plan, consent: false })).status, 400);
+  assert.equal((await jsonRequest("/api/visits", "POST", { ...plan, visitDate: "2026-02-31" })).status, 400);
+
+  const created = await jsonRequest("/api/visits", "POST", plan);
+  assert.equal(created.status, 201);
+  const { id } = await created.json();
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM visit_plans").get().count, 1);
+
+  const login = await jsonRequest("/api/admin/auth/login", "POST", {
+    email: ADMIN_EMAIL,
+    password: ADMIN_PASSWORD,
+  });
+  const { token } = await login.json();
+  const adminHeaders = { Authorization: `Bearer ${token}` };
+  const list = await request("/api/admin/visit-plans", { headers: adminHeaders });
+  assert.equal(list.status, 200);
+  const data = await list.json();
+  assert.equal(data.pagination.total, 1);
+  assert.equal(data.visitPlans[0].first_name, "Aline");
+  assert.equal(data.visitPlans[0].contact, "aline@example.org");
+  assert.equal(data.visitPlans[0].first_visit, 1);
+
+  const updated = await jsonRequest(`/api/admin/visit-plans/${id}`, "PATCH", {
+    status: "contacted",
+  }, adminHeaders);
+  assert.equal(updated.status, 200);
+  assert.equal((await updated.json()).status, "contacted");
+  assert.equal(db.prepare("SELECT status FROM visit_plans WHERE id = ?").get(id).status, "contacted");
+});
+
+test("existing registration, announcement, and testimony fields are migrated", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "egc-api-migration-test-"));
   const databasePath = path.join(directory, "legacy.sqlite");
   const legacyDb = new DatabaseSync(databasePath);
@@ -506,6 +750,19 @@ test("existing registration addresses and announcement fields are migrated", asy
     );
     INSERT INTO announcements (title, type, contenu, image)
     VALUES ('Culte', 'Culte', 'Annonce existante', '/uploads/legacy.jpg');
+
+    CREATE TABLE testimonies (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      consent INTEGER NOT NULL DEFAULT 0 CHECK (consent IN (0, 1)),
+      published INTEGER NOT NULL DEFAULT 0 CHECK (published IN (0, 1)),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    INSERT INTO testimonies (name, title, message, consent)
+    VALUES ('Jean', 'Témoignage existant', 'Un récit déjà enregistré.', 1);
 
     CREATE TABLE registrations (
       id INTEGER PRIMARY KEY,
@@ -555,13 +812,22 @@ test("existing registration addresses and announcement fields are migrated", asy
     assert.equal(announcement.orateur, "");
     assert.equal(announcement.orateur_image, "");
     assert.equal(announcement.show_in_carousel, 1);
+    const testimony = db.prepare(
+      "SELECT name, title, anonymous, audio_filename FROM testimonies WHERE id = 1",
+    ).get();
+    assert.deepEqual({ ...testimony }, {
+      name: "Jean",
+      title: "Témoignage existant",
+      anonymous: 0,
+      audio_filename: "",
+    });
   } finally {
     db.close();
     await rm(directory, { recursive: true, force: true });
   }
 });
 
-test("public video endpoint returns the four latest distinct Sunday sermons and caches them", async (t) => {
+test("public video endpoint returns all web videos and keeps the four-Sunday mobile feed", async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "egc-youtube-test-"));
   const entries = [
     ["abcdefghijk", "EGC - CULTE DU DIMANCHE 18/10/2026", "2026-10-18T22:37:18Z"],
@@ -600,20 +866,107 @@ test("public video endpoint returns the four latest distinct Sunday sermons and 
 
   const response = await fetch(`${baseUrl}/api/videos`);
   assert.equal(response.status, 200);
-  const videos = await response.json();
-  assert.equal(videos.length, 4);
-  assert.deepEqual(videos.map((video) => video.id), [
+  const sundayVideos = await response.json();
+  assert.equal(sundayVideos.length, 4);
+  assert.deepEqual(sundayVideos.map((video) => video.id), [
     "abcdefghijk",
     "defghijklmn",
     "efghijklmno",
     "fghijklmnop",
   ]);
-  assert.equal(videos[0].date, "2026-10-18");
   assert.equal(response.headers.get("cache-control"), "public, max-age=300");
+
+  const allResponse = await fetch(`${baseUrl}/api/videos?scope=all`, {
+    headers: { Origin: "http://127.0.0.1:3009" },
+  });
+  assert.equal(allResponse.status, 200);
+  if (process.env.NODE_ENV !== "production") {
+    assert.equal(allResponse.headers.get("access-control-allow-origin"), "http://127.0.0.1:3009");
+  }
+  assert.equal(allResponse.headers.get("access-control-expose-headers"), "X-Video-Archive");
+  assert.equal(allResponse.headers.get("x-video-archive"), "recent-only");
+  const videos = await allResponse.json();
+  assert.equal(videos.length, 6);
+  assert.deepEqual(videos.map((video) => video.id), [
+    "abcdefghijk",
+    "bcdefghijkl",
+    "cdefghijklm",
+    "defghijklmn",
+    "efghijklmno",
+    "fghijklmnop",
+  ]);
+  assert.equal(videos[0].date, "2026-10-18");
+  assert.equal(videos[2].sundayOfMonth, null);
 
   const cachedResponse = await fetch(`${baseUrl}/api/videos`);
   assert.equal(cachedResponse.status, 200);
   assert.equal(fetchCount, 1);
+  assert.equal((await cachedResponse.json()).length, 4);
+});
+
+test("website video endpoint paginates through the complete YouTube uploads playlist", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "egc-youtube-api-test-"));
+  const pages = [
+    {
+      items: [{
+        snippet: {
+          resourceId: { videoId: "abcdefghijk" },
+          title: "EGC - CULTE DU DIMANCHE 18/10/2026",
+          publishedAt: "2026-10-18T22:37:18Z",
+        },
+      }],
+      nextPageToken: "page-two",
+    },
+    {
+      items: [{
+        snippet: {
+          resourceId: { videoId: "cdefghijklm" },
+          title: "EGC - SEMINAIRE SPECIAL",
+          publishedAt: "2026-10-17T19:15:57Z",
+        },
+      }],
+    },
+  ];
+  const requestedUrls = [];
+  const { app, db } = createApp({
+    databasePath: path.join(directory, "test.sqlite"),
+    jwtSecret: JWT_SECRET,
+    adminEmail: ADMIN_EMAIL,
+    adminPassword: ADMIN_PASSWORD,
+    youtubeApiKey: "test-youtube-api-key",
+    fetchYouTubeFeed: async (url) => {
+      requestedUrls.push(new URL(url));
+      return Response.json(pages[requestedUrls.length - 1]);
+    },
+  });
+  const server = createServer(app);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  t.after(async () => {
+    await new Promise((resolve, reject) => {
+      server.close((error) => error ? reject(error) : resolve());
+    });
+    db.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  const response = await fetch(`${baseUrl}/api/videos?scope=all`);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-video-archive"), "complete");
+  const videos = await response.json();
+  assert.deepEqual(videos.map((video) => video.id), ["abcdefghijk", "cdefghijklm"]);
+  assert.equal(videos[0].sundayOfMonth, 3);
+  assert.equal(videos[1].sundayOfMonth, null);
+  assert.equal(requestedUrls.length, 2);
+  for (const url of requestedUrls) {
+    assert.equal(url.origin, "https://www.googleapis.com");
+    assert.equal(url.pathname, "/youtube/v3/playlistItems");
+    assert.equal(url.searchParams.get("playlistId"), "UUQi00Q-CJ5mGtbeMnrlqc4Q");
+    assert.equal(url.searchParams.get("key"), "test-youtube-api-key");
+    assert.equal(url.searchParams.get("maxResults"), "50");
+  }
+  assert.equal(requestedUrls[1].searchParams.get("pageToken"), "page-two");
 });
 
 test("admin registration lists paginate beyond 2,000 records", async (t) => {

@@ -1,11 +1,17 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import bibleData from "./segond_1910.json";
 import {
   getOfflineData,
   getOfflinePreference,
   setOfflinePreference,
 } from "../services/offlineStorage.js";
-export default function LectureBible({ dark }) {
+import { getLocalDateKey, markBibleReadToday } from "../services/dailyBibleReading.js";
+import {
+  BIBLE_CHAPTER_PROGRESS_UPDATED_EVENT,
+  BIBLE_PROGRESS_KEY,
+} from "../services/bibleChapterStats.js";
+
+export default function LectureBible({ dark, native = false }) {
   const [offlineBibleData, setOfflineBibleData] = useState(bibleData);
   // Navigation
   const [selectedTab, setSelectedTab] = useState("bible");
@@ -13,6 +19,7 @@ export default function LectureBible({ dark }) {
   const [selectedBook, setSelectedBook] = useState(null); // Nom du livre
   const [selectedChapter, setSelectedChapter] = useState(null); // Numéro du chapitre
   const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
   // Vue Agrandie & Favoris (Chargement direct depuis le localStorage)
   const [selectedVerseIndex, setSelectedVerseIndex] = useState(null);
   const [favorites, setFavorites] = useState(() => {
@@ -23,8 +30,33 @@ export default function LectureBible({ dark }) {
       return [];
     }
   });
+  const [completedChapters, setCompletedChapters] = useState(() => {
+    try {
+      const saved = localStorage.getItem(BIBLE_PROGRESS_KEY);
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed)
+        ? [...new Set(parsed.filter((chapterId) => typeof chapterId === "string"))]
+        : [];
+    } catch (error) {
+      console.error("Impossible de lire la progression biblique enregistrée :", error);
+      return [];
+    }
+  });
   const [favoritesLoaded, setFavoritesLoaded] = useState(false);
+  const [progressLoaded, setProgressLoaded] = useState(false);
   const [copied, setCopied] = useState(false);
+  const bibleRootRef = useRef(null);
+  const lastVerseRef = useRef(null);
+  const chapterReadMarkedRef = useRef("");
+  const completedChapterIdsRef = useRef(new Set(completedChapters));
+
+  useEffect(() => {
+    if (!native) return undefined;
+    import("./LectureBible.css").catch((error) => {
+      console.error("Impossible de charger le thème Bible Android :", error);
+    });
+    return undefined;
+  }, [native]);
 
   useEffect(() => {
     let active = true;
@@ -56,6 +88,45 @@ export default function LectureBible({ dark }) {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!native) return undefined;
+    let active = true;
+    getOfflinePreference(BIBLE_PROGRESS_KEY)
+    .then((saved) => {
+      if (!active) return;
+      if (Array.isArray(saved)) {
+        const validChapterIds = [
+          ...new Set([
+            ...completedChapterIdsRef.current,
+            ...saved.filter((chapterId) => typeof chapterId === "string"),
+          ]),
+        ];
+        setCompletedChapters(validChapterIds);
+        completedChapterIdsRef.current = new Set(validChapterIds);
+        try {
+          localStorage.setItem(BIBLE_PROGRESS_KEY, JSON.stringify(validChapterIds));
+          window.dispatchEvent(new Event(BIBLE_CHAPTER_PROGRESS_UPDATED_EVENT));
+        } catch (error) {
+          console.error("Impossible de synchroniser les chapitres lus localement :", error);
+        }
+      }
+      setProgressLoaded(true);
+    })
+    .catch((error) => {
+      console.error("Impossible de charger la progression biblique hors ligne :", error);
+      if (active) setProgressLoaded(true);
+    });
+    return () => {
+    active = false;
+    };
+  }, [native]);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setDebouncedSearchTerm(searchTerm), 180);
+    return () => window.clearTimeout(timeout);
+  }, [searchTerm]);
+
   // --- 1. EXTRACTION SÉCURISÉE DU TABLEAU DE VERSETS ---
   const rawVersesList = useMemo(() => {
     if (!offlineBibleData) return [];
@@ -83,10 +154,13 @@ export default function LectureBible({ dark }) {
       if (!map[bName][cNum]) {
         map[bName][cNum] = [];
       }
-      map[bName][cNum].push({
-        verse: item.verse || item.verset || map[bName][cNum].length + 1,
-        text: item.text || item.texte || item.content || "",
-      });
+      const verseNumber = item.verse || item.verset || map[bName][cNum].length + 1;
+      const text = item.text || item.texte || item.content || "";
+      map[bName][cNum].push(
+        item.verse === verseNumber && item.text === text
+          ? item
+          : { ...item, verse: verseNumber, text },
+      );
     });
     return map;
   }, [rawVersesList]);
@@ -96,7 +170,7 @@ export default function LectureBible({ dark }) {
   const ancienBooks = useMemo(() => allBookNames.slice(0, 39), [allBookNames]);
   const nouveauBooks = useMemo(() => allBookNames.slice(39), [allBookNames]);
   const searchResults = useMemo(() => {
-    const query = searchTerm.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr");
+    const query = debouncedSearchTerm.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr");
     if (query.length < 2) return [];
 
     const results = [];
@@ -115,7 +189,7 @@ export default function LectureBible({ dark }) {
       }
     }
     return results;
-  }, [booksMap, searchTerm]);
+  }, [booksMap, debouncedSearchTerm]);
   const currentBooksList =
     selectedTestament === "ancien"
       ? ancienBooks
@@ -143,6 +217,114 @@ export default function LectureBible({ dark }) {
     selectedVerseIndex !== null && currentVerses[selectedVerseIndex]
       ? currentVerses[selectedVerseIndex]
       : null;
+  const totalBibleChapters = useMemo(
+    () =>
+      Object.values(booksMap).reduce(
+        (total, chapters) => total + Object.keys(chapters).length,
+        0,
+      ),
+    [booksMap],
+  );
+  const completedChapterCount = useMemo(
+    () =>
+      completedChapters.filter((chapterId) => {
+        const separatorIndex = chapterId.lastIndexOf("::");
+        if (separatorIndex < 0) return false;
+        const book = chapterId.slice(0, separatorIndex);
+        const chapter = chapterId.slice(separatorIndex + 2);
+        return Boolean(booksMap[book]?.[chapter]);
+      }).length,
+    [booksMap, completedChapters],
+  );
+  const progressPercent = totalBibleChapters
+    ? Math.round((completedChapterCount / totalBibleChapters) * 100)
+    : 0;
+
+  const markChapterComplete = useCallback((book, chapter) => {
+    if (!native || !progressLoaded) return;
+    const chapterId = `${book}::${chapter}`;
+    if (completedChapterIdsRef.current.has(chapterId)) return;
+
+    completedChapterIdsRef.current.add(chapterId);
+    const updatedChapterIds = [...completedChapterIdsRef.current];
+    setCompletedChapters(updatedChapterIds);
+    try {
+      localStorage.setItem(BIBLE_PROGRESS_KEY, JSON.stringify(updatedChapterIds));
+      window.dispatchEvent(new Event(BIBLE_CHAPTER_PROGRESS_UPDATED_EVENT));
+    } catch (error) {
+      console.error("Impossible d’enregistrer la progression biblique localement :", error);
+    }
+    setOfflinePreference(BIBLE_PROGRESS_KEY, updatedChapterIds).catch((error) => {
+      console.error("Impossible d’enregistrer la progression biblique hors ligne :", error);
+    });
+  }, [native, progressLoaded]);
+
+  useEffect(() => {
+    if (!selectedBook || !selectedChapter || currentVerses.length === 0) return undefined;
+
+    const chapterKey = `${getLocalDateKey()}:${selectedBook}:${selectedChapter}`;
+    const markChapterReadAtEnd = () => {
+      if (chapterReadMarkedRef.current === chapterKey) return;
+      const lastVerse = lastVerseRef.current;
+      if (!lastVerse) return;
+
+      const verseBounds = lastVerse.getBoundingClientRect();
+      const scrollContainer = bibleRootRef.current?.closest(".app-scroll");
+      const viewportBounds = scrollContainer?.getBoundingClientRect();
+      const viewportTop = viewportBounds?.top ?? 0;
+      const viewportBottom = viewportBounds?.bottom ?? window.innerHeight;
+      const lastVerseIsVisible =
+        verseBounds.top < viewportBottom && verseBounds.bottom > viewportTop;
+
+      if (lastVerseIsVisible && markBibleReadToday()) {
+        chapterReadMarkedRef.current = chapterKey;
+      }
+    };
+
+    document.addEventListener("scroll", markChapterReadAtEnd, true);
+    window.addEventListener("resize", markChapterReadAtEnd);
+    const frame = window.requestAnimationFrame(markChapterReadAtEnd);
+    return () => {
+      document.removeEventListener("scroll", markChapterReadAtEnd, true);
+      window.removeEventListener("resize", markChapterReadAtEnd);
+      window.cancelAnimationFrame(frame);
+    };
+  }, [currentVerses.length, selectedBook, selectedChapter]);
+
+  useEffect(() => {
+    if (
+      !native ||
+      !progressLoaded ||
+      !selectedBook ||
+      !selectedChapter ||
+      currentVerses.length === 0
+    ) {
+      return undefined;
+    }
+
+    const markChapterCompleteWhenVisible = () => {
+      const lastVerse = lastVerseRef.current;
+      if (!lastVerse) return;
+      const verseBounds = lastVerse.getBoundingClientRect();
+      const scrollContainer = bibleRootRef.current?.closest(".app-scroll");
+      const viewportBounds = scrollContainer?.getBoundingClientRect();
+      const viewportTop = viewportBounds?.top ?? 0;
+      const viewportBottom = viewportBounds?.bottom ?? window.innerHeight;
+      const lastVerseIsVisible =
+        verseBounds.top < viewportBottom && verseBounds.bottom > viewportTop;
+
+      if (lastVerseIsVisible) markChapterComplete(selectedBook, selectedChapter);
+    };
+
+    document.addEventListener("scroll", markChapterCompleteWhenVisible, true);
+    window.addEventListener("resize", markChapterCompleteWhenVisible);
+    const frame = window.requestAnimationFrame(markChapterCompleteWhenVisible);
+    return () => {
+      document.removeEventListener("scroll", markChapterCompleteWhenVisible, true);
+      window.removeEventListener("resize", markChapterCompleteWhenVisible);
+      window.cancelAnimationFrame(frame);
+    };
+  }, [currentVerses.length, markChapterComplete, native, progressLoaded, selectedBook, selectedChapter]);
   // Actions
   const handleCopy = (text, ref) => {
     navigator.clipboard.writeText(`${ref} - "${text}"`);
@@ -182,7 +364,9 @@ export default function LectureBible({ dark }) {
   };
   return (
     <div
-      aria-busy={!favoritesLoaded}
+      ref={bibleRootRef}
+      className={`lecture-bible${native ? " is-native" : ""}${dark ? " is-dark" : ""}`}
+      aria-busy={!favoritesLoaded || (native && !progressLoaded)}
       style={{
         padding: "16px",
         color: dark ? "#ffffff" : "#1f2937",
@@ -191,8 +375,44 @@ export default function LectureBible({ dark }) {
         paddingBottom: "120px",
       }}
     >
+      {native && (
+        <>
+          <header className="lecture-bible-welcome">
+            <span>LECTURE DU JOUR</span>
+            <h1>La Sainte Bible</h1>
+            <p>Un pas après l’autre, grandissez dans la Parole.</p>
+          </header>
+          <section
+            className="lecture-bible-progress-card"
+            aria-label="Progression pour terminer la Bible"
+          >
+            <div className="lecture-bible-progress-heading">
+              <div>
+                <span>VOTRE PARCOURS</span>
+                <strong>Lire toute la Bible</strong>
+              </div>
+              <strong>{progressPercent}%</strong>
+            </div>
+            <div
+              className="lecture-bible-progress-track"
+              role="progressbar"
+              aria-label="Chapitres lus"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progressPercent}
+              aria-valuetext={`${completedChapterCount} sur ${totalBibleChapters} chapitres lus`}
+            >
+              <span style={{ width: `${progressPercent}%` }} />
+            </div>
+            <p>
+              {completedChapterCount} sur {totalBibleChapters} chapitres terminés
+            </p>
+          </section>
+        </>
+      )}
       {/* Onglets haut : Bible vs Favoris */}
       <div
+        className="lecture-bible-tabs"
         style={{
           display: "flex",
           gap: "8px",
@@ -203,6 +423,7 @@ export default function LectureBible({ dark }) {
         }}
       >
         <button
+          className={`lecture-bible-tab${selectedTab === "bible" ? " is-active" : ""}`}
           onClick={() => setSelectedTab("bible")}
           style={{
             flex: 1,
@@ -218,6 +439,7 @@ export default function LectureBible({ dark }) {
           📖 Sainte Bible
         </button>
         <button
+          className={`lecture-bible-tab${selectedTab === "favoris" ? " is-active" : ""}`}
           onClick={() => setSelectedTab("favoris")}
           style={{
             flex: 1,
@@ -235,19 +457,20 @@ export default function LectureBible({ dark }) {
       </div>
       {/* --- ONGLET FAVORIS --- */}
       {selectedTab === "favoris" && (
-        <div>
-          <h2 style={{ fontSize: "18px", fontWeight: "bold", marginBottom: "16px" }}>
+        <div className="lecture-bible-favorites">
+          <h2 className="lecture-bible-section-heading" style={{ fontSize: "18px", fontWeight: "bold", marginBottom: "16px" }}>
             Versets mémorisés
           </h2>
           {favorites.length === 0 ? (
-            <p style={{ color: dark ? "#9ca3af" : "#6b7280", textAlign: "center", marginTop: "40px" }}>
+            <p className="lecture-bible-empty" style={{ color: dark ? "#9ca3af" : "#6b7280", textAlign: "center", marginTop: "40px" }}>
               Aucun verset enregistré. Cliquez sur le cœur ❤️ sur un verset pour l'ajouter ici !
             </p>
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+            <div className="lecture-bible-favorite-list" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
               {favorites.map((fav, idx) => (
                 <div
                   key={idx}
+                  className="lecture-bible-favorite-card"
                   style={{
                     backgroundColor: dark ? "#1f2937" : "#f9fafb",
                     border: dark ? "1px solid #374151" : "1px solid #e5e7eb",
@@ -255,28 +478,31 @@ export default function LectureBible({ dark }) {
                     padding: "14px",
                   }}
                 >
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
-                    <span style={{ fontWeight: "bold", color: "#d97706", fontSize: "14px" }}>
+                  <div className="lecture-bible-favorite-header" style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
+                    <span className="lecture-bible-reference" style={{ fontWeight: "bold", color: "#d97706", fontSize: "14px" }}>
                       {fav.ref}
                     </span>
                     <button
+                      className="lecture-bible-remove-favorite"
                       onClick={() => toggleFavorite(fav.ref, fav.text)}
                       style={{ background: "none", border: "none", cursor: "pointer" }}
                     >
                       ❌
                     </button>
                   </div>
-                  <p style={{ margin: "0 0 10px 0", fontSize: "14px", lineHeight: "1.5" }}>
+                  <p className="lecture-bible-favorite-text" style={{ margin: "0 0 10px 0", fontSize: "14px", lineHeight: "1.5" }}>
                     "{fav.text}"
                   </p>
-                  <div style={{ display: "flex", gap: "8px" }}>
+                  <div className="lecture-bible-favorite-actions" style={{ display: "flex", gap: "8px" }}>
                     <button
+                      className="lecture-bible-action-button"
                       onClick={() => handleCopy(fav.text, fav.ref)}
                       style={{ padding: "6px 10px", borderRadius: "6px", border: "none", fontSize: "12px", cursor: "pointer" }}
                     >
                       📋 Copier
                     </button>
                     <button
+                      className="lecture-bible-action-button"
                       onClick={() => handleShare(fav.text, fav.ref)}
                       style={{ padding: "6px 10px", borderRadius: "6px", border: "none", fontSize: "12px", cursor: "pointer" }}
                     >
@@ -292,8 +518,9 @@ export default function LectureBible({ dark }) {
       {/* --- ONGLET BIBLE --- */}
       {selectedTab === "bible" && (
         <>
-          <div style={{ marginBottom: "20px" }}>
+          <div className="lecture-bible-search-section" style={{ marginBottom: "20px" }}>
             <label
+              className="lecture-bible-search-label"
               htmlFor="bible-verse-search"
               style={{ display: "block", fontWeight: "bold", marginBottom: "8px" }}
             >
@@ -301,6 +528,7 @@ export default function LectureBible({ dark }) {
             </label>
             <input
               id="bible-verse-search"
+              className="lecture-bible-search-input"
               type="search"
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
@@ -315,8 +543,13 @@ export default function LectureBible({ dark }) {
               }}
             />
             {searchTerm.trim().length >= 2 && (
-              searchResults.length > 0 ? (
+              searchTerm !== debouncedSearchTerm ? (
+                <p style={{ color: dark ? "#9ca3af" : "#6b7280", margin: "10px 0 0" }}>
+                  Recherche en cours…
+                </p>
+              ) : searchResults.length > 0 ? (
                 <div
+                  className="lecture-bible-search-results"
                   aria-label="Résultats de recherche"
                   style={{
                     display: "flex",
@@ -330,6 +563,7 @@ export default function LectureBible({ dark }) {
                   {searchResults.map(({ book, chapter, index, verse }) => (
                     <button
                       key={`${book}-${chapter}-${verse.verse}`}
+                      className="lecture-bible-search-result"
                       type="button"
                       onClick={() => {
                         setSelectedTestament(allBookNames.indexOf(book) < 39 ? "ancien" : "nouveau");
@@ -363,12 +597,13 @@ export default function LectureBible({ dark }) {
           </div>
           {/* VUE 1 : Testaments */}
           {!selectedTestament && (
-            <div style={{ textAlign: "center" }}>
+            <div className="lecture-bible-testament-picker" style={{ textAlign: "center" }}>
               <p style={{ fontSize: "14px", color: dark ? "#9ca3af" : "#6b7280", marginBottom: "20px" }}>
                 Choisissez un testament pour commencer votre lecture
               </p>
-              <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+              <div className="lecture-bible-testaments" style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                 <button
+                  className="lecture-bible-testament-card"
                   onClick={() => setSelectedTestament("ancien")}
                   style={{
                     padding: "20px",
@@ -384,6 +619,7 @@ export default function LectureBible({ dark }) {
                   📜 Ancien Testament ({ancienBooks.length} livres)
                 </button>
                 <button
+                  className="lecture-bible-testament-card"
                   onClick={() => setSelectedTestament("nouveau")}
                   style={{
                     padding: "20px",
@@ -403,20 +639,22 @@ export default function LectureBible({ dark }) {
           )}
           {/* VUE 2 : Liste des Livres */}
           {selectedTestament && !selectedBook && (
-            <div>
+            <div className="lecture-bible-book-picker">
               <button
+                className="lecture-bible-back-button"
                 onClick={() => setSelectedTestament(null)}
                 style={{ marginBottom: "16px", background: "none", border: "none", color: "#2563eb", cursor: "pointer", fontWeight: "bold" }}
               >
                 ← Choisir un autre testament
               </button>
-              <h3 style={{ textAlign: "center", marginBottom: "16px" }}>
+              <h3 className="lecture-bible-step-title" style={{ textAlign: "center", marginBottom: "16px" }}>
                 {selectedTestament === "ancien" ? "Ancien Testament" : "Nouveau Testament"}
               </h3>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "10px" }}>
+              <div className="lecture-bible-book-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "10px" }}>
                 {currentBooksList.map((bookName, idx) => (
                   <button
                     key={idx}
+                    className="lecture-bible-book-card"
                     onClick={() => setSelectedBook(bookName)}
                     style={{
                       padding: "12px",
@@ -438,20 +676,22 @@ export default function LectureBible({ dark }) {
           )}
           {/* VUE 3 : Liste des Chapitres */}
           {selectedBook && !selectedChapter && (
-            <div>
+            <div className="lecture-bible-chapter-picker">
               <button
+                className="lecture-bible-back-button"
                 onClick={() => setSelectedBook(null)}
                 style={{ marginBottom: "16px", background: "none", border: "none", color: "#2563eb", cursor: "pointer", fontWeight: "bold" }}
               >
                 ← Retour aux livres
               </button>
-              <h3 style={{ textAlign: "center", marginBottom: "16px" }}>
+              <h3 className="lecture-bible-step-title" style={{ textAlign: "center", marginBottom: "16px" }}>
                 {selectedBook} - Chapitres
               </h3>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: "10px" }}>
+              <div className="lecture-bible-chapter-grid" style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: "10px" }}>
                 {currentChaptersList.map((chapNum) => (
                   <button
                     key={chapNum}
+                    className="lecture-bible-chapter-card"
                     onClick={() => setSelectedChapter(chapNum)}
                     style={{
                       padding: "12px",
@@ -471,23 +711,26 @@ export default function LectureBible({ dark }) {
           )}
           {/* VUE 4 : Versets du Chapitre */}
           {selectedChapter && (
-            <div>
+            <div className="lecture-bible-chapter-reading">
               <button
+                className="lecture-bible-back-button"
                 onClick={() => setSelectedChapter(null)}
                 style={{ marginBottom: "16px", background: "none", border: "none", color: "#2563eb", cursor: "pointer", fontWeight: "bold" }}
               >
                 ← Retour aux chapitres
               </button>
-              <h3 style={{ textAlign: "center", color: "#d97706", marginBottom: "16px" }}>
+              <h3 className="lecture-bible-step-title" style={{ textAlign: "center", color: "#d97706", marginBottom: "16px" }}>
                 {selectedBook} - Chapitre {selectedChapter}
               </h3>
-              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              <div className="lecture-bible-verse-list" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                 {currentVerses.map((vObj, idx) => {
                   const ref = `${selectedBook} ${selectedChapter}:${vObj.verse}`;
                   const isFav = favorites.some((f) => f.ref === ref);
                   return (
                     <div
                       key={idx}
+                      className={`lecture-bible-verse-card${selectedVerseIndex === idx ? " is-selected" : ""}`}
+                      ref={idx === currentVerses.length - 1 ? lastVerseRef : null}
                       onClick={() => setSelectedVerseIndex(idx)}
                       style={{
                         display: "flex",
@@ -509,6 +752,7 @@ export default function LectureBible({ dark }) {
                     >
                       <div style={{ display: "flex", gap: "10px", flex: 1 }}>
                         <span
+                          className="lecture-bible-verse-number"
                           style={{
                             backgroundColor: "#d97706",
                             color: "#fff",
@@ -521,11 +765,12 @@ export default function LectureBible({ dark }) {
                         >
                           {vObj.verse}
                         </span>
-                        <p style={{ margin: 0, fontSize: "14px", lineHeight: "1.5" }}>
+                        <p className="lecture-bible-verse-text" style={{ margin: 0, fontSize: "14px", lineHeight: "1.5" }}>
                           {vObj.text}
                         </p>
                       </div>
                       <span
+                        className="lecture-bible-verse-favorite"
                         onClick={(e) => {
                           e.stopPropagation();
                           toggleFavorite(ref, vObj.text);
@@ -545,6 +790,7 @@ export default function LectureBible({ dark }) {
       {/* --- VUE AGRANDIE (MOITIÉ ÉCRAN) --- */}
       {currentVerse && selectedChapter && (
         <div
+          className="lecture-bible-verse-sheet"
           style={{
             position: "fixed",
             bottom: "60px",
@@ -565,11 +811,12 @@ export default function LectureBible({ dark }) {
           }}
         >
           {/* Header */}
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontWeight: "bold", fontSize: "15px", color: "#d97706" }}>
+          <div className="lecture-bible-sheet-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span className="lecture-bible-reference" style={{ fontWeight: "bold", fontSize: "15px", color: "#d97706" }}>
               {selectedBook} {selectedChapter} : {currentVerse.verse}
             </span>
             <button
+              className="lecture-bible-sheet-close"
               onClick={() => setSelectedVerseIndex(null)}
               style={{ background: "none", border: "none", fontSize: "20px", cursor: "pointer", color: dark ? "#fff" : "#173b70" }}
             >
@@ -577,7 +824,7 @@ export default function LectureBible({ dark }) {
             </button>
           </div>
           {/* Texte grand */}
-          <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "10px 0" }}>
+          <div className="lecture-bible-sheet-verse" style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "10px 0" }}>
             <p style={{ fontSize: "19px", fontWeight: "500", lineHeight: "1.6", margin: 0 }}>
               "{currentVerse.text}"
             </p>
@@ -587,8 +834,9 @@ export default function LectureBible({ dark }) {
             const ref = `${selectedBook} ${selectedChapter}:${currentVerse.verse}`;
             const isFav = favorites.some((f) => f.ref === ref);
             return (
-              <div style={{ display: "flex", justifyContent: "center", gap: "8px", marginBottom: "12px" }}>
+              <div className="lecture-bible-sheet-actions" style={{ display: "flex", justifyContent: "center", gap: "8px", marginBottom: "12px" }}>
                 <button
+                  className="lecture-bible-action-button"
                   onClick={() => handleCopy(currentVerse.text, ref)}
                   style={{
                     padding: "8px 12px",
@@ -604,6 +852,7 @@ export default function LectureBible({ dark }) {
                   📋 {copied ? "Copié !" : "Copier"}
                 </button>
                 <button
+                  className="lecture-bible-action-button"
                   onClick={() => handleShare(currentVerse.text, ref)}
                   style={{
                     padding: "8px 12px",
@@ -619,6 +868,7 @@ export default function LectureBible({ dark }) {
                   🔗 Partager
                 </button>
                 <button
+                  className="lecture-bible-action-button"
                   onClick={() => toggleFavorite(ref, currentVerse.text)}
                   style={{
                     padding: "8px 12px",
@@ -637,8 +887,9 @@ export default function LectureBible({ dark }) {
             );
           })()}
           {/* Navigation Flèches */}
-          <div style={{ display: "flex", gap: "12px" }}>
+          <div className="lecture-bible-sheet-navigation" style={{ display: "flex", gap: "12px" }}>
             <button
+              className="lecture-bible-navigation-button"
               onClick={() => selectedVerseIndex > 0 && setSelectedVerseIndex(selectedVerseIndex - 1)}
               disabled={selectedVerseIndex === 0}
               style={{
@@ -656,6 +907,7 @@ export default function LectureBible({ dark }) {
               ← Précédent
             </button>
             <button
+              className="lecture-bible-navigation-button"
               onClick={() =>
                 selectedVerseIndex < currentVerses.length - 1 &&
                 setSelectedVerseIndex(selectedVerseIndex + 1)
