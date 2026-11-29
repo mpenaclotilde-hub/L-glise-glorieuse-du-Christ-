@@ -8,7 +8,10 @@ export default defineConfig({
     port : 3000,
   },
   preview: {
-    allowedHosts: ['egliseglorieuseduchrist2.up.railway.app'],
+    allowedHosts: [
+      'egliseglorieuseduchrist2.up.railway.app',
+      'l-glise-glorieuse-du-christ-production.up.railway.app',
+    ],
   },
   plugins: [react(),tailwindcss()],
 })
