@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FUTURE_FEATURES } from "./homeConfig.js";
+import bibleReadingImage from "../assets/bible-reading.jpg";
 
 // ============================================================
 // ICONS
@@ -414,16 +415,55 @@ export const Icon = ({ name, size = 24, color = "currentColor" }) => {
 export const BibleScreen = ({ dark }) => {
   return (
     <main className={`bible-page${dark ? " is-dark" : ""}`}>
-      <header className="bible-hero">
-        <div className="bible-hero-icon" aria-hidden="true">
-          <Icon name="bible" size={26} color="#fff" />
+      <section className="bible-hero">
+        <div className="bible-hero-copy">
+          <div className="bible-hero-icon" aria-hidden="true">
+            <Icon name="bible" size={26} color={dark ? "#e5c978" : "#173b70"} />
+          </div>
+          <span className="bible-eyebrow">VOTRE RENDEZ-VOUS AVEC DIEU</span>
+          <h1>Grandis dans la foi, un chapitre à la fois.</h1>
+          <p>
+            Explore les Écritures, avance à ton rythme et garde chaque jour une
+            place pour la Parole.
+          </p>
+          <div className="bible-hero-actions">
+            <Link to="/lectureBible" className="bible-button bible-button-primary">
+              <Icon name="bible" size={18} />
+              Lire la Bible
+            </Link>
+            <Link to="/PlanDeLecture" className="bible-button bible-button-secondary">
+              Découvrir les plans
+              <Icon name="chevronRight" size={17} />
+            </Link>
+          </div>
+          <div className="bible-hero-benefits">
+            <span><b aria-hidden="true">✓</b> Lecture hors ligne</span>
+            <span><b aria-hidden="true">✓</b> Progression sauvegardée</span>
+          </div>
         </div>
-        <span className="bible-eyebrow">VOTRE RENDEZ-VOUS AVEC DIEU</span>
-        <h1>La Parole qui fait grandir</h1>
-        <p>Un moment dans les Écritures peut éclairer toute votre journée.</p>
-      </header>
+        <div className="bible-hero-media">
+          <img
+            src={bibleReadingImage}
+            alt="Bible ouverte et carnet de notes posés sur une table"
+          />
+          <div className="bible-hero-note">
+            <span className="bible-hero-note-icon" aria-hidden="true">
+              <Icon name="bible" size={18} />
+            </span>
+            <span>
+              <small>Un rendez-vous chaque jour</small>
+              <strong>La Parole pour éclairer ton chemin</strong>
+            </span>
+          </div>
+        </div>
+      </section>
 
       <section className="bible-resources" aria-label="Ressources bibliques">
+        <div className="bible-section-heading">
+          <span className="bible-eyebrow">TES RESSOURCES</span>
+          <h2>Tout pour vivre la Parole</h2>
+          <p>Des outils simples pour nourrir ta foi au quotidien.</p>
+        </div>
         <Link to="/lectureBible" className="bible-resource bible-resource-primary">
           <span className="bible-resource-icon">
             <Icon name="bible" size={23} color="#fff" />
@@ -503,6 +543,34 @@ export const BibleScreen = ({ dark }) => {
         </Link>
       </section>
 
+      <section className="bible-how">
+        <div className="bible-section-heading">
+          <span className="bible-eyebrow">UN PAS À LA FOIS</span>
+          <h2>Commence simplement</h2>
+          <p>Installe un rythme de lecture qui te ressemble.</p>
+        </div>
+        <div className="bible-steps">
+          <article className="bible-step">
+            <span className="bible-step-number">01</span>
+            <span className="bible-step-icon"><Icon name="bible" size={21} /></span>
+            <h3>Choisis ta lecture</h3>
+            <p>Ouvre un livre ou reprends là où tu t’étais arrêté.</p>
+          </article>
+          <article className="bible-step">
+            <span className="bible-step-number">02</span>
+            <span className="bible-step-icon"><Icon name="calendar" size={21} /></span>
+            <h3>Avance à ton rythme</h3>
+            <p>Un plan t’aide à garder le cap, jour après jour.</p>
+          </article>
+          <article className="bible-step">
+            <span className="bible-step-number">03</span>
+            <span className="bible-step-icon"><Icon name="news" size={21} /></span>
+            <h3>Garde tes repères</h3>
+            <p>Retrouve ton historique et tes versets favoris.</p>
+          </article>
+        </div>
+      </section>
+
       <blockquote className="bible-daily-verse">
         <span className="bible-verse-label">UN VERSET POUR AUJOURD’HUI</span>
         <p>
@@ -512,6 +580,18 @@ export const BibleScreen = ({ dark }) => {
         </p>
         <cite>ACTES 1:8</cite>
       </blockquote>
+
+      <section className="bible-cta">
+        <div>
+          <span className="bible-eyebrow">TON PROCHAIN CHAPITRE COMMENCE ICI</span>
+          <h2>Prends un moment pour la Parole.</h2>
+          <p>Quelques minutes peuvent nourrir ta foi pour toute la journée.</p>
+        </div>
+        <Link to="/lectureBible" className="bible-button bible-button-cta">
+          Ouvrir la Bible
+          <Icon name="chevronRight" size={18} />
+        </Link>
+      </section>
     </main>
   );
 };
