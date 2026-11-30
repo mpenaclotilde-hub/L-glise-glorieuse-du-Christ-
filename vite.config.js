@@ -11,6 +11,7 @@ export default defineConfig({
     allowedHosts: [
       'egliseglorieuseduchrist2.up.railway.app',
       'l-glise-glorieuse-du-christ-production.up.railway.app',
+      'l-glise-glorieuse-du-christ-production-42085872.up.railway.app',
     ],
   },
   plugins: [react(),tailwindcss()],
