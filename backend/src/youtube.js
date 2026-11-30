@@ -103,9 +103,92 @@ export function parseChannelVideos(html) {
   return videos;
 }
 
-export function parseLiveVideo(html) {
-  const liveMarker = /"isLive(?:Now|Content)?":true|"badges":\[\{[^}]*"label":"LIVE"/i;
-  if (!liveMarker.test(html)) return null;
-  const match = html.match(/"videoId":"([\w-]{11})"/);
-  return match ? { actif: true, videoId: match[1] } : null;
+function extractJsonObject(source, openIndex) {
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+
+  for (let index = openIndex; index < source.length; index += 1) {
+    const character = source[index];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (character === "\\") {
+        escaped = true;
+      } else if (character === '"') {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (character === '"') {
+      inString = true;
+    } else if (character === "{") {
+      depth += 1;
+    } else if (character === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(openIndex, index + 1);
+    }
+  }
+
+  return null;
+}
+
+function containsLiveMarker(value) {
+  if (!value || typeof value !== "object") return false;
+  if (
+    value.isLiveNow === true
+    || value.isLiveContent === true
+    || value.isLive === true
+    || value.liveBroadcastContent === "live"
+    || value.label === "LIVE"
+    || value.style === "BADGE_STYLE_TYPE_LIVE_NOW"
+    || value.style === "LIVE"
+  ) {
+    return true;
+  }
+  return Object.values(value).some(containsLiveMarker);
+}
+
+function getRedirectedLiveVideoId(finalUrl) {
+  if (typeof finalUrl !== "string") return null;
+  try {
+    const url = new URL(finalUrl);
+    if (
+      !["youtube.com", "www.youtube.com", "m.youtube.com"].includes(url.hostname)
+      || url.pathname !== "/watch"
+    ) {
+      return null;
+    }
+    const videoId = url.searchParams.get("v");
+    return /^[\w-]{11}$/.test(videoId || "") ? videoId : null;
+  } catch {
+    return null;
+  }
+}
+
+export function parseLiveVideo(html, finalUrl) {
+  const redirectedVideoId = getRedirectedLiveVideoId(finalUrl);
+  if (redirectedVideoId) return { actif: true, videoId: redirectedVideoId };
+
+  const renderers = /"(?:videoRenderer|gridVideoRenderer|videoDetails)"\s*:\s*\{/g;
+  for (const match of html.matchAll(renderers)) {
+    const openIndex = html.indexOf("{", match.index);
+    const json = extractJsonObject(html, openIndex);
+    if (!json) continue;
+
+    try {
+      const renderer = JSON.parse(json);
+      if (
+        /^[\w-]{11}$/.test(renderer.videoId || "")
+        && containsLiveMarker(renderer)
+      ) {
+        return { actif: true, videoId: renderer.videoId };
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  return null;
 }
