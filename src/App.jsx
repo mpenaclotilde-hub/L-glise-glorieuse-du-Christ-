@@ -40,7 +40,7 @@ import logo from "./assets/logoNew-transparent.png";
 import communityPoster from "./assets/egc-community-poster.jpg";
 import donationBanner from "./assets/donation-section-banner.jpeg";
 import joinServiceImage from "./assets/join-service.jpeg";
-import EgcHeroVideo from "./components/EgcHeroVideo";
+import EgcHeroLogo from "./components/EgcHeroLogo";
 import {
   Icon,
   ProfileScreen, BibleScreen,
@@ -1421,7 +1421,7 @@ useEffect(() => {
             <button type="submit">Rechercher</button>
           </form>
         </div>
-        <EgcHeroVideo />
+        <EgcHeroLogo />
       </section>
 
       <section className="egc-site-finder" aria-label="Trouver une ressource de l’Église">
