@@ -375,3 +375,98 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+.app-web .egc-registration-flow {
+  --registration-ink: #f5f2e9;
+  --registration-muted: #b4c1ce;
+  background:
+    radial-gradient(ellipse at 12% 12%, rgba(41, 63, 91, 0.55), transparent 30%),
+    radial-gradient(ellipse at 88% 78%, rgba(23, 45, 68, 0.72), transparent 34%),
+    #081827 !important;
+  color: #f5f2e9 !important;
+}
+
+.app-web .egc-registration-progress,
+.app-web .egc-registration-counter {
+  border-color: #29415a !important;
+  background: #102338 !important;
+}
+
+.app-web .egc-registration-back {
+  border-color: #29415a !important;
+  background: #172d44 !important;
+  color: #f5f2e9 !important;
+}
+
+.app-web .egc-registration-counter {
+  color: #b4c1ce !important;
+}
+
+.app-web .egc-registration-counter span,
+.app-web .egc-registration-tag {
+  color: #e5c978 !important;
+}
+
+.app-web .egc-registration-card,
+.app-web .egc-registration-feedback {
+  border-color: #29415a !important;
+  background: #102338 !important;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22) !important;
+}
+
+.app-web .egc-registration-tag {
+  border-color: #29415a !important;
+  background: #172d44 !important;
+}
+
+.app-web .egc-registration-question,
+.app-web .egc-registration-state-title {
+  color: #f5f2e9 !important;
+}
+
+.app-web .egc-registration-subtitle,
+.app-web .egc-registration-optional,
+.app-web .egc-registration-hint,
+.app-web .egc-registration-state-copy {
+  color: #b4c1ce !important;
+}
+
+.app-web .egc-registration-input,
+.app-web .egc-registration-option {
+  border-color: #35516d !important;
+  background: #172d44 !important;
+  color: #f5f2e9 !important;
+}
+
+.app-web .egc-registration-input:focus {
+  border-color: #e5c978 !important;
+  background-color: #172d44 !important;
+  color: #f5f2e9 !important;
+}
+
+.app-web .egc-registration-input option {
+  background: #102338;
+  color: #f5f2e9;
+}
+
+.app-web .egc-registration-option:hover,
+.app-web .egc-registration-option.is-selected,
+.app-web .egc-registration-yes-no .egc-registration-answer.is-yes.is-selected,
+.app-web .egc-registration-yes-no .egc-registration-answer.is-yes:hover {
+  border-color: #e5c978 !important;
+  background: #3a392f !important;
+  color: #f5f2e9 !important;
+}
+
+.app-web .egc-registration-yes-no .egc-registration-answer.is-no.is-selected,
+.app-web .egc-registration-yes-no .egc-registration-answer.is-no:hover {
+  border-color: #d8889a !important;
+  background: #422b37 !important;
+  color: #f5f2e9 !important;
+}
+
+.app-web .egc-registration-result-secondary {
+  border-color: #35516d !important;
+  background: #172d44 !important;
+  color: #f5f2e9 !important;
+}

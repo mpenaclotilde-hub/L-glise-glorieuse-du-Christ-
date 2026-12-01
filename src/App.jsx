@@ -40,6 +40,8 @@ import logo from "./assets/logoNew-transparent.png";
 import communityPoster from "./assets/egc-community-poster.jpg";
 import donationBanner from "./assets/donation-section-banner.jpeg";
 import joinServiceImage from "./assets/join-service.jpeg";
+import churchAssemblyPhoto from "./assets/egc-assembly.jpg";
+import planVisitPhoto from "./assets/egc-plan-visit.jpg";
 import EgcHeroLogo from "./components/EgcHeroLogo";
 import {
   Icon,
@@ -705,7 +707,7 @@ export default function EgliseFoiVictoire() {
     ? [...FEATURES, RAILWAY_ADMIN_FEATURE]
     : FEATURES;
   const [dark, setDark] = useState(() =>
-    window.matchMedia("(prefers-color-scheme: dark)").matches,
+    !isNativeApp || window.matchMedia("(prefers-color-scheme: dark)").matches,
   );
   const [hasReadBibleToday, setHasReadBibleToday] = useState(null);
   const [localHour, setLocalHour] = useState(() => new Date().getHours());
@@ -771,13 +773,14 @@ export default function EgliseFoiVictoire() {
   }, []);
 
   useEffect(() => {
+    if (!isNativeApp) return undefined;
     const colorScheme = window.matchMedia("(prefers-color-scheme: dark)");
     const updateTheme = (event) => setDark(event.matches);
     colorScheme.addEventListener("change", updateTheme);
     return () => {
       colorScheme.removeEventListener("change", updateTheme);
     };
-  }, []);
+  }, [isNativeApp]);
 
   const refreshDailyBibleReadStatus = useCallback(() => {
     if (!isNativeApp) return;
@@ -1074,16 +1077,16 @@ useEffect(() => {
 
   // Palette
   const C = {
-    bg: dark ? "#101722" : isNativeApp ? "#f5f5f7" : "#f7f6f2",
-    card: dark ? "#1b2636" : "#ffffff",
-    cardAlt: dark ? "#263448" : isNativeApp ? "#f5f5f7" : "#f0eee8",
-    primary: dark ? "#244b78" : "#173b70",
+    bg: dark ? (isNativeApp ? "#101722" : "#081827") : "#f5f5f7",
+    card: dark ? (isNativeApp ? "#1b2636" : "#102338") : "#ffffff",
+    cardAlt: dark ? (isNativeApp ? "#263448" : "#172d44") : "#f5f5f7",
+    primary: dark ? (isNativeApp ? "#244b78" : "#293fe8") : "#173b70",
     accent: dark ? "#e5c978" : "#c9a84c",
     accentTeal: dark ? "#7ccfc1" : "#173b70",
-    text: dark ? "#f3f6fb" : isNativeApp ? "#173b70" : "#263244",
-    textSub: dark ? "#c0cad8" : isNativeApp ? "#6e6e73" : "#687386",
-    border: dark ? "#35445a" : isNativeApp ? "#d2d2d7" : "#e5e3dd",
-    navBg: dark ? "#141f2e" : "#ffffff",
+    text: dark ? (isNativeApp ? "#f3f6fb" : "#f5f2e9") : "#173b70",
+    textSub: dark ? (isNativeApp ? "#c0cad8" : "#b4c1ce") : "#6e6e73",
+    border: dark ? (isNativeApp ? "#35445a" : "#29415a") : "#d2d2d7",
+    navBg: dark ? (isNativeApp ? "#141f2e" : "#0a192a") : "#ffffff",
   };
 
   const visibleSlides = carouselSlides.slice(0, MAX_CAROUSEL_SLIDES);
@@ -2217,9 +2220,35 @@ useEffect(() => {
               </h2>
             </Link>
           </section>
+          <section className="home-section home-service-invitation" aria-labelledby="home-assembly-title">
+            <Link to="/localisation" className="home-service-image">
+              <img
+                className="home-service-photo"
+                src={churchAssemblyPhoto}
+                alt="Une célébration à l’Église Glorieuse du Christ"
+                loading="lazy"
+              />
+              <h2 id="home-assembly-title" className="home-service-message">
+                Nos assemblées
+              </h2>
+            </Link>
+          </section>
+          <section className="home-section home-service-invitation" aria-labelledby="home-plan-visit-title">
+            <Link to="/visiteurs" className="home-service-image">
+              <img
+                className="home-service-photo"
+                src={planVisitPhoto}
+                alt="Une assemblée réunie pour accueillir les visiteurs à l’Église Glorieuse du Christ"
+                loading="lazy"
+              />
+              <h2 id="home-plan-visit-title" className="home-service-message">
+                Planifier votre visite
+              </h2>
+            </Link>
+          </section>
         </>
       )}
-      <Footer dark={false} />
+      <Footer dark={!isNativeApp && dark} />
       {selectedAnnouncement && (
         <AnnouncementDetails
           announcement={selectedAnnouncement}
@@ -2322,7 +2351,7 @@ useEffect(() => {
               {
                 id: "community",
                 label: "Communauté",
-                links: [["Famille EGC", "/impact-groups"], ["Demande de prière", "/prayer"], ["Témoignages", "/testimony"], ["Invitation", "/invitation"]],
+                links: [["Famille EGC", "/impact-groups"], ["Demande de prière", "/prayer"], ["Partager un témoignage", "/testimony"], ["Invitation", "/invitation"]],
               },
               {
                 id: "resources",
@@ -2373,7 +2402,7 @@ useEffect(() => {
               ["Église · Nos assemblées", "/localisation"],
               ["Communauté · Famille EGC", "/impact-groups"],
               ["Communauté · Demande de prière", "/prayer"],
-              ["Communauté · Témoignages", "/testimony"],
+              ["Communauté · Partager un témoignage", "/testimony"],
               ["Ressources · Bible", "/bible"],
               ["Ressources · Formations", "/formations"],
               ["Actualités", "/events"],

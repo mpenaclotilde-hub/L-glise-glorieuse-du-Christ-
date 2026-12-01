@@ -158,6 +158,8 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
 
   const unauthenticatedAnnouncements = await request("/api/admin/annonces");
   assert.equal(unauthenticatedAnnouncements.status, 401);
+  const unauthenticatedTestimonies = await request("/api/admin/testimonies");
+  assert.equal(unauthenticatedTestimonies.status, 401);
   const unauthenticatedUpload = await request("/api/admin/uploads", {
     method: "POST",
     headers: { "Content-Type": "image/png" },
@@ -201,8 +203,7 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   const anonymousAudioData = await anonymousAudioSubmission.json();
   assert.equal(anonymousAudioData.status, "pending");
 
-  const anonymousAudioPendingPublicList = await request("/api/testimonies");
-  assert.equal((await anonymousAudioPendingPublicList.json()).length, 0);
+  assert.equal((await request("/api/testimonies")).status, 404);
   const unauthorizedPrivateAudio = await request(
     `/api/admin/testimonies/${anonymousAudioData.id}/audio`,
   );
@@ -240,15 +241,10 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     adminHeaders,
   );
   assert.equal(publishAudioTestimony.status, 200);
-  const publicTestimony = (await (await request("/api/testimonies")).json())
-    .find((testimony) => testimony.id === anonymousAudioData.id);
-  assert.equal(publicTestimony.name, "Anonyme");
-  assert.equal(publicTestimony.audioUrl, `/api/testimonies/${anonymousAudioData.id}/audio`);
-  const publicAudio = await request(publicTestimony.audioUrl);
-  assert.equal(publicAudio.status, 200);
-  assert.deepEqual(
-    Buffer.from(await publicAudio.arrayBuffer()),
-    Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x01]),
+  assert.equal((await request("/api/testimonies")).status, 404);
+  assert.equal(
+    (await request(`/api/testimonies/${anonymousAudioData.id}/audio`)).status,
+    404,
   );
   const unpublishAudioTestimony = await jsonRequest(
     `/api/admin/testimonies/${anonymousAudioData.id}`,

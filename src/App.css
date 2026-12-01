@@ -2175,6 +2175,9 @@ html[data-theme="dark"] .profile-future-card {
   --bible-text: #173b70;
   --bible-muted: #6e7c91;
   --bible-border: #e3eaf4;
+  --bible-accent: #173b70;
+  --bible-accent-contrast: #fff;
+  --bible-accent-soft: #edf2f9;
   min-height: 100%;
   display: grid;
   align-content: start;
@@ -2193,6 +2196,9 @@ html[data-theme="dark"] .profile-future-card {
   --bible-text: #f5f7fb;
   --bible-muted: #b4c0d0;
   --bible-border: #33445c;
+  --bible-accent: #9bb8df;
+  --bible-accent-contrast: #102a50;
+  --bible-accent-soft: #30415a;
   background:
     radial-gradient(ellipse at 90% 0%, rgba(48, 91, 153, 0.18), transparent 24rem),
     #111b2a;
@@ -2222,14 +2228,14 @@ html[data-theme="dark"] .profile-future-card {
   place-items: center;
   border: 1px solid var(--bible-border);
   border-radius: 15px;
-  color: #173b70;
+  color: var(--bible-accent);
   background: #fff;
   box-shadow: 0 8px 20px rgba(16, 42, 80, 0.08);
 }
 
 .bible-eyebrow {
   display: inline-block;
-  color: #173b70;
+  color: var(--bible-accent);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.15em;
@@ -2314,7 +2320,7 @@ html[data-theme="dark"] .profile-future-card {
 }
 
 .bible-hero-benefits b {
-  color: #173b70;
+  color: var(--bible-accent);
   font-size: 15px;
 }
 
@@ -2495,7 +2501,7 @@ html[data-theme="dark"] .bible-resource-arrow {
   bottom: 0;
   left: 0;
   width: 3px;
-  background: #c9a84c;
+  background: var(--bible-accent);
   content: "";
 }
 
@@ -2509,7 +2515,7 @@ html[data-theme="dark"] .bible-resource-arrow {
 }
 
 .bible-daily-verse cite {
-  color: #a48638;
+  color: var(--bible-accent);
   font-size: 9px;
   font-style: normal;
   font-weight: 800;
@@ -2565,8 +2571,8 @@ html[data-theme="dark"] .bible-resource-arrow {
   width: 43px;
   height: 43px;
   border-radius: 13px;
-  color: #173b70;
-  background: #edf2f9;
+  color: var(--bible-accent);
+  background: var(--bible-accent-soft);
 }
 
 .bible-page .bible-resource-copy {
@@ -2593,7 +2599,7 @@ html[data-theme="dark"] .bible-resource-arrow {
 
 .bible-section-heading .bible-eyebrow,
 .bible-page .bible-eyebrow {
-  color: #173b70;
+  color: var(--bible-accent);
 }
 
 .bible-how {
@@ -2622,7 +2628,7 @@ html[data-theme="dark"] .bible-resource-arrow {
   position: absolute;
   top: 12px;
   right: 16px;
-  color: rgba(23, 59, 112, 0.12);
+  color: color-mix(in srgb, var(--bible-accent) 14%, transparent);
   font-size: 31px;
   font-weight: 850;
   letter-spacing: -0.06em;
@@ -2634,8 +2640,8 @@ html[data-theme="dark"] .bible-resource-arrow {
   height: 43px;
   place-items: center;
   border-radius: 13px;
-  color: #173b70;
-  background: #edf2f9;
+  color: var(--bible-accent);
+  background: var(--bible-accent-soft);
 }
 
 .bible-step h3 {
@@ -2663,7 +2669,7 @@ html[data-theme="dark"] .bible-resource-arrow {
   border-radius: 23px;
   color: #fff;
   background:
-    radial-gradient(circle at 92% 10%, rgba(201, 168, 76, 0.22), transparent 34%),
+    radial-gradient(circle at 92% 10%, rgba(126, 160, 207, 0.24), transparent 34%),
     linear-gradient(125deg, #102a50, #173b70);
   box-shadow: 0 16px 34px rgba(16, 42, 80, 0.2);
 }
@@ -2677,7 +2683,7 @@ html[data-theme="dark"] .bible-resource-arrow {
 }
 
 .bible-verse-label {
-  color: #e5c978;
+  color: #d3e2f6;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.14em;
@@ -2691,7 +2697,7 @@ html[data-theme="dark"] .bible-resource-arrow {
 }
 
 .bible-daily-verse cite {
-  color: #e5c978;
+  color: #d3e2f6;
   font-size: 10px;
 }
 
@@ -2703,7 +2709,7 @@ html[data-theme="dark"] .bible-resource-arrow {
   place-items: center;
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 23px;
-  color: #e5c978;
+  color: #d3e2f6;
   background: rgba(255, 255, 255, 0.08);
 }
 
@@ -2719,7 +2725,7 @@ html[data-theme="dark"] .bible-resource-arrow {
 }
 
 .bible-cta .bible-eyebrow {
-  color: #e5c978;
+  color: #d3e2f6;
 }
 
 .bible-cta h2 {
@@ -2747,13 +2753,13 @@ html[data-theme="dark"] .bible-resource-arrow {
 }
 
 .bible-page.is-dark .bible-hero-icon {
-  color: #e5c978;
+  color: var(--bible-accent);
   background: #202c3e;
 }
 
 .bible-page.is-dark .bible-eyebrow,
 .bible-page.is-dark .bible-section-heading .bible-eyebrow {
-  color: #e5c978;
+  color: var(--bible-accent);
 }
 
 .bible-page.is-dark .bible-button-secondary {
@@ -2762,17 +2768,17 @@ html[data-theme="dark"] .bible-resource-arrow {
 }
 
 .bible-page.is-dark .bible-hero-benefits b {
-  color: #e5c978;
+  color: var(--bible-accent);
 }
 
 .bible-page.is-dark .bible-resource:not(.bible-resource-primary) .bible-resource-icon,
 .bible-page.is-dark .bible-step-icon {
-  color: #e5c978;
-  background: #30415a;
+  color: var(--bible-accent);
+  background: var(--bible-accent-soft);
 }
 
 .bible-page.is-dark .bible-step-number {
-  color: rgba(229, 201, 120, 0.2);
+  color: color-mix(in srgb, var(--bible-accent) 22%, transparent);
 }
 
 @media (max-width: 760px) {
@@ -4949,18 +4955,15 @@ html[data-theme="dark"] .personalized-plan-check input {
 }
 
 .events-location-mark {
-  display: grid;
+  display: block;
   width: 42px;
   height: 42px;
   flex: 0 0 auto;
-  place-items: center;
+  padding: 3px;
   border: 1px solid rgba(201, 168, 76, 0.42);
   border-radius: 14px;
   background: #173b70;
-  color: #f5df9e;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
+  object-fit: contain;
 }
 
 .events-page-location > span:last-child {
@@ -5185,7 +5188,7 @@ html[data-theme="dark"] .personalized-plan-check input {
   width: 42%;
   height: 100%;
   object-fit: cover;
-  object-position: center 20%;
+  object-position: center bottom;
   filter:
     drop-shadow(0 9px 12px rgba(9, 8, 41, 0.34))
     drop-shadow(0 18px 18px rgba(9, 8, 41, 0.3))
@@ -10865,12 +10868,12 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
 }
 
 .app-web .egc-site-dashboard {
-  --app-bg: #f7f6f2;
-  --app-card: #fff;
-  --app-card-alt: #efede5;
-  --app-text: #263244;
-  --app-muted: #687386;
-  --app-border: #e5e3dd;
+  --app-bg: #081827;
+  --app-card: #102338;
+  --app-card-alt: #172d44;
+  --app-text: #f5f2e9;
+  --app-muted: #b4c1ce;
+  --app-border: #29415a;
   max-width: none;
   padding: 0 0 60px;
   background: var(--app-bg);
@@ -10961,8 +10964,8 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
 .app-web .egc-site-primary-nav a {
   padding: 10px 0;
   color: var(--app-text);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 600;
   text-decoration: none;
   transition: color 160ms ease;
 }
@@ -12825,7 +12828,7 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
 }
 
 .app-web .egc-site-dashboard {
-  background: #f1f2fb;
+  background: #081827;
 }
 
 .app-web .egc-site-masthead {
@@ -12917,8 +12920,8 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
 
 .app-web .egc-site-hero-content > span {
   color: #d7bd7a;
-  font-size: 10px;
-  letter-spacing: 0.18em;
+  font-size: 12px;
+  letter-spacing: 0.14em;
 }
 
 .app-web .egc-site-hero h1 {
@@ -12943,16 +12946,19 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
 
 .app-web .egc-site-hero-focus {
   color: rgba(245, 242, 233, 0.72);
+  font-size: 14px;
 }
 
 .app-web .egc-site-hero-focus strong {
   color: #e2c36e;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .app-web .egc-site-hero-content p {
   color: rgba(245, 242, 233, 0.78);
-  font-size: 14px;
-  line-height: 1.75;
+  font-size: 16px;
+  line-height: 1.65;
 }
 
 .app-web .egc-site-hero-visual {
@@ -13051,22 +13057,28 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
   }
 
   .app-web .egc-site-menu-toggle {
-    border-color: rgba(41, 63, 232, 0.2);
-    background: #fff;
+    border-color: #29415a;
+    background: #102338;
   }
 
   .app-web .egc-site-menu-toggle span {
-    background: #293fe8;
+    background: #f5f2e9;
   }
 
   .app-web .egc-site-mobile-nav {
-    border-color: rgba(41, 63, 232, 0.12);
-    background: #f1f2fb;
+    border-color: #29415a;
+    background: #102338;
   }
 
   .app-web .egc-site-mobile-nav a {
-    color: #171923;
+    color: #f5f2e9;
+    font-size: 15px;
   }
+}
+
+.app-web .site-page-frame-live,
+.app-web .web-live-page {
+  background: #081827;
 }
 
 @media (max-width: 600px) {
@@ -13101,6 +13113,177 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
 
   .app-web .egc-site-hero-content p {
     max-width: 440px;
-    font-size: 13px;
+    font-size: 15px;
   }
+}
+
+.app-web .events-site-page {
+  background: #081827;
+  color: #f5f2e9;
+}
+
+.app-web .events-site-hero {
+  background:
+    radial-gradient(ellipse at 2% 16%, rgba(41, 63, 91, 0.62), transparent 34%),
+    radial-gradient(ellipse at 94% 82%, rgba(41, 63, 91, 0.7), transparent 36%),
+    linear-gradient(112deg, #081827 0%, #0c2034 52%, #102338 100%);
+}
+
+.app-web .events-site-eyebrow {
+  color: #e5c978;
+  text-shadow: 0 0 22px rgba(229, 201, 120, 0.24);
+}
+
+.app-web .events-site-hero::before {
+  background:
+    radial-gradient(circle at 35% 20%, rgba(229, 201, 120, 0.08), transparent 46%),
+    linear-gradient(140deg, rgba(16, 35, 56, 0.25), rgba(32, 54, 80, 0.32));
+  box-shadow: 0 0 110px rgba(41, 63, 91, 0.22);
+}
+
+.app-web .events-site-hero-glow-one {
+  background: radial-gradient(circle, rgba(229, 201, 120, 0.16), transparent 68%);
+}
+
+.app-web .events-site-hero-glow-two {
+  background: radial-gradient(ellipse, rgba(41, 63, 91, 0.3), transparent 70%);
+}
+
+.app-web .events-site-search {
+  border-color: #35516d;
+  background: #102338;
+  box-shadow: 0 13px 36px rgba(0, 0, 0, 0.25);
+}
+
+.app-web .events-site-search-field {
+  border-color: #29415a;
+  color: #e5c978;
+}
+
+.app-web .events-site-search-icon {
+  color: #e5c978;
+}
+
+.app-web .events-site-search-field input,
+.app-web .events-site-search-field select {
+  color: #f5f2e9;
+}
+
+.app-web .events-site-search-field input::placeholder {
+  color: #b4c1ce;
+}
+
+.app-web .events-site-search-submit {
+  background: #293fe8;
+}
+
+.app-web .events-site-content {
+  background:
+    radial-gradient(ellipse at 1% 72%, rgba(41, 63, 91, 0.2), transparent 20%),
+    radial-gradient(ellipse at 100% 20%, rgba(229, 201, 120, 0.06), transparent 22%),
+    #081827;
+}
+
+.app-web .events-site-section-heading > span,
+.app-web .events-site-card-footer strong {
+  color: #e5c978;
+}
+
+.app-web .events-site-section-heading h2,
+.app-web .events-site-card-title {
+  color: #f5f2e9;
+}
+
+.app-web .events-site-section-heading p,
+.app-web .events-site-card-meta,
+.app-web .events-site-card-footer small,
+.app-web .events-site-empty-state {
+  color: #b4c1ce;
+}
+
+.app-web .events-site-card {
+  border-color: #29415a;
+  background: #102338;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+.app-web .events-site-card-footer {
+  border-color: #29415a;
+}
+
+.app-web .events-site-card-arrow {
+  background: #172d44;
+  color: #e5c978;
+}
+
+.app-web .events-site-more {
+  border-color: #35516d;
+  background: #102338;
+  color: #f5f2e9;
+}
+
+.app-web .events-site-empty-state {
+  border-color: #35516d;
+}
+
+.app-web .events-site-empty-state > span {
+  color: #e5c978;
+}
+
+.app-web .events-site-page .event-details-modal {
+  border: 1px solid #29415a;
+  background: #102338 !important;
+  color: #f5f2e9;
+}
+
+.app-web .events-site-page .event-details-modal h3,
+.app-web .events-site-page .event-details-modal p,
+.app-web .events-site-page .event-details-modal strong {
+  color: #f5f2e9;
+}
+
+.app-web .events-site-page .event-details-modal .bg-blue-50,
+.app-web .events-site-page .event-details-modal .bg-stone-50,
+.app-web .events-site-page .event-details-modal .bg-amber-50 {
+  background: #172d44 !important;
+}
+
+.app-web .about-page {
+  background: #081827 !important;
+  color: #f5f2e9 !important;
+}
+
+.app-web .about-page .rounded-xl.p-6.border {
+  border-color: #29415a !important;
+  background: #102338 !important;
+}
+
+.app-web .locations-page.is-dark {
+  --locations-page: #081827;
+  --locations-surface: #102338;
+  --locations-text: #f5f2e9;
+  --locations-muted: #b4c1ce;
+  --locations-border: #29415a;
+}
+
+.app-web .plan-visit-page.is-dark {
+  --visit-ink: #f5f2e9;
+  --visit-muted: #b4c1ce;
+  --visit-line: #29415a;
+  --visit-paper: #102338;
+  background: #081827;
+}
+
+.app-web .personalized-plan.is-dark {
+  --plan-card: #102338;
+  --plan-text: #f5f2e9;
+  --plan-muted: #b4c1ce;
+  --plan-border: #29415a;
+  background: #081827;
+}
+
+.app-web .testimony-page.is-dark {
+  background:
+    radial-gradient(ellipse at 86% 0%, rgba(41, 63, 91, 0.18), transparent 34rem),
+    #081827;
 }

@@ -418,7 +418,7 @@ export const BibleScreen = ({ dark }) => {
       <section className="bible-hero">
         <div className="bible-hero-copy">
           <div className="bible-hero-icon" aria-hidden="true">
-            <Icon name="bible" size={26} color={dark ? "#e5c978" : "#173b70"} />
+            <Icon name="bible" size={26} color={dark ? "#9bb8df" : "#173b70"} />
           </div>
           <span className="bible-eyebrow">VOTRE RENDEZ-VOUS AVEC DIEU</span>
           <h1>Grandis dans la foi, un chapitre à la fois.</h1>
@@ -431,7 +431,11 @@ export const BibleScreen = ({ dark }) => {
               <Icon name="bible" size={18} />
               Lire la Bible
             </Link>
-            <Link to="/PlanDeLecture" className="bible-button bible-button-secondary">
+            <Link
+              to="/PlanDeLecture"
+              state={{ showReadingPlanIntro: true }}
+              className="bible-button bible-button-secondary"
+            >
               Découvrir les plans
               <Icon name="chevronRight" size={17} />
             </Link>
@@ -479,66 +483,66 @@ export const BibleScreen = ({ dark }) => {
 
         <Link to="/PlanDeLecture" className="bible-resource">
           <span className="bible-resource-icon">
-            <Icon name="calendar" size={23} color={dark ? "#e5c978" : "#173b70"} />
+            <Icon name="calendar" size={23} color={dark ? "#9bb8df" : "#173b70"} />
           </span>
           <span className="bible-resource-copy">
             <strong>Plan de lecture de l’église</strong>
             <span>Avancez chaque jour dans la Parole</span>
           </span>
           <span className="bible-resource-arrow" aria-hidden="true">
-            <Icon name="chevronRight" size={19} color={dark ? "#e5c978" : "#173b70"} />
+            <Icon name="chevronRight" size={19} color={dark ? "#9bb8df" : "#173b70"} />
           </span>
         </Link>
 
         <Link to="/plan-lecture-personnalise" className="bible-resource">
           <span className="bible-resource-icon">
-            <Icon name="calendar" size={23} color={dark ? "#e5c978" : "#173b70"} />
+            <Icon name="calendar" size={23} color={dark ? "#9bb8df" : "#173b70"} />
           </span>
           <span className="bible-resource-copy">
             <strong>Plan de lecture personnalisé</strong>
             <span>Choisissez un thème et suivez vos lectures</span>
           </span>
           <span className="bible-resource-arrow" aria-hidden="true">
-            <Icon name="chevronRight" size={19} color={dark ? "#e5c978" : "#173b70"} />
+            <Icon name="chevronRight" size={19} color={dark ? "#9bb8df" : "#173b70"} />
           </span>
         </Link>
 
         <Link to="/encouragement" className="bible-resource">
           <span className="bible-resource-icon" aria-hidden="true">
-            <Icon name="bible" size={22} color={dark ? "#e5c978" : "#173b70"} />
+            <Icon name="bible" size={22} color={dark ? "#9bb8df" : "#173b70"} />
           </span>
           <span className="bible-resource-copy">
             <strong>Encouragement</strong>
             <span>Une parole pour fortifier votre foi</span>
           </span>
           <span className="bible-resource-arrow" aria-hidden="true">
-            <Icon name="chevronRight" size={19} color={dark ? "#e5c978" : "#173b70"} />
+            <Icon name="chevronRight" size={19} color={dark ? "#9bb8df" : "#173b70"} />
           </span>
         </Link>
 
         <Link to="/Historique" className="bible-resource">
           <span className="bible-resource-icon" aria-hidden="true">
-            <Icon name="news" size={22} color={dark ? "#e5c978" : "#173b70"} />
+            <Icon name="news" size={22} color={dark ? "#9bb8df" : "#173b70"} />
           </span>
           <span className="bible-resource-copy">
             <strong>Historique de lecture</strong>
             <span>Retrouvez vos lectures précédentes</span>
           </span>
           <span className="bible-resource-arrow" aria-hidden="true">
-            <Icon name="chevronRight" size={19} color={dark ? "#e5c978" : "#173b70"} />
+            <Icon name="chevronRight" size={19} color={dark ? "#9bb8df" : "#173b70"} />
           </span>
         </Link>
 
         <Link to="/Rappel" className="bible-resource">
           <span className="bible-resource-icon" aria-hidden="true">
-            <Icon name="bell" size={22} color={dark ? "#e5c978" : "#173b70"} />
+            <Icon name="bell" size={22} color={dark ? "#9bb8df" : "#173b70"} />
           </span>
           <span className="bible-resource-copy">
             <strong>Rappels de lecture</strong>
             <span>Gérez vos rappels bibliques</span>
           </span>
           <span className="bible-resource-arrow" aria-hidden="true">
-            <Icon name="chevronRight" size={19} color={dark ? "#e5c978" : "#173b70"} />
+            <Icon name="chevronRight" size={19} color={dark ? "#9bb8df" : "#173b70"} />
           </span>
         </Link>
       </section>

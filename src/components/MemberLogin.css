@@ -390,3 +390,76 @@
     transition: none;
   }
 }
+
+.app-web .member-login-page {
+  --member-login-background: #081827;
+  color: #f5f2e9;
+}
+
+.app-web .member-login-hero {
+  background:
+    radial-gradient(ellipse at 18% 20%, rgba(41, 63, 91, 0.62), transparent 38%),
+    radial-gradient(ellipse at 90% 78%, rgba(23, 45, 68, 0.82), transparent 40%),
+    linear-gradient(145deg, #081827 0%, #102338 58%, #172d44 100%);
+}
+
+.app-web .member-login-card {
+  border-color: #29415a;
+  background: #102338;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.24);
+}
+
+.app-web .member-login-card h2,
+.app-web .member-login-account strong {
+  color: #f5f2e9;
+}
+
+.app-web .member-login-intro,
+.app-web .member-login-card form label,
+.app-web .member-login-hint {
+  color: #b4c1ce;
+}
+
+.app-web .member-login-card input {
+  border-color: #35516d;
+  background: #172d44;
+  color: #f5f2e9;
+}
+
+.app-web .member-login-card input:focus {
+  border-color: #e5c978;
+  box-shadow: 0 0 0 3px rgba(229, 201, 120, 0.16);
+}
+
+.app-web .member-login-divider {
+  color: #b4c1ce;
+}
+
+.app-web .member-login-divider span:first-child,
+.app-web .member-login-divider span:last-child {
+  background: #29415a;
+}
+
+.app-web .member-login-providers button,
+.app-web .member-login-account button {
+  border-color: #35516d;
+  background: #172d44;
+  color: #f5f2e9;
+}
+
+.app-web .member-login-providers button:hover,
+.app-web .member-login-account button:hover {
+  background: #203b57;
+}
+
+.app-web .member-login-account {
+  border-color: #29415a;
+  background: #172d44;
+  color: #f5f2e9;
+}
+
+.app-web .member-login-feedback {
+  border-color: #35516d;
+  background: #172d44;
+  color: #c8d8e8;
+}

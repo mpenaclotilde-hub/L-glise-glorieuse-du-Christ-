@@ -44,7 +44,7 @@ export default function About({ dark }) {
         background: C.bg,
         color: C.text,
       }}
-      className="min-h-screen"
+      className="about-page min-h-screen"
     >
       <div className="max-w-6xl mx-auto px-4 py-16">
 

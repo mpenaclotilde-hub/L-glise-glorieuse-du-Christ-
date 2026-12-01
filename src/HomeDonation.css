@@ -167,7 +167,7 @@
 
 .home-donation-copy p {
   margin: 0;
-  color: #687386;
+  color: var(--app-muted, #687386);
   font-size: 14px;
   line-height: 1.6;
 }

@@ -5,6 +5,7 @@ import { getOfflineData, setOfflineData } from "../services/offlineStorage.js";
 import { getSpeakerPortrait } from "../services/speakerPortraits.js";
 import { useNetworkStatus } from "../services/useNetworkStatus.js";
 import fallbackImage from "../assets/egc-worship.jpg";
+import egcLogo from "../assets/logoNew-transparent.png";
 
 const getEventTitle = (event) => event.title || event.titre || "Événement";
 const getEventCategory = (event) => event.cat || event.type || "Événement";
@@ -102,11 +103,9 @@ const C = {
 const CATEGORIES = [
   
   { key: "tous", label: "Tous", emoji: "🔮" },
-  
   { key: "Culte", label: "Culte", emoji: "☀️" },
-  
   { key: "Formation", label: "Formation", emoji: "📖" },
-  
+  { key: "Séminaire", label: "Séminaire", emoji: "🎤" },
   { key: "Prière", label: "Prière", emoji: "🤲" },
   
   { key: "Spéciaux", label: "Spéciaux", emoji: "🎉" },
@@ -161,7 +160,12 @@ const CATEGORIES = [
     <div className={`events-page${dark ? " is-dark" : ""}`} style={{ background: C.bg }}>
       <header className="events-page-header">
         <div className="events-page-location">
-          <span className="events-location-mark" aria-hidden="true">EGC</span>
+          <img
+            className="events-location-mark"
+            src={egcLogo}
+            alt=""
+            aria-hidden="true"
+          />
           <span>
             <small>ÉVÉNEMENTS</small>
             <strong>Église Glorieuse du Christ</strong>

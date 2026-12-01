@@ -10,6 +10,7 @@ import {
   BIBLE_CHAPTER_PROGRESS_UPDATED_EVENT,
   BIBLE_PROGRESS_KEY,
 } from "../services/bibleChapterStats.js";
+import "./LectureBible.css";
 
 export default function LectureBible({ dark, native = false }) {
   const [offlineBibleData, setOfflineBibleData] = useState(bibleData);
@@ -49,14 +50,6 @@ export default function LectureBible({ dark, native = false }) {
   const lastVerseRef = useRef(null);
   const chapterReadMarkedRef = useRef("");
   const completedChapterIdsRef = useRef(new Set(completedChapters));
-
-  useEffect(() => {
-    if (!native) return undefined;
-    import("./LectureBible.css").catch((error) => {
-      console.error("Impossible de charger le thème Bible Android :", error);
-    });
-    return undefined;
-  }, [native]);
 
   useEffect(() => {
     let active = true;
@@ -367,21 +360,14 @@ export default function LectureBible({ dark, native = false }) {
       ref={bibleRootRef}
       className={`lecture-bible${native ? " is-native" : ""}${dark ? " is-dark" : ""}`}
       aria-busy={!favoritesLoaded || (native && !progressLoaded)}
-      style={{
-        padding: "16px",
-        color: dark ? "#ffffff" : "#1f2937",
-        maxWidth: "600px",
-        margin: "0 auto",
-        paddingBottom: "120px",
-      }}
     >
+      <header className="lecture-bible-welcome">
+        <span>VOTRE RENDEZ-VOUS AVEC LA PAROLE</span>
+        <h1>La Sainte Bible</h1>
+        <p>Un pas après l’autre, grandissez dans la Parole.</p>
+      </header>
       {native && (
         <>
-          <header className="lecture-bible-welcome">
-            <span>LECTURE DU JOUR</span>
-            <h1>La Sainte Bible</h1>
-            <p>Un pas après l’autre, grandissez dans la Parole.</p>
-          </header>
           <section
             className="lecture-bible-progress-card"
             aria-label="Progression pour terminer la Bible"

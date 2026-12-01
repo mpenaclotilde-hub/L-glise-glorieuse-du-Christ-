@@ -879,8 +879,8 @@ export default function AdminDashboard() {
         item.id === testimony.id ? { ...item, published: data.published } : item
       )));
       setNotice(published
-        ? "Le témoignage a été publié."
-        : "Le témoignage a été retiré de l’espace public.");
+        ? "Le témoignage a été validé."
+        : "La validation du témoignage a été retirée.");
     } catch (requestError) {
       console.error("Admin testimony publication update failed:", requestError);
       setError(requestError.message || "Impossible de mettre à jour le témoignage.");
@@ -985,7 +985,7 @@ export default function AdminDashboard() {
     training: ["Formations", "Suivez les personnes en formation, leurs réussites et leurs résultats."],
     donations: ["Dons", "Consultez les demandes de dons en attente d’activation."],
     visits: ["Visites prévues", "Consultez les demandes et préparez l’accueil des visiteurs."],
-    testimonies: ["Témoignages", "Écoutez, modérez et publiez les témoignages de la communauté."],
+    testimonies: ["Témoignages", "Consultez et gérez les témoignages en privé."],
     announcements: ["Annonces", "Publiez et gérez les événements de la communauté."],
   }[section];
   const renderDirectorySection = (directory) => {
@@ -1721,7 +1721,7 @@ export default function AdminDashboard() {
           <div className="admin-list-heading">
             <div>
               <h2>Témoignages reçus</h2>
-              <p>Les témoignages ne sont visibles au public qu’après validation.</p>
+              <p>Les témoignages sont consultables uniquement par l’administration.</p>
             </div>
           </div>
           {loading && testimonies.length === 0 ? (
@@ -1736,12 +1736,12 @@ export default function AdminDashboard() {
                     <div className="admin-record-title">
                       <h3>{testimony.title}</h3>
                       <span className={`admin-status admin-status-${testimony.published ? "confirmed" : "pending"}`}>
-                        {testimony.published ? "Publié" : "À examiner"}
+                        {testimony.published ? "Validé" : "À examiner"}
                       </span>
                     </div>
                     <p className="admin-record-activity">
                       Auteur : <strong>{testimony.name || "Non renseigné"}</strong>
-                      {testimony.anonymous && " · Anonyme pour le public"}
+                      {testimony.anonymous && " · Soumis anonymement"}
                     </p>
                     {testimony.message && <p className="admin-testimony-message">{testimony.message}</p>}
                     {testimony.hasAudio && (
@@ -1759,7 +1759,7 @@ export default function AdminDashboard() {
                       className={testimony.published ? "admin-reject-button" : "admin-approve-button"}
                       onClick={() => updateTestimonyStatus(testimony, !testimony.published)}
                     >
-                      {testimony.published ? "Retirer du public" : "Valider et publier"}
+                      {testimony.published ? "Retirer la validation" : "Valider le témoignage"}
                     </button>
                   </div>
                 </article>

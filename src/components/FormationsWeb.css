@@ -568,3 +568,97 @@
     transition: none;
   }
 }
+
+.app-web .formation-screen.is-web.is-dark {
+  color: #f5f2e9;
+}
+
+.app-web .formation-screen.is-web.is-dark .formation-web-intro {
+  border-color: #29415a;
+  background: #102338;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.24);
+}
+
+.app-web .formation-screen.is-web.is-dark .formation-web-intro-copy {
+  background: linear-gradient(135deg, #081827 0%, #102338 64%, #172d44 100%);
+}
+
+.app-web .formation-screen.is-web.is-dark .formation-web-intro-eyebrow,
+.app-web .formation-screen.is-web.is-dark .formation-web-curriculum-eyebrow,
+.app-web .formation-screen.is-web.is-dark .formation-web-published-eyebrow {
+  color: #e5c978;
+}
+
+.app-web .formation-screen.is-web.is-dark .formation-web-intro-visual {
+  background: #102338;
+}
+
+.app-web .formation-screen.is-web.is-dark .formation-web-curriculum {
+  border-color: #29415a;
+  background: #102338;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.2);
+}
+
+.app-web .formation-screen.is-web.is-dark .formation-web-curriculum-heading h2,
+.app-web .formation-screen.is-web.is-dark .formation-web-published-copy > strong,
+.app-web .formation-screen.is-web.is-dark .formation-web-course-title {
+  color: #f5f2e9;
+}
+
+.app-web .formation-screen.is-web.is-dark .formation-web-curriculum-heading p,
+.app-web .formation-screen.is-web.is-dark .formation-web-published-copy > span:not(.formation-web-published-eyebrow):not(.formation-web-published-action),
+.app-web .formation-screen.is-web.is-dark .formation-web-published-message,
+.app-web .formation-screen.is-web.is-dark .formation-web-course-description {
+  color: #b4c1ce;
+}
+
+.app-web .formation-screen.is-web.is-dark .formation-web-published-card,
+.app-web .formation-screen.is-web.is-dark .formation-web-course-card {
+  border-color: #29415a;
+  background: #172d44;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
+}
+
+.app-web .formation-screen.is-web.is-dark .formation-web-published-placeholder,
+.app-web .formation-screen.is-web.is-dark .formation-web-course-icon {
+  border-color: #35516d;
+  background: #203b57;
+  color: #e5c978;
+}
+
+.app-web .formation-screen.is-web.is-dark .formation-web-course-number {
+  color: #b4c1ce;
+}
+
+.app-web .formation-screen.is-web.is-dark .formation-web-course-eyebrow,
+.app-web .formation-screen.is-web.is-dark .formation-web-course-action,
+.app-web .formation-screen.is-web.is-dark .formation-web-published-action {
+  color: #e5c978;
+}
+
+.app-web .formation-screen.is-web.is-dark .formation-web-course-action > span {
+  background: #203b57;
+  color: #e5c978;
+}
+
+.app-web .formation-screen.is-web.is-dark .formation-modal-card.is-web {
+  border-color: #29415a;
+  background: #102338 !important;
+  color: #f5f2e9;
+}
+
+.app-web .formation-screen.is-web.is-dark .formation-modal-card.is-web h3,
+.app-web .formation-screen.is-web.is-dark .formation-modal-card.is-web p {
+  color: #f5f2e9 !important;
+}
+
+.app-web .formation-screen.is-web.is-dark .formation-modal-card.is-web .formation-modal-input {
+  border-color: #35516d !important;
+  background: #172d44 !important;
+  color: #f5f2e9 !important;
+}
+
+.app-web .formation-screen.is-web.is-dark .formation-modal-card.is-web .formation-modal-cancel {
+  border-color: #35516d !important;
+  color: #f5f2e9 !important;
+}

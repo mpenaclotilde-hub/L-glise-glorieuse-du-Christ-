@@ -658,22 +658,6 @@ export function createApp({
     response.status(201).json({ id: Number(result.lastInsertRowid), status: "pending" });
   });
 
-  app.get("/api/testimonies", (_request, response) => {
-    response.set("Cache-Control", "no-store");
-    response.json(db.prepare(`
-      SELECT id,
-             CASE WHEN anonymous = 1 THEN 'Anonyme' ELSE name END AS name,
-             title, message, created_at AS createdAt,
-             CASE WHEN audio_filename <> ''
-               THEN '/api/testimonies/' || id || '/audio'
-               ELSE NULL
-             END AS audioUrl
-      FROM testimonies
-      WHERE published = 1
-      ORDER BY id DESC
-    `).all());
-  });
-
   function sendTestimonyAudio(filename, response, next) {
     const match = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(webm|ogg|m4a|wav|mp3)$/i.exec(filename);
     if (!match) {
@@ -695,22 +679,6 @@ export function createApp({
       if (error) next(error);
     });
   }
-
-  app.get("/api/testimonies/:id/audio", (request, response, next) => {
-    const id = Number(request.params.id);
-    if (!Number.isSafeInteger(id) || id < 1) {
-      response.status(404).json({ message: "Fichier audio introuvable." });
-      return;
-    }
-    const testimony = db.prepare(`
-      SELECT audio_filename FROM testimonies WHERE id = ? AND published = 1
-    `).get(id);
-    if (!testimony?.audio_filename) {
-      response.status(404).json({ message: "Fichier audio introuvable." });
-      return;
-    }
-    sendTestimonyAudio(testimony.audio_filename, response, next);
-  });
 
   app.get("/api/impact-groups", (_request, response) => {
     const groups = db.prepare(`

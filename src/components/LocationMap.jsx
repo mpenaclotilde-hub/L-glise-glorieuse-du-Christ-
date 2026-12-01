@@ -1,8 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
-import { LocateFixed, MapPin, Maximize2, Minimize2, Navigation, Phone, Route } from "lucide-react";
-import churchImage from "../assets/church-location.jpg";
+import {
+  ArrowUpRight,
+  Clock3,
+  LocateFixed,
+  MapPin,
+  Maximize2,
+  Minimize2,
+  Navigation,
+  Phone,
+  Route,
+} from "lucide-react";
+import { FaFacebookF, FaWhatsapp } from "react-icons/fa";
+import { SiGmail } from "react-icons/si";
+import welcomePhoto from "../assets/visit-welcome.png";
+import "./LocationMap.css";
 
 const CHURCHES = [
   {
@@ -239,148 +252,180 @@ export default function LocationMap({ dark }) {
     return <AndroidLocationMap dark={dark} />;
   }
 
-  const colors = {
-    background: dark ? "#242426" : "#ffffff",
-    text: dark ? "#f5f5f7" : "#173b70",
-    muted: dark ? "#a1a1a6" : "#6e6e73",
-    border: dark ? "#38383a" : "#d2d2d7",
-    page: dark ? "#1c1c1e" : "#f5f5f7",
-  };
+  return <WebLocationMap dark={dark} />;
+}
+
+function WebLocationMap({ dark }) {
+  const [selectedChurchId, setSelectedChurchId] = useState(CHURCHES[0].id);
+  const selectedChurch =
+    CHURCHES.find((church) => church.id === selectedChurchId) || CHURCHES[0];
+  const mapUrl = `https://maps.google.com/maps?q=${encodeURIComponent(selectedChurch.search)}&output=embed`;
+  const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(selectedChurch.search)}`;
+  const shareMessage = [
+    `${selectedChurch.title} — ${selectedChurch.city}`,
+    selectedChurch.landmark,
+    `Itinéraire Google Maps : ${directionsUrl}`,
+  ].join("\n");
+  const shareSubject = `Itinéraire vers l’EGC à ${selectedChurch.city}`;
+  const shareOptions = [
+    {
+      id: "whatsapp",
+      label: "WhatsApp",
+      href: `https://wa.me/?text=${encodeURIComponent(shareMessage)}`,
+      icon: <FaWhatsapp size={18} aria-hidden="true" />,
+    },
+    {
+      id: "facebook",
+      label: "Facebook",
+      href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(directionsUrl)}&quote=${encodeURIComponent(`${selectedChurch.title} — ${selectedChurch.city}, ${selectedChurch.landmark}`)}`,
+      icon: <FaFacebookF size={18} aria-hidden="true" />,
+    },
+    {
+      id: "gmail",
+      label: "Gmail",
+      href: `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(shareSubject)}&body=${encodeURIComponent(shareMessage)}`,
+      icon: <SiGmail size={18} aria-hidden="true" />,
+    },
+  ];
 
   return (
-    <main
-      style={{
-        minHeight: "100%",
-        padding: "24px 4px 100px",
-        color: colors.text,
-        background: colors.page,
-      }}
-    >
-      <header style={{ margin: "0 auto 22px", maxWidth: 720 }}>
-        <h1 style={{ fontSize: 26, margin: "0 0 8px" }}>
-          Trouver mon église
-        </h1>
-        <p style={{ color: colors.muted, lineHeight: 1.6, margin: 0 }}>
-          Retrouvez les Églises Glorieuses du Christ et ouvrez leur emplacement
-          dans Google Maps pour préparer votre itinéraire.
-        </p>
+    <main className={`locations-page${dark ? " is-dark" : ""}`}>
+      <header className="locations-intro">
+        <span className="locations-eyebrow">ÉGLISE GLORIEUSE DU CHRIST</span>
+        <h1>Nos assemblées</h1>
+        <p>Choisissez une ville pour consulter l’adresse et préparer votre visite.</p>
       </header>
 
-      <section
-        aria-label="Emplacements des églises"
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 250px), 1fr))",
-          gap: 14,
-          maxWidth: 900,
-          margin: "0 auto",
-        }}
-      >
-        {CHURCHES.map((church) => {
-          const mapSearchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(church.search)}`;
-          const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(church.search)}`;
+      <nav className="locations-chooser" aria-label="Choisir une assemblée">
+        {CHURCHES.map((church) => (
+          <button
+            key={church.id}
+            type="button"
+            className={`locations-chooser-button${church.id === selectedChurchId ? " is-selected" : ""}`}
+            onClick={() => setSelectedChurchId(church.id)}
+            aria-pressed={church.id === selectedChurchId}
+          >
+            <MapPin size={16} aria-hidden="true" />
+            {church.city}
+          </button>
+        ))}
+      </nav>
 
-          return (
-            <article
-              key={church.id}
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "flex-start",
-                padding: 20,
-                borderRadius: 18,
-                background: colors.background,
-                border: `1px solid ${colors.border}`,
-                boxShadow: "0 4px 16px rgba(26,39,68,0.06)",
-              }}
-            >
-              <img
-                src={churchImage}
-                alt={`Église Glorieuse du Christ à ${church.city}`}
-                style={{
-                  width: "100%",
-                  height: 150,
-                  marginBottom: 16,
-                  borderRadius: 12,
-                  objectFit: "cover",
-                }}
-              />
-              <h2 style={{ fontSize: 19, margin: "0 0 4px" }}>
-                {church.city}
-              </h2>
-              <p style={{ fontWeight: 700, margin: "0 0 8px" }}>
-                {church.title}
-              </p>
-              <p
-                style={{
-                  color: colors.muted,
-                  lineHeight: 1.5,
-                  margin: "0 0 18px",
-                  flex: 1,
-                }}
-              >
-                {church.landmark}
-              </p>
-              <a
-                href={`tel:${church.phoneLink}`}
-                style={{
-                  color: colors.text,
-                  marginBottom: 16,
-                  textDecoration: "none",
-                }}
-              >
-                Téléphone : {church.phone}
-              </a>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-                <a
-                  href={mapSearchUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{
-                    color: "#ffffff",
-                    background: "#173b70",
-                    borderRadius: 10,
-                    padding: "10px 13px",
-                    fontSize: 13,
-                    fontWeight: 700,
-                    textDecoration: "none",
-                  }}
-                >
-                  Voir sur la carte
-                </a>
-                <a
-                  href={directionsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{
-                    color: colors.text,
-                    border: `1px solid ${colors.border}`,
-                    borderRadius: 10,
-                    padding: "10px 13px",
-                    fontSize: 13,
-                    fontWeight: 700,
-                    textDecoration: "none",
-                  }}
-                >
-                  Itinéraire
-                </a>
-              </div>
-            </article>
-          );
-        })}
+      <section className="locations-hero" aria-labelledby="locations-church-name">
+        <div className="locations-hero-copy">
+          <span className="locations-eyebrow">BIENVENUE À L’EGC</span>
+          <h2 id="locations-church-name">{selectedChurch.city}</h2>
+          <p className="locations-church-title">{selectedChurch.title}</p>
+          <div className="locations-address">
+            <MapPin size={19} aria-hidden="true" />
+            <div>
+              <strong>{selectedChurch.landmark}</strong>
+              <span>République du Congo</span>
+            </div>
+          </div>
+          <a
+            className="locations-primary-button"
+            href={directionsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Navigation size={17} aria-hidden="true" />
+            Obtenir l’itinéraire
+            <ArrowUpRight size={16} aria-hidden="true" />
+          </a>
+          <a
+            className="locations-phone-link"
+            href={`tel:${selectedChurch.phoneLink}`}
+          >
+            <Phone size={16} aria-hidden="true" />
+            Appeler : {selectedChurch.phone}
+          </a>
+        </div>
+        <div className="locations-hero-image">
+          <img
+            src={welcomePhoto}
+            alt="Panneau de bienvenue de l’Église Glorieuse du Christ"
+          />
+        </div>
       </section>
-      <p
-        style={{
-          maxWidth: 900,
-          margin: "16px auto 0",
-          color: colors.muted,
-          fontSize: 12,
-          lineHeight: 1.5,
-        }}
-      >
-        Les liens ouvrent une recherche Google Maps à partir des repères
-        indiqués. Pour afficher un point précis, les adresses ou coordonnées
-        exactes de chaque église devront être confirmées.
+
+      <nav className="locations-breadcrumb" aria-label="Fil d’Ariane">
+        <span>Nos assemblées</span>
+        <span aria-hidden="true">›</span>
+        <span>République du Congo</span>
+        <span aria-hidden="true">›</span>
+        <strong>{selectedChurch.city}</strong>
+      </nav>
+
+      <div className="locations-detail-grid">
+        <section className="locations-hours-card" aria-labelledby="locations-hours-title">
+          <div className="locations-section-heading">
+            <Clock3 size={20} aria-hidden="true" />
+            <div>
+              <span>INFORMATIONS PRATIQUES</span>
+              <h2 id="locations-hours-title">Horaires d’ouverture</h2>
+            </div>
+          </div>
+          <p>
+            Les horaires des cultes peuvent varier. Contactez directement
+            l’assemblée pour confirmer les prochains rendez-vous.
+          </p>
+          <a href={`tel:${selectedChurch.phoneLink}`}>
+            <Phone size={16} aria-hidden="true" />
+            Confirmer par téléphone
+          </a>
+        </section>
+
+        <section className="locations-map-card" aria-labelledby="locations-map-title">
+          <div className="locations-map-heading">
+            <div>
+              <span>EMPLACEMENT</span>
+              <h2 id="locations-map-title">{selectedChurch.city}</h2>
+            </div>
+            <a href={directionsUrl} target="_blank" rel="noopener noreferrer">
+              Itinéraire <ArrowUpRight size={15} aria-hidden="true" />
+            </a>
+          </div>
+          <iframe
+            key={selectedChurch.id}
+            src={mapUrl}
+            title={`Carte de l’Église Glorieuse du Christ à ${selectedChurch.city}`}
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+            allowFullScreen
+          />
+        </section>
+      </div>
+
+      <section className="locations-share-card" aria-labelledby="locations-share-title">
+        <div>
+          <span className="locations-eyebrow">PARTAGER L’EMPLACEMENT</span>
+          <h2 id="locations-share-title">Invitez quelqu’un à nous rejoindre</h2>
+          <p>
+            Le lien partagé ouvrira Google Maps avec l’itinéraire vers
+            l’assemblée de {selectedChurch.city}.
+          </p>
+        </div>
+        <div className="locations-share-actions">
+          {shareOptions.map(({ id, label, href, icon }) => (
+            <a
+              key={id}
+              className={`locations-share-button is-${id}`}
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Partager l’emplacement par ${label}`}
+            >
+              {icon}
+              <span>{label}</span>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      <p className="locations-coordinate-note">
+        Les repères disponibles sont utilisés pour créer les liens Google Maps.
+        Les coordonnées GPS précises restent à confirmer.
       </p>
     </main>
   );

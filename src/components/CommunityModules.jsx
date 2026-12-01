@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Headphones, Mic, Quote, Send, Square, Trash2 } from "lucide-react";
+import { Mic, Send, Square, Trash2 } from "lucide-react";
 import { API_URL } from "../services/apiConfig.js";
 import egcLogo from "../assets/logoNew-transparent.png";
 import "./TestimonyLibrary.css";
@@ -91,18 +91,15 @@ export function PrayerRequest({ dark }) {
 }
 
 export function TestimonyLibrary({ dark, native = false }) {
-  const [items, setItems] = useState([]);
   const [title, setTitle] = useState("");
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const [anonymous, setAnonymous] = useState(false);
   const [consent, setConsent] = useState(false);
   const [status, setStatus] = useState("");
-  const [loadError, setLoadError] = useState("");
   const [recordingError, setRecordingError] = useState("");
   const [audioFile, setAudioFile] = useState(null);
   const [audioUrl, setAudioUrl] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [recording, setRecording] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -112,25 +109,6 @@ export function TestimonyLibrary({ dark, native = false }) {
   const audioChunksRef = useRef([]);
   const maxAudioBytes = 12 * 1024 * 1024;
   const maxRecordingSeconds = 180;
-
-  useEffect(() => {
-    let active = true;
-    fetch(`${API_URL}/api/testimonies`)
-      .then(async (response) => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.message || "Chargement impossible.");
-        if (active) setItems(data);
-      })
-      .catch((error) => {
-        if (active) setLoadError(error.message || "Impossible de charger les témoignages.");
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (!audioFile) {
@@ -249,7 +227,7 @@ export function TestimonyLibrary({ dark, native = false }) {
       setAnonymous(false);
       setConsent(false);
       setAudioFile(null);
-      setStatus("Merci. Votre témoignage sera publié après validation.");
+      setStatus("Merci. Votre témoignage est réservé à l’équipe d’administration.");
     } catch (error) {
       setStatus(error.message || "Impossible d’envoyer le témoignage.");
     } finally {
@@ -265,61 +243,20 @@ export function TestimonyLibrary({ dark, native = false }) {
             <div className="testimony-hero-brand">
               <img className="testimony-brand-logo" src={egcLogo} alt="Logo de l’Église Glorieuse du Christ" />
               <div>
-                <span className="testimony-eyebrow"><Quote size={14} aria-hidden="true" /> TÉMOIGNAGES</span>
-                <h1>Ce que Dieu accomplit</h1>
+                <span className="testimony-eyebrow">PARTAGER UN TÉMOIGNAGE</span>
+                <h1>Partagez ce que Dieu accomplit</h1>
               </div>
             </div>
           ) : (
             <>
-              <span className="testimony-eyebrow"><Quote size={14} aria-hidden="true" /> TÉMOIGNAGES</span>
-              <h1>Ce que Dieu accomplit</h1>
+              <span className="testimony-eyebrow">PARTAGER UN TÉMOIGNAGE</span>
+              <h1>Partagez ce que Dieu accomplit</h1>
             </>
           )}
           <p>
-            Des histoires de foi, d’espérance et de transformation au sein de notre
-            {native ? " communauté." : " communauté EGC."}
+            Votre témoignage sera consultable uniquement par l’équipe d’administration.
           </p>
         </header>
-
-        <section className="testimony-library" aria-labelledby="testimony-library-heading">
-          <div className="testimony-section-heading">
-            <div className="testimony-section-icon"><Headphones size={19} aria-hidden="true" /></div>
-            <div>
-              <span className="testimony-section-kicker">LA COMMUNAUTÉ TÉMOIGNE</span>
-              <h2 id="testimony-library-heading">Histoires partagées</h2>
-            </div>
-          </div>
-          {isLoading && <p className="testimony-empty">Chargement des témoignages…</p>}
-          {loadError && <p className="testimony-alert" role="alert">{loadError}</p>}
-          {!isLoading && !loadError && items.length === 0 && (
-            <p className="testimony-empty">Aucun témoignage publié pour le moment. Votre histoire peut être la première.</p>
-          )}
-          {items.length > 0 && (
-            <div className="testimony-grid">
-              {items.map((item) => (
-                <article key={item.id} className="testimony-story-card">
-                  <span className="testimony-quote-mark" aria-hidden="true">“</span>
-                  <h3>{item.title}</h3>
-                  {item.message && <p>{item.message}</p>}
-                  {item.audioUrl && (
-                    <audio
-                      className="testimony-audio-player"
-                      controls
-                      preload="none"
-                      src={`${API_URL}${item.audioUrl}`}
-                    >
-                      Votre navigateur ne prend pas en charge la lecture audio.
-                    </audio>
-                  )}
-                  <div className="testimony-story-meta">
-                    <span>{item.name || "Communauté EGC"}</span>
-                    {item.createdAt && <time>{new Date(`${item.createdAt.replace(" ", "T")}Z`).toLocaleDateString("fr-FR")}</time>}
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
 
         <form className="testimony-form-card" onSubmit={submit}>
           <div className="testimony-form-heading">
@@ -415,7 +352,7 @@ export function TestimonyLibrary({ dark, native = false }) {
             />
             <span className="testimony-checkbox-mark" aria-hidden="true" />
             <span>
-              <strong>Publier anonymement</strong>
+              <strong>Envoyer anonymement</strong>
               <small>Votre nom restera visible uniquement par l’équipe d’administration.</small>
             </span>
           </label>
@@ -427,7 +364,7 @@ export function TestimonyLibrary({ dark, native = false }) {
               checked={consent}
               onChange={(event) => setConsent(event.target.checked)}
             />
-            <span>J’autorise la publication de mon témoignage après modération.</span>
+            <span>J’autorise l’équipe d’administration à consulter mon témoignage.</span>
           </label>
 
           <button className="testimony-submit-button" type="submit" disabled={isSubmitting || recording}>
