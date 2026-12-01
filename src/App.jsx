@@ -507,7 +507,7 @@ function OnlineAdmin() {
   return <AdminDashboard />;
 }
 
-function AnnouncementDetails({ announcement, dark, onClose }) {
+function AnnouncementDetails({ announcement, dark, onClose, onRegister }) {
   const title = announcement.titre || announcement.title || "Actualité de l’église";
   const image = getImageUrl(announcement.image);
   const detailCardStyle = {
@@ -615,6 +615,17 @@ function AnnouncementDetails({ announcement, dark, onClose }) {
               </div>
             ))}
           </div>
+          {announcement.type === "Formation" && (
+            <button
+              type="button"
+              className="home-hero-content-action"
+              onClick={() => onRegister(announcement)}
+              style={{ marginTop: 18 }}
+            >
+              S’inscrire à cette formation
+              <Icon name="chevronRight" size={17} color="#17233b" />
+            </button>
+          )}
         </div>
       </section>
     </div>
@@ -1950,9 +1961,11 @@ useEffect(() => {
               <button
                 className="home-hero-content-action"
                 type="button"
-                onClick={() => navigate("/events")}
+                onClick={() => activeAnnouncement.type === "Formation"
+                  ? navigate(`/formations?formationId=${encodeURIComponent(String(activeAnnouncement.id))}`)
+                  : navigate("/events")}
               >
-                Découvrir l’annonce
+                {activeAnnouncement.type === "Formation" ? "S’inscrire à cette formation" : "Découvrir l’annonce"}
                 <Icon name="chevronRight" size={17} color="#17233b" />
               </button>
             </div>
@@ -2212,6 +2225,10 @@ useEffect(() => {
           announcement={selectedAnnouncement}
           dark={dark}
           onClose={() => setSelectedAnnouncement(null)}
+          onRegister={(announcement) => {
+            setSelectedAnnouncement(null);
+            navigate(`/formations?formationId=${encodeURIComponent(String(announcement.id))}`);
+          }}
         />
       )}
     </div>

@@ -170,6 +170,102 @@
   outline-offset: 3px;
 }
 
+.formation-web-published-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-top: 24px;
+  text-align: left;
+}
+
+.formation-web-published-card {
+  display: flex;
+  min-height: 170px;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid rgba(104, 78, 162, 0.16);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 10px 24px rgba(60, 42, 105, 0.07);
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.formation-web-published-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 30px rgba(77, 48, 136, 0.14);
+}
+
+.formation-web-published-card:focus-visible {
+  outline: 3px solid #d6a8ee;
+  outline-offset: 3px;
+}
+
+.formation-web-published-card > img,
+.formation-web-published-placeholder {
+  display: grid;
+  width: 34%;
+  min-width: 100px;
+  min-height: 100%;
+  flex: 0 0 auto;
+  place-items: center;
+  background: linear-gradient(145deg, #eee4ff, #d9c8ff);
+  color: #6f4aaa;
+  font-size: 34px;
+  object-fit: cover;
+}
+
+.formation-web-published-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 18px;
+}
+
+.formation-web-published-eyebrow {
+  color: #8062bc;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+}
+
+.formation-web-published-copy > strong {
+  margin-top: 7px;
+  color: #282044;
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.formation-web-published-copy > span:not(.formation-web-published-eyebrow):not(.formation-web-published-action) {
+  margin-top: 7px;
+  color: #716b86;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.formation-web-published-action {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 12px;
+  color: #714dad;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.formation-web-published-message {
+  margin: 22px 0 0;
+  color: #716b86;
+  font-size: 13px;
+  text-align: left;
+}
+
 .formation-web-course-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

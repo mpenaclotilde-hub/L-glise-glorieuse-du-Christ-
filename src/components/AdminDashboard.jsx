@@ -1768,7 +1768,11 @@ export default function AdminDashboard() {
           )}
         </section>
       ) : (
-        <AdminAnnouncements token={session.token} onSessionExpired={expireSession} />
+        <AdminAnnouncements
+          token={session.token}
+          onSessionExpired={expireSession}
+          onViewRegistrations={() => selectSection("registrations")}
+        />
       )}
         </div>
       </main>

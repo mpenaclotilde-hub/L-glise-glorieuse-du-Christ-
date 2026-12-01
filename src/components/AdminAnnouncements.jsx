@@ -53,7 +53,11 @@ function readCachedAnnouncements() {
   }
 }
 
-export default function AdminAnnouncements({ token, onSessionExpired }) {
+export default function AdminAnnouncements({
+  token,
+  onSessionExpired,
+  onViewRegistrations,
+}) {
   const [announcements, setAnnouncements] = useState(readCachedAnnouncements);
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
@@ -341,7 +345,18 @@ export default function AdminAnnouncements({ token, onSessionExpired }) {
       </section>
 
       <form className="admin-announcement-form" onSubmit={submit}>
-        <h3>{editingId ? "Modifier l’annonce" : "Nouvelle annonce"}</h3>
+        <h3>
+          {editingId
+            ? "Modifier l’annonce"
+            : form.type === "Formation"
+              ? "Nouvelle formation"
+              : "Nouvelle annonce"}
+        </h3>
+        {form.type === "Formation" && (
+          <p className="admin-announcement-file">
+            Publiez la formation et ajoutez une image au carrousel. Les demandes d’inscription seront visibles dans la rubrique Inscriptions, avec le nom de la formation.
+          </p>
+        )}
         <div className="admin-announcement-fields">
           <label>
             Titre
@@ -495,6 +510,15 @@ export default function AdminAnnouncements({ token, onSessionExpired }) {
                 </p>
               </div>
               <div className="admin-record-actions">
+                {announcement.type === "Formation" && (
+                  <button
+                    type="button"
+                    className="admin-secondary-button"
+                    onClick={onViewRegistrations}
+                  >
+                    Voir les inscriptions
+                  </button>
+                )}
                 <button type="button" className="admin-secondary-button" onClick={() => editAnnouncement(announcement)}>
                   Modifier
                 </button>

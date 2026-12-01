@@ -1,5 +1,6 @@
 // src/screens/FormationScreen.jsx
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { API_URL as API } from "../services/apiConfig";
 import formationsInvitation from "../assets/formations-invitation.jpeg";
 import "./FormationsWeb.css";
@@ -167,6 +168,35 @@ const FormationCourseCard = ({ formation, index, onClick }) => (
   </button>
 );
 
+const PublishedFormationCard = ({ formation, onClick }) => {
+  const image = formation.image
+    ? /^https?:\/\//i.test(formation.image)
+      ? formation.image
+      : `${API}${formation.image}`
+    : "";
+
+  return (
+    <button
+      type="button"
+      className="formation-web-published-card"
+      onClick={() => onClick(formation.title)}
+    >
+      {image ? (
+        <img src={image} alt="" />
+      ) : (
+        <span className="formation-web-published-placeholder" aria-hidden="true">📖</span>
+      )}
+      <span className="formation-web-published-copy">
+        <span className="formation-web-published-eyebrow">FORMATION DISPONIBLE</span>
+        <strong>{formation.title}</strong>
+        <span>{[formation.date || "Date à confirmer", formation.lieu].filter(Boolean).join(" · ")}</span>
+        {formation.contenu && <span>{formation.contenu}</span>}
+        <span className="formation-web-published-action">S’inscrire <span aria-hidden="true">→</span></span>
+      </span>
+    </button>
+  );
+};
+
 // ── Modal d'inscription ─────────────────────────────────────
 const FormationModal = ({ formation, dark, onClose, native }) => {
   const [loading, setLoading] = useState(false);
@@ -177,19 +207,26 @@ const FormationModal = ({ formation, dark, onClose, native }) => {
     prenom: "",
     telephone: "",
     email: "",
+    adresse: "",
+    ville: "",
+    arrondissement: "",
   });
 
   const handleChange = (e) => {
     requestKeyRef.current = null;
-    setForm({
-      ...form,
+    setForm((current) => ({
+      ...current,
       [e.target.name]: e.target.value,
-    });
+    }));
   };
 
   const handleSubmit = async () => {
     if (!form.nom.trim() || !form.prenom.trim() || !/^\d{9}$/.test(form.telephone.replace(/\D/g, ""))) {
       alert("Veuillez renseigner votre nom, prénom et un numéro de téléphone valide à 9 chiffres.");
+      return;
+    }
+    if (form.adresse.trim().length < 3 || form.ville.trim().length < 2 || form.arrondissement.trim().length < 2) {
+      alert("Veuillez renseigner votre adresse, votre ville et votre arrondissement.");
       return;
     }
 
@@ -313,6 +350,36 @@ const FormationModal = ({ formation, dark, onClose, native }) => {
             value={form.email}
             onChange={handleChange}
           />
+          <input
+            className="formation-modal-input"
+            style={S.input(dark, native)}
+            placeholder="Adresse"
+            name="adresse"
+            autoComplete="street-address"
+            aria-label="Adresse"
+            value={form.adresse}
+            onChange={handleChange}
+          />
+          <input
+            className="formation-modal-input"
+            style={S.input(dark, native)}
+            placeholder="Ville"
+            name="ville"
+            autoComplete="address-level2"
+            aria-label="Ville"
+            value={form.ville}
+            onChange={handleChange}
+          />
+          <input
+            className="formation-modal-input"
+            style={S.input(dark, native)}
+            placeholder="Arrondissement"
+            name="arrondissement"
+            autoComplete="address-level3"
+            aria-label="Arrondissement"
+            value={form.arrondissement}
+            onChange={handleChange}
+          />
         </div>
 
         <button
@@ -340,8 +407,12 @@ const FormationModal = ({ formation, dark, onClose, native }) => {
 
 // ── Écran principal ──────────────────────────────────────────
 const FormationScreen = ({ dark = false, native = false }) => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [selectedFormation, setSelectedFormation] =
     useState(null);
+  const [publishedFormations, setPublishedFormations] = useState([]);
+  const [formationsLoading, setFormationsLoading] = useState(true);
+  const [formationsError, setFormationsError] = useState("");
   const [showFormations, setShowFormations] = useState(native);
   const [introMessageIndex, setIntroMessageIndex] = useState(0);
 
@@ -351,6 +422,48 @@ const FormationScreen = ({ dark = false, native = false }) => {
     "La Grâce",
     "Autre a preciser",
   ];
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const loadFormations = async () => {
+      setFormationsLoading(true);
+      setFormationsError("");
+      try {
+        const response = await fetch(`${API}/api/annonces`, {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || "Impossible de charger les formations.");
+        if (!Array.isArray(data)) throw new Error("La liste des formations est invalide.");
+        setPublishedFormations(
+          data.filter((item) => item.type === "Formation"),
+        );
+      } catch (requestError) {
+        if (controller.signal.aborted) return;
+        console.error("Impossible de charger les formations publiées :", requestError);
+        setFormationsError(requestError.message || "Impossible de charger les formations.");
+      } finally {
+        if (!controller.signal.aborted) setFormationsLoading(false);
+      }
+    };
+    loadFormations();
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const formationId = searchParams.get("formationId");
+    if (!formationId || formationsLoading) return;
+    const formation = publishedFormations.find(
+      (item) => String(item.id) === formationId,
+    );
+    if (formation) {
+      setSelectedFormation(formation.title);
+    } else {
+      setFormationsError("Cette formation n’est plus disponible.");
+    }
+    setSearchParams({}, { replace: true });
+  }, [formationsLoading, publishedFormations, searchParams, setSearchParams]);
 
   useEffect(() => {
     if (!native) return undefined;
@@ -442,6 +555,32 @@ const FormationScreen = ({ dark = false, native = false }) => {
           </div>
         </>
       )}
+
+      <section className="formation-web-curriculum formation-web-list-enter" aria-labelledby="formation-web-published-title">
+        <header className="formation-web-curriculum-heading">
+          <div>
+            <span className="formation-web-curriculum-eyebrow">INSCRIPTIONS OUVERTES</span>
+            <h2 id="formation-web-published-title">Formations disponibles</h2>
+            <p>Les sessions publiées par l’administration sont affichées ici et dans le carrousel d’accueil.</p>
+          </div>
+        </header>
+        {formationsError && <p className="formation-web-published-message" role="alert">{formationsError}</p>}
+        {formationsLoading ? (
+          <p className="formation-web-published-message" role="status">Chargement des formations…</p>
+        ) : publishedFormations.length ? (
+          <div className="formation-web-published-grid">
+            {publishedFormations.map((formation) => (
+              <PublishedFormationCard
+                key={formation.id}
+                formation={formation}
+                onClick={setSelectedFormation}
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="formation-web-published-message">Aucune session n’est ouverte pour le moment.</p>
+        )}
+      </section>
 
       {showFormations && (
         native ? (
