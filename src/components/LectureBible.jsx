@@ -632,7 +632,7 @@ export default function LectureBible({ dark, native = false }) {
                     cursor: "pointer",
                   }}
                 >
-                  ✨ Nouveau Testament ({nouveauBooks.length} livres)
+                  Nouveau Testament ({nouveauBooks.length} livres)
                 </button>
               </div>
             </div>

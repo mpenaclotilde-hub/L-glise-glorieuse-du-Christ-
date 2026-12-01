@@ -272,7 +272,6 @@ const CATEGORIES = [
 
         {filteredEvents.length === 0 ? (
           <div className="events-empty-state">
-            <span aria-hidden="true">✦</span>
             <p>
               {eventsUnavailable
                 ? "Les événements ne sont pas disponibles pour le moment. Réessayez plus tard."
@@ -584,7 +583,6 @@ const CATEGORIES = [
 
         {filteredEvents.length === 0 ? (
           <div className="events-site-empty-state">
-            <span aria-hidden="true">✦</span>
             <p>
               {eventsUnavailable
                 ? "Les événements ne sont pas disponibles pour le moment. Réessayez plus tard."
