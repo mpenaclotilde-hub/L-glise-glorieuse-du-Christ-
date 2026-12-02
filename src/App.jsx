@@ -12,6 +12,7 @@ const GiveScreen = lazy(() => import("./components/GiveScreen"));
 const EventsPage = lazy(() => import("./components/EventsPage"));
 const Inscription = lazy(() => import("./components/Formulaire"));
 const MemberLogin = lazy(() => import("./components/MemberLogin"));
+const TermsOfUse = lazy(() => import("./components/TermsOfUse.jsx"));
 const Formations = lazy(() => import("./components/Formations"));
 const Plandelecture = lazy(() => import("./components/Plandelecture"));
 const Encouragement = lazy(() => import("./components/Encouragement"));
@@ -2505,6 +2506,7 @@ useEffect(() => {
           <Route path="/events" element={<EventsPage dark={dark} />} />
           <Route path="/inscription" element={<Inscription dark={dark} />} />
           <Route path="/connexion" element={<MemberLogin />} />
+          <Route path="/conditions-generales" element={<TermsOfUse />} />
           <Route path="/formations" element={<Formations dark={dark} native={Capacitor.getPlatform() === "android"} />} />
           <Route path="/live" element={<Lives dark={dark} />} />
           <Route path="/prayer" element={<PrayerRequest dark={dark} />} />

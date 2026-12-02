@@ -6042,6 +6042,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
+  bool get _isMemberConnected =>
+      context
+          .findAncestorStateOfType<_HomeShellState>()
+          ?._memberSessionActive ??
+      false;
+
+  void _signOut() {
+    final shell = context.findAncestorStateOfType<_HomeShellState>();
+    if (shell != null) unawaited(shell._logout());
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: const EgcAppBar(),
@@ -6091,55 +6102,77 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   border: Border.all(color: const Color(0xFFE5ECF8)),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'Connexion membre',
-                      style: TextStyle(
-                        color: Color(0xFF1A2744),
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
+                child: _isMemberConnected
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text(
+                            'Votre compte est connecté.',
+                            style: TextStyle(
+                              color: Color(0xFF1A2744),
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          FilledButton(
+                            key: const ValueKey('profile-logout'),
+                            onPressed: _signOut,
+                            child: const Text('Se déconnecter'),
+                          ),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text(
+                            'Connexion membre',
+                            style: TextStyle(
+                              color: Color(0xFF1A2744),
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            key: const ValueKey('profile-login-identifier'),
+                            controller: _identifier,
+                            keyboardType: TextInputType.emailAddress,
+                            decoration: const InputDecoration(
+                              labelText: 'Identifiant (téléphone ou e-mail)',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            key: const ValueKey('profile-login-password'),
+                            controller: _password,
+                            obscureText: true,
+                            onSubmitted: (_) {
+                              if (!_busy) _login();
+                            },
+                            decoration: const InputDecoration(
+                              labelText: 'Mot de passe',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          if (_feedback.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              _feedback,
+                              style: const TextStyle(color: Colors.red),
+                            ),
+                          ],
+                          const SizedBox(height: 14),
+                          FilledButton(
+                            key: const ValueKey('profile-login-submit'),
+                            onPressed: _busy ? null : _login,
+                            child: Text(
+                              _busy ? 'Connexion...' : 'Se connecter',
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      key: const ValueKey('profile-login-identifier'),
-                      controller: _identifier,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(
-                        labelText: 'Identifiant (téléphone ou e-mail)',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      key: const ValueKey('profile-login-password'),
-                      controller: _password,
-                      obscureText: true,
-                      onSubmitted: (_) {
-                        if (!_busy) _login();
-                      },
-                      decoration: const InputDecoration(
-                        labelText: 'Mot de passe',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    if (_feedback.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Text(
-                        _feedback,
-                        style: const TextStyle(color: Colors.red),
-                      ),
-                    ],
-                    const SizedBox(height: 14),
-                    FilledButton(
-                      key: const ValueKey('profile-login-submit'),
-                      onPressed: _busy ? null : _login,
-                      child: Text(_busy ? 'Connexion...' : 'Se connecter'),
-                    ),
-                  ],
-                ),
               ),
               const SizedBox(height: 18),
               for (final item in items)

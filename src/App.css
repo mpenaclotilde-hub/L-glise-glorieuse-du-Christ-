@@ -4787,6 +4787,53 @@ html[data-theme="dark"] .personalized-plan-check input {
   padding: 16px clamp(16px, 2.8vw, 34px) 64px;
 }
 
+.terms-of-use-page {
+  box-sizing: border-box;
+  width: min(100%, 880px);
+  margin: 0 auto;
+  padding: clamp(24px, 4vw, 48px) clamp(16px, 2.8vw, 34px) 48px;
+  color: var(--app-text);
+}
+
+.terms-of-use-header {
+  margin-bottom: 24px;
+}
+
+.terms-of-use-header > span {
+  color: var(--app-accent);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.terms-of-use-header h1 {
+  margin: 8px 0;
+  font-size: clamp(25px, 4vw, 36px);
+}
+
+.terms-of-use-header p,
+.terms-of-use-section p {
+  color: var(--app-muted);
+  line-height: 1.65;
+}
+
+.terms-of-use-section {
+  margin-top: 12px;
+  padding: 18px;
+  border: 1px solid var(--app-border);
+  border-radius: 16px;
+  background: var(--app-card);
+}
+
+.terms-of-use-section h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.terms-of-use-section p {
+  margin: 8px 0 0;
+}
+
 .site-page-frame-give {
   width: 100%;
   max-width: none;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import logo from "../assets/logoNew-transparent.png";
 import { getWriteOnDuration, useWriteOnCarousel } from "./writeOnCarousel.js";
@@ -265,6 +265,19 @@ export default function MemberLogin() {
               </div>
             </>
           )}
+
+          <Link
+            to="/conditions-generales"
+            style={{
+              display: "block",
+              marginTop: 16,
+              color: "#173b70",
+              fontSize: 13,
+              textAlign: "center",
+            }}
+          >
+            Consulter les conditions générales d’utilisation
+          </Link>
 
           {feedback && (
             <p className="member-login-feedback" role="status">
