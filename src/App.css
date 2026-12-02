@@ -4818,6 +4818,10 @@ html[data-theme="dark"] .personalized-plan-check input {
   min-width: 0;
   padding: 0 0 44px !important;
   background: var(--app-bg);
+}
+
+.app-web.app-shell-admin .app-scroll-fullscreen {
+  padding: 0 !important;
   scrollbar-color: color-mix(in srgb, var(--app-muted) 30%, transparent) transparent;
 }
 
