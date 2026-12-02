@@ -6504,6 +6504,61 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
   gap: 13px;
 }
 
+.admin-countdown-fields {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+}
+
+.admin-countdown-fields legend {
+  padding: 0 6px;
+  color: var(--app-text);
+  font-weight: 750;
+}
+
+.admin-countdown-fields .admin-announcement-publish {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--app-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-countdown-fields .admin-announcement-publish input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: var(--app-accent);
+}
+
+.admin-countdown-schedule {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.admin-countdown-schedule label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: var(--app-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-countdown-schedule p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--app-muted);
+  font-size: 12px;
+}
+
 .admin-announcement-fields > label {
   display: grid;
   min-width: 0;
@@ -12953,6 +13008,33 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
   color: #e2c36e;
   font-size: 14px;
   font-weight: 600;
+}
+
+.app-web .egc-site-countdown {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 0 0 16px;
+  padding: 11px 15px;
+  border: 1px solid rgba(226, 195, 110, 0.38);
+  border-radius: 12px;
+  background: rgba(8, 24, 39, 0.72);
+  color: #f5f2e9;
+}
+
+.app-web .egc-site-countdown span {
+  color: rgba(245, 242, 233, 0.76);
+  font-size: 14px;
+}
+
+.app-web .egc-site-countdown strong {
+  color: #e2c36e;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.05em;
 }
 
 .app-web .egc-site-hero-content p {

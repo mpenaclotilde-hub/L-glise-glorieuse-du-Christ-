@@ -180,7 +180,7 @@ export default function MemberLogin() {
       <section className="member-login-content" aria-labelledby="member-login-title">
         <div className="member-login-card">
           <span className="member-login-eyebrow">ESPACE MEMBRE</span>
-          <h2 id="member-login-title">Se connecter</h2>
+          <h2 id="member-login-title">{firebaseUser ? "Mon compte" : "Se connecter"}</h2>
           <p className="member-login-intro">
             {firebaseUser
               ? "Votre compte est connecté à l’application."

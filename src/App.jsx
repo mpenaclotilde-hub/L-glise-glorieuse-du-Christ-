@@ -43,6 +43,7 @@ import joinServiceImage from "./assets/join-service.jpeg";
 import churchAssemblyPhoto from "./assets/egc-assembly.jpg";
 import planVisitPhoto from "./assets/egc-plan-visit.jpg";
 import EgcHeroLogo from "./components/EgcHeroLogo";
+import DirectCountdown from "./components/DirectCountdown.jsx";
 import {
   Icon,
   ProfileScreen, BibleScreen,
@@ -1391,6 +1392,7 @@ useEffect(() => {
               {SITE_HERO_FEATURES[siteHeroFeatureIndex]}
             </strong>
           </div>
+          {!isNativeApp && <DirectCountdown announcements={homeAnnouncements} />}
           <p>
             Une famille de foi, de communion et de service. Retrouvez les cultes,
             les ressources bibliques et la vie de l’Église Glorieuse du Christ.

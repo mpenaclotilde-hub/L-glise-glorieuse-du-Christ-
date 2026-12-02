@@ -14,6 +14,9 @@ const EMPTY_FORM = {
   orateur: "",
   orateurImage: "",
   freq: "",
+  countdownEnabled: false,
+  directDay: "",
+  directTime: "",
   contenu: "",
   image: "",
   showInCarousel: false,
@@ -218,6 +221,9 @@ export default function AdminAnnouncements({
       orateur: announcement.orateur ?? "",
       orateurImage: announcement.orateurImage ?? "",
       freq: announcement.freq,
+      countdownEnabled: Boolean(announcement.countdownEnabled),
+      directDay: announcement.directDay ?? "",
+      directTime: announcement.directTime ?? "",
       contenu: announcement.contenu,
       image: announcement.image,
       showInCarousel: announcement.showInCarousel,
@@ -257,6 +263,9 @@ export default function AdminAnnouncements({
     setForm((current) => ({
       ...current,
       [name]: type === "checkbox" ? checked : value,
+      ...(name === "type" && value !== "Culte"
+        ? { countdownEnabled: false, directDay: "", directTime: "" }
+        : {}),
     }));
   };
 
@@ -411,6 +420,53 @@ export default function AdminAnnouncements({
               ))}
             </datalist>
           </label>
+          {form.type === "Culte" && (
+            <fieldset className="admin-countdown-fields">
+              <legend>Compte à rebours du prochain direct</legend>
+              <label className="admin-announcement-publish">
+                <input
+                  type="checkbox"
+                  name="countdownEnabled"
+                  checked={form.countdownEnabled}
+                  onChange={updateForm}
+                />
+                Utiliser cette annonce publiée pour le direct hebdomadaire
+              </label>
+              {form.countdownEnabled && (
+                <div className="admin-countdown-schedule">
+                  <label>
+                    Jour du direct
+                    <select
+                      name="directDay"
+                      value={form.directDay}
+                      onChange={updateForm}
+                      required
+                    >
+                      <option value="">Choisir un jour</option>
+                      <option value="1">Lundi</option>
+                      <option value="2">Mardi</option>
+                      <option value="3">Mercredi</option>
+                      <option value="4">Jeudi</option>
+                      <option value="5">Vendredi</option>
+                      <option value="6">Samedi</option>
+                      <option value="7">Dimanche</option>
+                    </select>
+                  </label>
+                  <label>
+                    Heure du direct
+                    <input
+                      name="directTime"
+                      type="time"
+                      value={form.directTime}
+                      onChange={updateForm}
+                      required
+                    />
+                  </label>
+                  <p>Le compte à rebours de l’accueil utilise l’heure de Brazzaville et s’affiche lorsque l’annonce est publiée.</p>
+                </div>
+              )}
+            </fieldset>
+          )}
           <label className="admin-announcement-image">
             Image (JPEG, PNG ou WebP, 5 Mo maximum)
             <input
