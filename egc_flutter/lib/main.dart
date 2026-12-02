@@ -61,7 +61,7 @@ const _memberSessionExpiresAtPrefsKey = 'egc_member_session_expires_at';
 const _memberProfilePrefsKey = 'egc_member_profile';
 const _memberStatusPrefsKey = 'egc_member_status';
 const _memberIdPrefsKey = 'egc_member_id';
-const _appTextScaleFactor = 0.9;
+const _appTextScaleFactor = 0.85;
 String _memberWelcomeSeenPrefsKey(int memberId) =>
     'egc_member_approval_welcome_seen_$memberId';
 const egcBlue = Color(0xFF173B70);
@@ -1166,21 +1166,21 @@ class _DirectCountdownCardState extends State<DirectCountdownCard> {
     final seconds = (totalSeconds % 60).toString().padLeft(2, '0');
     return Container(
       key: const ValueKey('direct-countdown-card'),
-      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: egcDeepBlue,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
-          const Icon(Icons.live_tv, color: egcGold),
-          const SizedBox(width: 10),
+          const Icon(Icons.live_tv, color: egcGold, size: 18),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               widget.liveActive ? 'Direct en cours' : 'Prochain direct dans',
               style: const TextStyle(
                 color: Colors.white,
+                fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -1191,6 +1191,7 @@ class _DirectCountdownCardState extends State<DirectCountdownCard> {
               key: const ValueKey('direct-countdown-time'),
               style: const TextStyle(
                 color: egcGold,
+                fontSize: 14,
                 fontWeight: FontWeight.w800,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
@@ -1734,9 +1735,9 @@ class _HomeScreenState extends State<HomeScreen> {
   double _heroHeight(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     if (size.width <= 360) {
-      return (size.height * 0.52).clamp(340, 440).toDouble();
+      return (size.height * 0.49).clamp(320, 420).toDouble();
     }
-    return (size.height * 0.52).clamp(360, 480).toDouble();
+    return (size.height * 0.49).clamp(340, 460).toDouble();
   }
 
   @override
@@ -1745,13 +1746,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
-        if (_directAnnouncement != null)
-          SliverToBoxAdapter(
-            child: DirectCountdownCard(
-              announcement: _directAnnouncement,
-              liveActive: _liveActive,
-            ),
-          ),
         SliverToBoxAdapter(child: _buildCarousel(slides, _heroHeight(context))),
         if (_hasMemberAccess) ...[
           const SliverToBoxAdapter(child: SizedBox(height: 18)),
@@ -1784,7 +1778,7 @@ class _HomeScreenState extends State<HomeScreen> {
             title,
             style: const TextStyle(
               color: Color(0xFF173B70),
-              fontSize: 15,
+              fontSize: 14,
               fontWeight: FontWeight.w700,
               letterSpacing: -0.3,
             ),
@@ -1840,6 +1834,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 alignment: Alignment.centerLeft,
               ),
             ),
+            if (_directAnnouncement != null)
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 14,
+                child: DirectCountdownCard(
+                  announcement: _directAnnouncement,
+                  liveActive: _liveActive,
+                ),
+              ),
             if (_memberFirstName.isNotEmpty &&
                 (_hasMemberAccess || _memberApprovalPending))
               Positioned(
@@ -1851,7 +1855,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     key: const ValueKey('carousel-member-greeting'),
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 18,
+                      fontSize: 16,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -2453,19 +2457,20 @@ class _HomeScreenState extends State<HomeScreen> {
     List<(String, IconData, String, String)> features,
   ) {
     return SizedBox(
-      height: 171,
+      height: 148,
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(7, 7, 12, 14),
+        padding: const EdgeInsets.fromLTRB(7, 6, 12, 10),
         scrollDirection: Axis.horizontal,
         itemCount: features.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
         itemBuilder: (context, index) {
           final feature = features[index];
           return SizedBox(
-            width: 150,
+            key: ValueKey('home-feature-${feature.$3}'),
+            width: 132,
             child: Material(
               color: const Color(0xFF173B70),
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(18),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () => _openHomeFeature(context, feature.$3),
@@ -2488,13 +2493,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     Align(
                       alignment: Alignment.bottomCenter,
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 8, 10, 13),
+                        padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
                         child: _CarouselWritingText(
                           feature.$1,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 23,
+                            fontSize: 18,
                             height: 1.1,
                             fontWeight: FontWeight.w600,
                           ),
@@ -2523,10 +2528,10 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 4),
         SizedBox(
-          height: 182,
+          height: 160,
           child: ListView(
             key: const ValueKey('home-insights-carousel'),
-            padding: const EdgeInsets.fromLTRB(7, 7, 12, 7),
+            padding: const EdgeInsets.fromLTRB(7, 6, 12, 6),
             scrollDirection: Axis.horizontal,
             children: [
               if (announcements.isEmpty)
@@ -2595,7 +2600,7 @@ class _HomeScreenState extends State<HomeScreen> {
       gradient: LinearGradient(colors: [Color(0xFF1D4B83), Color(0xFF102A50)]),
     ),
     child: Padding(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -2606,7 +2611,7 @@ class _HomeScreenState extends State<HomeScreen> {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 18,
+              fontSize: 16,
               height: 1.05,
               fontWeight: FontWeight.w600,
             ),
@@ -2618,7 +2623,7 @@ class _HomeScreenState extends State<HomeScreen> {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: Color(0xCCFFFFFF),
-              fontSize: 15,
+              fontSize: 13,
               height: 1.05,
               fontWeight: FontWeight.w500,
             ),
@@ -2668,8 +2673,8 @@ class _HomeScreenState extends State<HomeScreen> {
               right: 3,
               bottom: 0,
               child: SizedBox(
-                width: 108,
-                height: 150,
+                width: 88,
+                height: 124,
                 child: CachedNetworkImage(
                   imageUrl: speakerNetworkImage,
                   fit: BoxFit.contain,
@@ -2683,8 +2688,8 @@ class _HomeScreenState extends State<HomeScreen> {
               right: 3,
               bottom: 0,
               child: SizedBox(
-                width: 108,
-                height: 150,
+                width: 88,
+                height: 124,
                 child: Image.asset(
                   speakerAsset,
                   fit: BoxFit.contain,
@@ -2693,9 +2698,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
             child: SizedBox(
-              width: 205,
+              width: 166,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -2719,7 +2724,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 23,
+                      fontSize: 18,
                       height: 1.1,
                       fontWeight: FontWeight.w600,
                     ),
@@ -2732,7 +2737,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Color(0xD1FFFFFF),
-                        fontSize: 18,
+                        fontSize: 14,
                         height: 1.1,
                       ),
                     ),
@@ -2744,7 +2749,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 17,
+                        fontSize: 14,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -2776,7 +2781,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     ),
     child: Padding(
-      padding: const EdgeInsets.all(17),
+      padding: const EdgeInsets.all(13),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2785,7 +2790,7 @@ class _HomeScreenState extends State<HomeScreen> {
             kicker,
             style: const TextStyle(
               color: Color(0xFFE9C96F),
-              fontSize: 17,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -2795,7 +2800,7 @@ class _HomeScreenState extends State<HomeScreen> {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: Colors.white,
-              fontSize: largeValue ? 34 : 24,
+              fontSize: largeValue ? 26 : 19,
               height: 1.05,
               fontWeight: FontWeight.w600,
             ),
@@ -2805,7 +2810,7 @@ class _HomeScreenState extends State<HomeScreen> {
               borderRadius: BorderRadius.circular(99),
               child: LinearProgressIndicator(
                 value: progress,
-                minHeight: 8,
+                minHeight: 6,
                 backgroundColor: Colors.white.withValues(alpha: 0.2),
                 color: const Color(0xFFE9C96F),
               ),
@@ -2816,7 +2821,7 @@ class _HomeScreenState extends State<HomeScreen> {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: Color(0xCCFFFFFF),
-              fontSize: 18,
+              fontSize: 14,
               height: 1.12,
               fontWeight: FontWeight.w500,
             ),
@@ -2834,12 +2839,12 @@ class _HomeScreenState extends State<HomeScreen> {
     Decoration? decoration,
   }) => Container(
     key: key,
-    width: 300,
-    height: 168,
-    margin: const EdgeInsets.only(right: 12),
+    width: 260,
+    height: 146,
+    margin: const EdgeInsets.only(right: 10),
     child: Material(
       color: const Color(0xFF173B70),
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,

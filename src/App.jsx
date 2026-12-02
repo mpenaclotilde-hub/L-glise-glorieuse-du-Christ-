@@ -487,7 +487,7 @@ function NativeHomeInsightsRow({
   );
 }
 
-function OnlineAdmin() {
+function OnlineAdmin({ onBack }) {
   const { isOnline, isReady } = useNetworkStatus();
 
   if (!AdminDashboard) {
@@ -507,7 +507,7 @@ function OnlineAdmin() {
     );
   }
 
-  return <AdminDashboard />;
+  return <AdminDashboard onBack={onBack} />;
 }
 
 function AnnouncementDetails({ announcement, dark, onClose, onRegister }) {
@@ -2497,7 +2497,8 @@ useEffect(() => {
         {/* ── Toute la navigation est gérée par React Router ── */}
         {!isNativeApp &&
           location.pathname !== "/" &&
-          location.pathname !== "/connexion" && (
+          location.pathname !== "/connexion" &&
+          location.pathname !== "/admin" && (
             <div className="web-content-back-wrap">
               <button
                 type="button"
@@ -2557,7 +2558,7 @@ useEffect(() => {
             path="/admin"
             element={
               isRailwayWeb
-                ? <OnlineAdmin />
+                ? <OnlineAdmin onBack={handleWebBack} />
                 : <Navigate to="/" replace />
             }
           />

@@ -3,6 +3,7 @@ import * as XLSX from "xlsx";
 import {
   CheckCircle2,
   CalendarDays,
+  ChevronLeft,
   ChevronRight,
   ClipboardList,
   Clock3,
@@ -443,7 +444,7 @@ function StatusOverviewCard({ eyebrow, title, icon, metrics, maxValue }) {
   );
 }
 
-function LoginForm({ onLogin }) {
+function LoginForm({ onLogin, onBack }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -475,6 +476,16 @@ function LoginForm({ onLogin }) {
 
   return (
     <main className="admin-login-page">
+      {onBack && (
+        <button
+          type="button"
+          className="admin-return-button admin-login-return"
+          onClick={onBack}
+        >
+          <ChevronLeft size={17} aria-hidden="true" />
+          <span>Retour</span>
+        </button>
+      )}
       <form className="admin-login-card" onSubmit={submit}>
         <span className="admin-kicker">ESPACE SÉCURISÉ</span>
         <h1>Administration EGC</h1>
@@ -506,7 +517,7 @@ function LoginForm({ onLogin }) {
   );
 }
 
-export default function AdminDashboard() {
+export default function AdminDashboard({ onBack }) {
   const [session, setSession] = useState(() => readCache(ADMIN_SESSION_KEY));
   const sessionTokenRef = useRef(session?.token ?? null);
   const [section, setSection] = useState("registrations");
@@ -925,7 +936,7 @@ export default function AdminDashboard() {
   };
 
   if (!session) {
-    return <LoginForm onLogin={handleLogin} />;
+    return <LoginForm onLogin={handleLogin} onBack={onBack} />;
   }
 
   const registrationCounts = summary.registrations ?? {};
@@ -1178,22 +1189,34 @@ export default function AdminDashboard() {
 
       <main className="admin-workspace">
         <header className="admin-topbar">
-          <button
-            type="button"
-            className="admin-mobile-menu-toggle"
-            onClick={() => setMobileSidebarOpen((open) => !open)}
-            aria-label={mobileSidebarOpen ? "Fermer le menu" : "Ouvrir le menu"}
-            aria-expanded={mobileSidebarOpen}
-            aria-controls="admin-navigation"
-          >
-            {mobileSidebarOpen
-              ? <X size={19} aria-hidden="true" />
-              : <Menu size={19} aria-hidden="true" />}
-          </button>
-          <div className="admin-breadcrumb">
-            <span>EGC</span>
-            <ChevronRight size={14} aria-hidden="true" />
-            <strong>Administration</strong>
+          <div className="admin-topbar-leading">
+            {onBack && (
+              <button
+                type="button"
+                className="admin-return-button"
+                onClick={onBack}
+              >
+                <ChevronLeft size={17} aria-hidden="true" />
+                <span>Retour</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="admin-mobile-menu-toggle"
+              onClick={() => setMobileSidebarOpen((open) => !open)}
+              aria-label={mobileSidebarOpen ? "Fermer le menu" : "Ouvrir le menu"}
+              aria-expanded={mobileSidebarOpen}
+              aria-controls="admin-navigation"
+            >
+              {mobileSidebarOpen
+                ? <X size={19} aria-hidden="true" />
+                : <Menu size={19} aria-hidden="true" />}
+            </button>
+            <div className="admin-breadcrumb">
+              <span>EGC</span>
+              <ChevronRight size={14} aria-hidden="true" />
+              <strong>Administration</strong>
+            </div>
           </div>
           <div className="admin-profile">
             <span className="admin-profile-avatar" aria-hidden="true">

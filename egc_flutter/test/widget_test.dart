@@ -168,6 +168,9 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );
     await tester.pump();
+    final featureCard = find.byKey(const ValueKey('home-feature-bible'));
+    expect(featureCard, findsOneWidget);
+    expect(tester.getSize(featureCard), const Size(132, 132));
     final bibleStat = find.byKey(const ValueKey('home-bible-reading-stat'));
     final insightsCarousel = find.byKey(
       const ValueKey('home-insights-carousel'),
@@ -192,9 +195,19 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     expect(bibleStat, findsOneWidget);
+    expect(tester.getSize(bibleStat), const Size(270, 148));
     expect(
       find.descendant(of: bibleStat, matching: find.text('2')),
       findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(of: bibleStat, matching: find.text('2')),
+          )
+          .style
+          ?.fontSize,
+      26,
     );
     expect(
       find.descendant(
@@ -202,6 +215,42 @@ void main() {
         matching: find.text('chapitres bibliques lus'),
       ),
       findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Home countdown is displayed inside the carousel', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final brazzavilleNow = DateTime.now().toUtc().add(const Duration(hours: 1));
+    final nextDay = (brazzavilleNow.weekday % 7) + 1;
+    SharedPreferences.setMockInitialValues({
+      'egc_cached_announcements':
+          '[{"type":"Culte","countdownEnabled":true,'
+          '"directDay":"$nextDay","directTime":"23:59"}]',
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+
+    final countdown = find.byKey(const ValueKey('direct-countdown-card'));
+    final carousel = find.byKey(const ValueKey('home-carousel-page-view'));
+    expect(countdown, findsOneWidget);
+    expect(find.text('Prochain direct dans'), findsOneWidget);
+    expect(
+      tester.getTopLeft(countdown).dy,
+      greaterThan(tester.getTopLeft(carousel).dy),
+    );
+    expect(
+      tester.getBottomRight(countdown).dy,
+      lessThanOrEqualTo(tester.getBottomRight(carousel).dy),
     );
     expect(tester.takeException(), isNull);
   });
