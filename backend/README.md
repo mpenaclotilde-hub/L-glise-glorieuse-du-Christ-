@@ -83,6 +83,8 @@ generate its public domain.
   individually selected for the home-page carousel; a selected announcement
   must have an uploaded image. Published `Formation` announcements selected for
   the carousel appear first and open the corresponding signup form when tapped.
+  Published `Culte` announcements can also provide a weekly direct countdown
+  schedule (day and time in the Africa/Brazzaville timezone).
 - Admin-only image uploads at `/api/admin/uploads` (JPEG, PNG, and WebP,
   maximum 5 MB). Images are stored under `backend/data/uploads/`.
 - Registration addresses (street/landmark, city, and neighborhood) are stored

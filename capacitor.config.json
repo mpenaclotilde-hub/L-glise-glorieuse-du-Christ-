@@ -1,6 +1,6 @@
 {
-  "appId": "com.egc.eglise",
-  "appName": "EGC",
+  "appId": "com.egc.eglise.classique",
+  "appName": "EGC Classique",
   "webDir": "dist",
   "plugins": {
     "CapacitorHttp": {

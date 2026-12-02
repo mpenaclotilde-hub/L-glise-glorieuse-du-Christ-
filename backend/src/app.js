@@ -99,6 +99,9 @@ const announcementSchema = z.object({
   orateur: z.string().trim().max(120).default(""),
   orateurImage: z.string().regex(/^\/uploads\/[0-9a-f-]+\.(png|jpg|webp)$/i).or(z.literal("")).default(""),
   freq: z.string().trim().max(80).default(""),
+  countdownEnabled: z.boolean().default(false),
+  directDay: z.enum(["1", "2", "3", "4", "5", "6", "7"]).or(z.literal("")).default(""),
+  directTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/).or(z.literal("")).default(""),
   contenu: z.string().trim().min(1).max(3000),
   image: z.string().regex(/^\/uploads\/[0-9a-f-]+\.(png|jpg|webp)$/i).or(z.literal("")).default(""),
   showInCarousel: z.boolean().default(false),
@@ -106,6 +109,16 @@ const announcementSchema = z.object({
 }).strict().refine(
   (announcement) => !announcement.showInCarousel || Boolean(announcement.image),
   { message: "Une image est nécessaire pour afficher l’annonce dans le carrousel.", path: ["image"] },
+).refine(
+  (announcement) => !announcement.countdownEnabled || (
+    announcement.type === "Culte" &&
+    Boolean(announcement.directDay) &&
+    Boolean(announcement.directTime)
+  ),
+  {
+    message: "Un jour et une heure valides sont nécessaires pour le compte à rebours du direct.",
+    path: ["directDay"],
+  },
 );
 
 const testimonySchema = z.object({
@@ -593,11 +606,15 @@ export function createApp({
     const announcements = db.prepare(`
       SELECT id, title, type, date, lieu, orateur,
              orateur_image AS orateurImage, freq, contenu, image,
-             show_in_carousel AS showInCarousel
+             show_in_carousel AS showInCarousel,
+             countdown_enabled AS countdownEnabled,
+             direct_day AS directDay,
+             direct_time AS directTime
       FROM announcements WHERE published = 1 ORDER BY id DESC
     `).all().map((announcement) => ({
       ...announcement,
       showInCarousel: Boolean(announcement.showInCarousel),
+      countdownEnabled: Boolean(announcement.countdownEnabled),
     }));
     response.set("Cache-Control", "no-store");
     response.json(announcements);
@@ -1335,12 +1352,16 @@ export function createApp({
       SELECT id, title, type, date, lieu, orateur,
              orateur_image AS orateurImage, freq, contenu, image, published,
              show_in_carousel AS showInCarousel,
+             countdown_enabled AS countdownEnabled,
+             direct_day AS directDay,
+             direct_time AS directTime,
              created_at, updated_at
       FROM announcements ORDER BY id DESC
     `).all().map((announcement) => ({
       ...announcement,
       published: Boolean(announcement.published),
       showInCarousel: Boolean(announcement.showInCarousel),
+      countdownEnabled: Boolean(announcement.countdownEnabled),
     }));
     response.json(announcements);
   });
@@ -1405,8 +1426,8 @@ export function createApp({
     const result = db.prepare(`
       INSERT INTO announcements (
         title, type, date, lieu, orateur, orateur_image, freq, contenu, image,
-        show_in_carousel, published
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        show_in_carousel, published, countdown_enabled, direct_day, direct_time
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       announcement.title,
       announcement.type,
@@ -1419,6 +1440,9 @@ export function createApp({
       announcement.image,
       announcement.showInCarousel ? 1 : 0,
       announcement.published ? 1 : 0,
+      announcement.countdownEnabled ? 1 : 0,
+      announcement.directDay,
+      announcement.directTime,
     );
     response.status(201).json({ id: result.lastInsertRowid, ...announcement });
   });
@@ -1441,6 +1465,7 @@ export function createApp({
       UPDATE announcements
       SET title = ?, type = ?, date = ?, lieu = ?, orateur = ?, orateur_image = ?,
           freq = ?, contenu = ?, image = ?, show_in_carousel = ?, published = ?,
+          countdown_enabled = ?, direct_day = ?, direct_time = ?,
           updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `).run(
@@ -1455,6 +1480,9 @@ export function createApp({
       announcement.image,
       announcement.showInCarousel ? 1 : 0,
       announcement.published ? 1 : 0,
+      announcement.countdownEnabled ? 1 : 0,
+      announcement.directDay,
+      announcement.directTime,
       id,
     );
     if (updated.changes === 0) {

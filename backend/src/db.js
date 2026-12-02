@@ -106,6 +106,9 @@ export function openDatabase(databasePath) {
       contenu TEXT NOT NULL,
       image TEXT NOT NULL DEFAULT '',
       published INTEGER NOT NULL DEFAULT 1 CHECK (published IN (0, 1)),
+      countdown_enabled INTEGER NOT NULL DEFAULT 0 CHECK (countdown_enabled IN (0, 1)),
+      direct_day TEXT NOT NULL DEFAULT '',
+      direct_time TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
@@ -198,6 +201,19 @@ export function openDatabase(databasePath) {
       ADD COLUMN show_in_carousel INTEGER NOT NULL DEFAULT 1
       CHECK (show_in_carousel IN (0, 1))
     `);
+  }
+  if (!announcementColumns.has("countdown_enabled")) {
+    db.exec(`
+      ALTER TABLE announcements
+      ADD COLUMN countdown_enabled INTEGER NOT NULL DEFAULT 0
+      CHECK (countdown_enabled IN (0, 1))
+    `);
+  }
+  if (!announcementColumns.has("direct_day")) {
+    db.exec("ALTER TABLE announcements ADD COLUMN direct_day TEXT NOT NULL DEFAULT ''");
+  }
+  if (!announcementColumns.has("direct_time")) {
+    db.exec("ALTER TABLE announcements ADD COLUMN direct_time TEXT NOT NULL DEFAULT ''");
   }
 
   const registrationColumns = new Set(

@@ -325,6 +325,9 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     orateur: "Pasteur Alain",
     orateurImage: "",
     freq: "Hebdomadaire",
+    countdownEnabled: true,
+    directDay: "7",
+    directTime: "09:30",
     contenu: "Bienvenue à tous.",
     image: "",
     showInCarousel: false,
@@ -347,7 +350,18 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   const publicAnnouncements = await request("/api/annonces");
   assert.equal(publicAnnouncements.status, 200);
   assert.equal(publicAnnouncements.headers.get("cache-control"), "no-store");
-  assert.equal((await publicAnnouncements.json()).length, 1);
+  const publishedAnnouncements = await publicAnnouncements.json();
+  assert.equal(publishedAnnouncements.length, 1);
+  assert.equal(publishedAnnouncements[0].countdownEnabled, true);
+  assert.equal(publishedAnnouncements[0].directDay, "7");
+  assert.equal(publishedAnnouncements[0].directTime, "09:30");
+  const missingCountdownTime = await jsonRequest(
+    "/api/admin/annonces",
+    "POST",
+    { ...announcement, directTime: "" },
+    adminHeaders,
+  );
+  assert.equal(missingCountdownTime.status, 400);
   const missingCarouselImage = await jsonRequest(
     "/api/admin/annonces",
     "POST",
@@ -380,6 +394,9 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     ...announcement,
     title: "Séminaire de la jeunesse",
     type: "Séminaire",
+    countdownEnabled: false,
+    directDay: "",
+    directTime: "",
     image: uploaded.image,
     orateurImage: uploaded.image,
     showInCarousel: true,
@@ -403,6 +420,7 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   assert.equal(adminAnnouncementList.status, 200);
   const adminAnnouncements = await adminAnnouncementList.json();
   assert.equal(adminAnnouncements[0].showInCarousel, true);
+  assert.equal(adminAnnouncements[0].countdownEnabled, false);
   assert.equal(adminAnnouncements[0].orateur, "Pasteur Alain");
   assert.equal(adminAnnouncements[0].orateurImage, uploaded.image);
 

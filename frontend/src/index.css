@@ -13,3 +13,14 @@
 .slide-from-right {
     animation: slideFromLeft 0.3s ease-out ;
 }
+
+@media (max-width: 380px) {
+  .app-header-countdown {
+    gap: 6px;
+    padding: 7px 9px;
+  }
+
+  .app-header-main {
+    gap: 6px;
+  }
+}

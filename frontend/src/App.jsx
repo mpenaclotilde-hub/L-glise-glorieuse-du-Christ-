@@ -108,6 +108,84 @@ const getImageUrl = (image) => {
   return `${URL}/${image.replace(/^\/+/, "")}`;
 };
 
+function getNextDirectTime(announcement, now = Date.now()) {
+  if (!announcement?.countdownEnabled || !announcement.directDay || !announcement.directTime) {
+    return null;
+  }
+  const [hour, minute] = announcement.directTime.split(":").map(Number);
+  const targetDay = Number(announcement.directDay);
+  if (
+    !Number.isInteger(targetDay) ||
+    targetDay < 1 ||
+    targetDay > 7 ||
+    !Number.isInteger(hour) ||
+    hour < 0 ||
+    hour > 23 ||
+    !Number.isInteger(minute) ||
+    minute < 0 ||
+    minute > 59
+  ) {
+    return null;
+  }
+  const localParts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Brazzaville",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const part = (type) => localParts.find((item) => item.type === type)?.value;
+  const year = Number(part("year"));
+  const month = Number(part("month"));
+  const day = Number(part("day"));
+  const currentHour = Number(part("hour"));
+  const currentMinute = Number(part("minute"));
+  const currentSecond = Number(part("second"));
+  const weekdayByName = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
+  const currentDay = weekdayByName[part("weekday")];
+  if (!year || !month || !day || !currentDay) return null;
+  const milliseconds = ((now % 1000) + 1000) % 1000;
+  const localNow = Date.UTC(year, month - 1, day, currentHour, currentMinute, currentSecond) + milliseconds;
+  let daysUntil = (targetDay - currentDay + 7) % 7;
+  let target = Date.UTC(year, month - 1, day + daysUntil, hour, minute);
+  if (target <= localNow) target += 7 * 24 * 60 * 60 * 1000;
+  return now + (target - localNow);
+}
+
+function DirectCountdown({ announcements }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const schedule = announcements.find((announcement) => announcement.countdownEnabled);
+  const target = getNextDirectTime(schedule, now);
+  if (!target) {
+    return (
+      <div className="app-header-countdown" role="status">
+        <span>Prochain direct</span>
+        <strong>Horaire non communiqué</strong>
+      </div>
+    );
+  }
+
+  const totalSeconds = Math.max(0, Math.floor((target - now) / 1000));
+  const hours = Math.floor(totalSeconds / 3600).toString().padStart(2, "0");
+  const minutes = Math.floor((totalSeconds % 3600) / 60).toString().padStart(2, "0");
+  const seconds = (totalSeconds % 60).toString().padStart(2, "0");
+  return (
+    <div className="app-header-countdown" role="timer" aria-label={`Prochain direct dans ${hours} heures, ${minutes} minutes et ${seconds} secondes`}>
+      <span>Prochain direct dans</span>
+      <strong>{hours}:{minutes}:{seconds}</strong>
+    </div>
+  );
+}
+
 export default function EgliseFoiVictoire() {
   const [dark, setDark] = useState(() => {
     const savedTheme = localStorage.getItem("theme");
@@ -512,44 +590,52 @@ useEffect(() => {
           paddingBottom: "12px",
           paddingLeft: "20px",
           borderBottom: `1px solid ${C.border}`,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
+          display: "block",
           flexShrink: 0,
           zIndex: 10,
         }}
       >
-        <div className="app-brand-wrap">
-          {activeNav !== "home" && (
+        <div className="app-header-main">
+          <div className="app-brand-wrap">
+            {activeNav !== "home" && (
+              <button
+                type="button"
+                aria-label="Retour"
+                onClick={() => navigate(-1)}
+                className="app-back-button"
+              >
+                <Icon name="chevronLeft" size={22} color={C.text} />
+              </button>
+            )}
+
             <button
               type="button"
-              aria-label="Retour"
-              onClick={() => navigate(-1)}
-              className="app-back-button"
+              aria-label="Retour à l’accueil"
+              onClick={() => navigate("/")}
+              className="app-brand-home"
             >
-              <Icon name="chevronLeft" size={22} color={C.text} />
+              <img className="app-logo" src={logo} alt="" />
+              <span className="app-brand-copy">
+                <strong style={{ color: C.text }}>EGC</strong>
+                <span style={{ color: C.textSub }}>ÉGLISE GLORIEUSE DU CHRIST</span>
+              </span>
             </button>
-          )}
+          </div>
 
-          <img className="app-logo" src={logo} alt="Logo EGC" />
-          <div className="app-brand-copy">
-            <strong style={{ color: C.text }}>EGC</strong>
-            <span style={{ color: C.textSub }}>ÉGLISE GLORIEUSE DU CHRIST</span>
+          <div className="app-header-actions">
+            <button
+              type="button"
+              onClick={() => setDark(!dark)}
+              aria-label={dark ? "Activer le thème clair" : "Activer le thème sombre"}
+              aria-pressed={dark}
+              className="theme-toggle"
+            >
+              <Icon name={dark ? "sun" : "moon"} size={17} color={C.accent} />
+              <span>{dark ? "Sombre" : "Clair"}</span>
+            </button>
           </div>
         </div>
-
-        <div className="app-header-actions">
-          <button
-            type="button"
-            onClick={() => setDark(!dark)}
-            aria-label={dark ? "Activer le thème clair" : "Activer le thème sombre"}
-            aria-pressed={dark}
-            className="theme-toggle"
-          >
-            <Icon name={dark ? "sun" : "moon"} size={17} color={C.accent} />
-            <span>{dark ? "Sombre" : "Clair"}</span>
-          </button>
-        </div>
+        <DirectCountdown announcements={announcements} />
       </header>)}
 
       {/* SCROLLABLE CONTENT */}
