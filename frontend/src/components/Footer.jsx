@@ -144,7 +144,7 @@ export default function Footer({ dark }) {
               </div>
               {!Capacitor.isNativePlatform() && (
                 <a
-                  href="https://github.com/spartiatesupreme-dotcom/egc-mobile-/releases/latest/download/EGC-Flutter.apk"
+                  href="https://github.com/mpenaclotilde-hub/L-glise-glorieuse-du-Christ-/releases/latest/download/EGC-Flutter.apk"
                   download="EGC-Flutter.apk"
                   style={{
                     display: "inline-flex",
