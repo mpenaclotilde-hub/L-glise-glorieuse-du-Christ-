@@ -2513,7 +2513,9 @@ useEffect(() => {
           )}
         <div
           className={
-            !isNativeApp &&
+            location.pathname === "/admin" && isRailwayWeb
+              ? "app-admin-route-content"
+              : !isNativeApp &&
             !hideLayout &&
             !["home", "LectureBible", "PlanDeLecture", "plan-lecture-personnalise"].includes(activeNav)
               ? `site-page-frame${location.pathname === "/events" ? " site-page-frame-events" : ""}${location.pathname === "/give" ? " site-page-frame-give" : ""}${location.pathname === "/live" ? " site-page-frame-live" : ""}`

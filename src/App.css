@@ -3700,6 +3700,11 @@ html[data-theme="dark"] .personalized-plan-check input {
   padding: 0 !important;
 }
 
+.app-shell-admin .app-scroll-fullscreen > .app-admin-route-content {
+  height: 100%;
+  min-height: 100%;
+}
+
 .app-shell-fullscreen .app-scroll-fullscreen {
   padding: 0 !important;
   overflow: hidden !important;
