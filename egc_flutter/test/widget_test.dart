@@ -222,7 +222,6 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );
     await tester.pump();
-    await tester.pump(const Duration(seconds: 2));
 
     expect(find.text('Bonjour Divin'), findsOneWidget);
     expect(
@@ -231,7 +230,7 @@ void main() {
     );
     expect(
       tester.widget<Text>(find.text('Bonjour Divin')).style?.fontFamily,
-      'DancingScript',
+      isNull,
     );
     expect(find.text('Accède à ton plan de lecture'), findsOneWidget);
     expect(tester.takeException(), isNull);

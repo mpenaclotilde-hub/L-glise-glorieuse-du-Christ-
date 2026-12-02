@@ -1053,27 +1053,10 @@ class _HomeCarouselSlide {
   final Map<String, dynamic>? announcement;
 }
 
-class _CarouselWritingScope extends InheritedWidget {
-  const _CarouselWritingScope({required this.active, required super.child});
-
-  final bool active;
-
-  static bool maybeOf(BuildContext context) =>
-      context
-          .dependOnInheritedWidgetOfExactType<_CarouselWritingScope>()
-          ?.active ??
-      false;
-
-  @override
-  bool updateShouldNotify(_CarouselWritingScope oldWidget) =>
-      active != oldWidget.active;
-}
-
 class _CarouselWritingText extends StatelessWidget {
   const _CarouselWritingText(
     this.text, {
     required this.style,
-    this.animate,
     this.textAlign,
     this.maxLines,
     this.overflow,
@@ -1082,77 +1065,22 @@ class _CarouselWritingText extends StatelessWidget {
 
   final String text;
   final TextStyle style;
-  final bool? animate;
   final TextAlign? textAlign;
   final int? maxLines;
   final TextOverflow? overflow;
 
   @override
   Widget build(BuildContext context) {
-    final writingEnabled = animate ?? _CarouselWritingScope.maybeOf(context);
-    final codePoints = text.runes.toList(growable: false);
-    final scriptStyle = style.copyWith(
-      fontFamily: 'DancingScript',
-      shadows: [
-        ...?style.shadows,
-        const Shadow(color: Color(0x99A7E9FF), blurRadius: 10),
-        const Shadow(color: Color(0x66F4A9D7), blurRadius: 18),
-      ],
-    );
-    final gradientColors =
-        (style.color ?? Colors.white).computeLuminance() > 0.5
-        ? const [
-            Color(0xFFFFF8FD),
-            Color(0xFFB7F1FF),
-            Color(0xFFE7C7FF),
-            Color(0xFFFFD8E9),
-          ]
-        : const [
-            Color(0xFF38245E),
-            Color(0xFF216A82),
-            Color(0xFF8A3F72),
-            Color(0xFF43245F),
-          ];
-
-    Widget render(double progress) {
-      final visibleCount = (codePoints.length * progress)
-          .ceil()
-          .clamp(0, codePoints.length)
-          .toInt();
-      final visibleText = writingEnabled
-          ? String.fromCharCodes(codePoints.take(visibleCount))
-          : text;
-      return Semantics(
-        label: text,
-        excludeSemantics: true,
-        child: ShaderMask(
-          blendMode: BlendMode.srcIn,
-          shaderCallback: (bounds) => LinearGradient(
-            begin: Alignment(-1.2 + progress * 1.6, 0),
-            end: Alignment(0.2 + progress * 1.6, 0),
-            colors: gradientColors,
-          ).createShader(bounds),
-          child: Text(
-            visibleText,
-            textAlign: textAlign,
-            maxLines: maxLines,
-            overflow: overflow,
-            style: scriptStyle,
-          ),
-        ),
-      );
-    }
-
-    if (!writingEnabled) return render(1);
-
-    return TweenAnimationBuilder<double>(
-      key: ValueKey('carousel-writing-$text'),
-      tween: Tween(begin: 0, end: 1),
-      duration: Duration(
-        milliseconds: (codePoints.length * 42).clamp(850, 3600).toInt(),
+    return Semantics(
+      label: text,
+      excludeSemantics: true,
+      child: Text(
+        text,
+        textAlign: textAlign,
+        maxLines: maxLines,
+        overflow: overflow,
+        style: style,
       ),
-      curve: Curves.linear,
-      builder: (context, progress, _) => render(progress),
     );
   }
 }
@@ -1891,7 +1819,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: _CarouselWritingText(
                     'Bonjour $_memberFirstName',
                     key: const ValueKey('carousel-member-greeting'),
-                    animate: !MediaQuery.disableAnimationsOf(context),
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 18,
@@ -2141,12 +2068,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 opacity: progress,
                 child: Transform.translate(
                   offset: Offset(0, 12 * (1 - progress)),
-                  child: _CarouselWritingScope(active: active, child: child!),
+                  child: child,
                 ),
               ),
               child: child,
             )
-          : _CarouselWritingScope(active: false, child: child),
+          : child,
     );
   }
 
@@ -2534,7 +2461,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         padding: const EdgeInsets.fromLTRB(10, 8, 10, 13),
                         child: _CarouselWritingText(
                           feature.$1,
-                          animate: !MediaQuery.disableAnimationsOf(context),
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: Colors.white,
@@ -2646,7 +2572,6 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           _CarouselWritingText(
             'Aucune annonce disponible',
-            animate: !MediaQuery.disableAnimationsOf(context),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
@@ -2659,7 +2584,6 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 8),
           _CarouselWritingText(
             'Consultez les événements de l’Église.',
-            animate: !MediaQuery.disableAnimationsOf(context),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
@@ -2761,7 +2685,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 6),
                   _CarouselWritingText(
                     title,
-                    animate: !MediaQuery.disableAnimationsOf(context),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -2775,7 +2698,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 5),
                     _CarouselWritingText(
                       meta,
-                      animate: !MediaQuery.disableAnimationsOf(context),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -2788,7 +2710,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (speaker.isNotEmpty)
                     _CarouselWritingText(
                       'Orateur · $speaker',
-                      animate: !MediaQuery.disableAnimationsOf(context),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -2832,7 +2753,6 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           _CarouselWritingText(
             kicker,
-            animate: !MediaQuery.disableAnimationsOf(context),
             style: const TextStyle(
               color: Color(0xFFE9C96F),
               fontSize: 17,
@@ -2841,7 +2761,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           _CarouselWritingText(
             value,
-            animate: !MediaQuery.disableAnimationsOf(context),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -2863,7 +2782,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           _CarouselWritingText(
             caption,
-            animate: !MediaQuery.disableAnimationsOf(context),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
@@ -3586,7 +3504,6 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                             const SizedBox(height: 7),
                             _CarouselWritingText(
                               title,
-                              animate: !MediaQuery.disableAnimationsOf(context),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -3599,7 +3516,6 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                             const SizedBox(height: 5),
                             _CarouselWritingText(
                               description,
-                              animate: !MediaQuery.disableAnimationsOf(context),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -3630,9 +3546,6 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                                   Expanded(
                                     child: _CarouselWritingText(
                                       'Orateur · $speaker',
-                                      animate: !MediaQuery.disableAnimationsOf(
-                                        context,
-                                      ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
@@ -12585,10 +12498,6 @@ class _InvitationScreenState extends State<InvitationScreen>
                                               key: ValueKey(
                                                 'invitation-title-$_activeSlide-$_shareCount',
                                               ),
-                                              animate:
-                                                  !MediaQuery.disableAnimationsOf(
-                                                    context,
-                                                  ),
                                               textAlign: TextAlign.center,
                                               style: const TextStyle(
                                                 color: Colors.white,
@@ -12603,10 +12512,6 @@ class _InvitationScreenState extends State<InvitationScreen>
                                               key: ValueKey(
                                                 'invitation-description-$_activeSlide-$_shareCount',
                                               ),
-                                              animate:
-                                                  !MediaQuery.disableAnimationsOf(
-                                                    context,
-                                                  ),
                                               textAlign: TextAlign.center,
                                               style: const TextStyle(
                                                 color: Color(0xFFF0EAF3),
