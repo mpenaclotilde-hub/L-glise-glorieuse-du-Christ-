@@ -1044,13 +1044,7 @@ export function createApp({
       response.status(401).json({ message: "Numéro/e-mail ou mot de passe incorrect." });
       return;
     }
-    if (member.status === "pending") {
-      response.status(403).json({
-        message: "Votre inscription est en attente de validation par l’administration.",
-      });
-      return;
-    }
-    if (member.status !== "confirmed") {
+    if (member.status !== "pending" && member.status !== "confirmed") {
       response.status(403).json({
         message: "Votre inscription n’a pas été validée.",
       });
@@ -1065,6 +1059,52 @@ export function createApp({
     response.json({
       token,
       expiresIn: 2592000,
+      status: member.status,
+      member: {
+        id: member.id,
+        firstName: member.first_name,
+        lastName: member.last_name,
+        phone: member.phone,
+        email: member.email,
+      },
+    });
+  });
+
+  app.get("/api/members/session", (request, response) => {
+    response.set("Cache-Control", "no-store");
+    const authorization = request.get("Authorization") ?? "";
+    const [scheme, token] = authorization.split(" ");
+    if (scheme !== "Bearer" || !token) {
+      response.status(401).json({ message: "Authentification requise." });
+      return;
+    }
+
+    let claims;
+    try {
+      claims = jwt.verify(token, jwtSecret, { algorithms: ["HS256"] });
+    } catch {
+      response.status(401).json({ message: "Session invalide ou expirée." });
+      return;
+    }
+
+    const memberId = Number(claims.sub);
+    if (claims.role !== "member" || !Number.isSafeInteger(memberId) || memberId < 1) {
+      response.status(403).json({ message: "Accès membre requis." });
+      return;
+    }
+
+    const member = db.prepare(`
+      SELECT id, first_name, last_name, phone, email, status
+      FROM registrations
+      WHERE id = ? AND activity_key = ?
+    `).get(memberId, MEMBER_APP_ACTIVITY_KEY);
+    if (!member) {
+      response.status(404).json({ message: "Compte membre introuvable." });
+      return;
+    }
+
+    response.json({
+      status: member.status,
       member: {
         id: member.id,
         firstName: member.first_name,

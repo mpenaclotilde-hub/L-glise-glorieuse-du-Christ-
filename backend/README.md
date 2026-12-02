@@ -63,8 +63,11 @@ generate its public domain.
   at least eight characters, including a letter and a digit; phone numbers are
   unique for member accounts.
 - Member login at `POST /api/members/login` accepts a phone number or email and
-  returns a 30-day JWT only after an administrator confirms the membership
-  application. Pending and rejected applications cannot sign in.
+  returns a 30-day JWT for pending or confirmed applications. Pending members
+  remain restricted to the Bible in the mobile app until an administrator
+  confirms their registration. `GET /api/members/session` reports the latest
+  approval status for the signed-in member so the app can unlock its modules
+  immediately after approval. Rejected applications cannot sign in.
 - Public training sign-up at `POST /api/formations`.
 - The website video archive uses the YouTube uploads playlist with pagination
   when `YOUTUBE_API_KEY` is configured. Without it, the endpoint shows the
@@ -78,7 +81,8 @@ generate its public domain.
   `/api/admin/annonces`; published announcements are available at
   `GET /api/annonces`. Announcements can be categorized as seminars and
   individually selected for the home-page carousel; a selected announcement
-  must have an uploaded image.
+  must have an uploaded image. Published `Formation` announcements selected for
+  the carousel appear first and open the corresponding signup form when tapped.
 - Admin-only image uploads at `/api/admin/uploads` (JPEG, PNG, and WebP,
   maximum 5 MB). Images are stored under `backend/data/uploads/`.
 - Registration addresses (street/landmark, city, and neighborhood) are stored

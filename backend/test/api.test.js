@@ -637,7 +637,7 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   assert.equal(separateIp.status, 401);
 });
 
-test("member registration waits for admin approval before member login", async (t) => {
+test("pending members can log in and receive access after admin approval", async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "egc-member-auth-test-"));
   const { app, db } = createApp({
     databasePath: path.join(directory, "test.sqlite"),
@@ -699,7 +699,19 @@ test("member registration waits for admin approval before member login", async (
     identifier: "+242061234567",
     password: "eglise2026",
   });
-  assert.equal(pendingLogin.status, 403);
+  assert.equal(pendingLogin.status, 200);
+  const pendingSession = await pendingLogin.json();
+  assert.equal(pendingSession.status, "pending");
+  assert.ok(pendingSession.token);
+
+  const pendingStatus = await jsonRequest(
+    "/api/members/session",
+    "GET",
+    undefined,
+    { Authorization: `Bearer ${pendingSession.token}` },
+  );
+  assert.equal(pendingStatus.status, 200);
+  assert.equal((await pendingStatus.json()).status, "pending");
 
   const duplicate = await jsonRequest("/api/members/register", "POST", {
     firstName: "Aline",
@@ -734,12 +746,22 @@ test("member registration waits for admin approval before member login", async (
   );
   assert.equal(approve.status, 200);
 
+  const approvedStatus = await jsonRequest(
+    "/api/members/session",
+    "GET",
+    undefined,
+    { Authorization: `Bearer ${pendingSession.token}` },
+  );
+  assert.equal(approvedStatus.status, 200);
+  assert.equal((await approvedStatus.json()).status, "confirmed");
+
   const confirmedLogin = await jsonRequest("/api/members/login", "POST", {
     identifier: "aline@example.org",
     password: "eglise2026",
   });
   assert.equal(confirmedLogin.status, 200);
   const session = await confirmedLogin.json();
+  assert.equal(session.status, "confirmed");
   assert.equal(session.member.firstName, "Aline");
   assert.ok(session.token);
 });
