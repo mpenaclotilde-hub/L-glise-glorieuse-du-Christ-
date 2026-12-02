@@ -61,6 +61,7 @@ const _memberSessionExpiresAtPrefsKey = 'egc_member_session_expires_at';
 const _memberProfilePrefsKey = 'egc_member_profile';
 const _memberStatusPrefsKey = 'egc_member_status';
 const _memberIdPrefsKey = 'egc_member_id';
+const _appTextScaleFactor = 0.9;
 String _memberWelcomeSeenPrefsKey(int memberId) =>
     'egc_member_approval_welcome_seen_$memberId';
 const egcBlue = Color(0xFF173B70);
@@ -71,6 +72,26 @@ const egcSurfaceBorder = Color(0xFFE5E3DD);
 final localNotifications = FlutterLocalNotificationsPlugin();
 Object? notificationInitializationError;
 Future<void> notificationsReady = Future<void>.value();
+
+class _ReducedTextScaler extends TextScaler {
+  const _ReducedTextScaler(this.parent);
+
+  final TextScaler parent;
+
+  @override
+  double scale(double fontSize) => parent.scale(fontSize) * _appTextScaleFactor;
+
+  @override
+  @Deprecated('Use scale instead.')
+  double get textScaleFactor => parent.textScaleFactor * _appTextScaleFactor;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _ReducedTextScaler && other.parent == parent;
+
+  @override
+  int get hashCode => Object.hash(_ReducedTextScaler, parent);
+}
 
 String _shareDateKey([DateTime? date]) {
   final value = date ?? DateTime.now();
@@ -173,6 +194,12 @@ class EgcApp extends StatelessWidget {
       title: 'EGC',
       theme: _buildEgcTheme(),
       home: const HomeShell(),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: _ReducedTextScaler(MediaQuery.textScalerOf(context)),
+        ),
+        child: child!,
+      ),
     );
   }
 }
@@ -937,7 +964,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             _tabNavigator(0, HomeScreen(key: _homeScreenKey)),
             _tabNavigator(1, BibleScreen(key: _bibleScreenKey)),
             _tabNavigator(2, const GiveScreen()),
-            _tabNavigator(3, const ProfileScreen()),
+            _tabNavigator(
+              3,
+              ProfileScreen(isMemberConnected: _memberSessionActive),
+            ),
           ]
         : <Widget>[
             _tabNavigator(0, HomeScreen(key: _homeScreenKey)),
@@ -5950,7 +5980,9 @@ void _openFeature(BuildContext context, String feature) {
 }
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  const ProfileScreen({super.key, this.isMemberConnected = false});
+
+  final bool isMemberConnected;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -6043,10 +6075,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   bool get _isMemberConnected =>
-      context
-          .findAncestorStateOfType<_HomeShellState>()
-          ?._memberSessionActive ??
-      false;
+      widget.isMemberConnected ||
+      (context
+              .findAncestorStateOfType<_HomeShellState>()
+              ?._memberSessionActive ??
+          false);
 
   void _signOut() {
     final shell = context.findAncestorStateOfType<_HomeShellState>();

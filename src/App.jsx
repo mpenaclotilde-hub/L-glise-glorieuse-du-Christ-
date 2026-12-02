@@ -12,7 +12,6 @@ const GiveScreen = lazy(() => import("./components/GiveScreen"));
 const EventsPage = lazy(() => import("./components/EventsPage"));
 const Inscription = lazy(() => import("./components/Formulaire"));
 const MemberLogin = lazy(() => import("./components/MemberLogin"));
-const TermsOfUse = lazy(() => import("./components/TermsOfUse.jsx"));
 const Formations = lazy(() => import("./components/Formations"));
 const Plandelecture = lazy(() => import("./components/Plandelecture"));
 const Encouragement = lazy(() => import("./components/Encouragement"));
@@ -864,6 +863,14 @@ export default function EgliseFoiVictoire() {
   // ── React Router ──────────────────────────────────────────────────────────
   const navigate = useNavigate();
   const location = useLocation();
+  const handleWebBack = () => {
+    const historyIndex = window.history.state?.idx;
+    if (typeof historyIndex === "number" && historyIndex > 0) {
+      navigate(-1);
+    } else {
+      navigate("/", { replace: true });
+    }
+  };
 
   const hideLayout =
     location.pathname === "/connexion" ||
@@ -2488,6 +2495,21 @@ useEffect(() => {
   }}
 >
         {/* ── Toute la navigation est gérée par React Router ── */}
+        {!isNativeApp &&
+          location.pathname !== "/" &&
+          location.pathname !== "/connexion" && (
+            <div className="web-content-back-wrap">
+              <button
+                type="button"
+                className="web-back-button"
+                onClick={handleWebBack}
+                aria-label="Retour"
+              >
+                <Icon name="chevronLeft" size={18} />
+                <span>Retour</span>
+              </button>
+            </div>
+          )}
         <div
           className={
             !isNativeApp &&
@@ -2506,7 +2528,10 @@ useEffect(() => {
           <Route path="/events" element={<EventsPage dark={dark} />} />
           <Route path="/inscription" element={<Inscription dark={dark} />} />
           <Route path="/connexion" element={<MemberLogin />} />
-          <Route path="/conditions-generales" element={<TermsOfUse />} />
+          <Route
+            path="/conditions-generales"
+            element={<Navigate to="/" replace />}
+          />
           <Route path="/formations" element={<Formations dark={dark} native={Capacitor.getPlatform() === "android"} />} />
           <Route path="/live" element={<Lives dark={dark} />} />
           <Route path="/prayer" element={<PrayerRequest dark={dark} />} />

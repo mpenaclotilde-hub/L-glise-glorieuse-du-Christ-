@@ -120,19 +120,6 @@ export default function Footer({ dark }) {
             >
               Venez vivre la présence de Dieu avec nous.
             </p>
-            <Link
-              to="/conditions-generales"
-              style={{
-                display: "inline-flex",
-                marginBottom: 16,
-                color: C.text,
-                fontSize: 13,
-                fontWeight: 600,
-              }}
-            >
-              Conditions générales d’utilisation
-            </Link>
-
             <div
               style={{
                 display: "flex",

@@ -357,6 +357,36 @@ textarea:focus-visible {
   text-decoration: none;
 }
 
+.web-content-back-wrap {
+  box-sizing: border-box;
+  width: min(1280px, 100%);
+  margin: 0 auto;
+  padding: 12px clamp(16px, 2.8vw, 34px) 0;
+}
+
+.web-back-button {
+  display: inline-flex;
+  min-height: 38px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  background: var(--app-card);
+  color: var(--app-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.web-back-button:hover {
+  border-color: var(--app-accent);
+  background: color-mix(in srgb, var(--app-accent) 10%, var(--app-card));
+}
+
 .web-brand-link .app-logo {
   width: 52px;
   height: 44px;
@@ -4043,6 +4073,10 @@ html[data-theme="dark"] .personalized-plan-check input {
   .app-web .web-brand-link .app-logo {
     width: 40px;
     height: 40px;
+  }
+
+  .web-content-back-wrap {
+    padding: 8px 16px 0;
   }
 
   .app-web .web-donate-button {

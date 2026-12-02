@@ -347,6 +347,7 @@ void main() {
     expect(find.byKey(const ValueKey('shell-tab-logout')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('shell-tab-3')));
     await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Votre compte est connecté.'), findsOneWidget);
     expect(find.byKey(const ValueKey('profile-login-submit')), findsNothing);
     expect(find.byKey(const ValueKey('profile-logout')), findsOneWidget);
     expect(find.text('Conditions générales d’utilisation'), findsOneWidget);
@@ -620,6 +621,18 @@ void main() {
       isNotNull,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Profile shows logout instead of login when connected', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: ProfileScreen(isMemberConnected: true)),
+    );
+
+    expect(find.text('Votre compte est connecté.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('profile-logout')), findsOneWidget);
+    expect(find.byKey(const ValueKey('profile-login-submit')), findsNothing);
   });
 
   testWidgets('Bible resources and reading plan match the mobile layout', (

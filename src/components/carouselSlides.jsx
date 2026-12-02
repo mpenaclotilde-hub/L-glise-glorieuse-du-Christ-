@@ -728,7 +728,6 @@ export const ProfileScreen = ({ dark }) => {
     { label: "Inscription", path: "/Inscription" },
     { label: "Se connecter", path: "/connexion" },
     { label: "A propos", path: "/about" },
-    { label: "Conditions générales d’utilisation", path: "/conditions-generales" },
   ];
 
   return (
