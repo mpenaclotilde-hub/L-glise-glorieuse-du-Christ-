@@ -637,6 +637,91 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   assert.equal(separateIp.status, 401);
 });
 
+test("member registration waits for admin approval before member login", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "egc-member-auth-test-"));
+  const { app, db } = createApp({
+    databasePath: path.join(directory, "test.sqlite"),
+    jwtSecret: JWT_SECRET,
+    adminEmail: ADMIN_EMAIL,
+    adminPassword: ADMIN_PASSWORD,
+  });
+  const server = createServer(app);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  t.after(async () => {
+    await new Promise((resolve, reject) => {
+      server.close((error) => error ? reject(error) : resolve());
+    });
+    db.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  const jsonRequest = (route, method, body, headers = {}) => fetch(`${baseUrl}${route}`, {
+    method,
+    headers: { "Content-Type": "application/json", ...headers },
+    body: JSON.stringify(body),
+  });
+
+  const weakPassword = await jsonRequest("/api/members/register", "POST", {
+    firstName: "Aline",
+    lastName: "Moké",
+    phone: "+242061234567",
+    email: "",
+    password: "password",
+  });
+  assert.equal(weakPassword.status, 400);
+
+  const registration = await jsonRequest("/api/members/register", "POST", {
+    firstName: "Aline",
+    lastName: "Moké",
+    phone: "+242061234567",
+    email: "aline@example.org",
+    password: "eglise2026",
+  });
+  assert.equal(registration.status, 201);
+  const registered = await registration.json();
+
+  const pendingLogin = await jsonRequest("/api/members/login", "POST", {
+    identifier: "+242061234567",
+    password: "eglise2026",
+  });
+  assert.equal(pendingLogin.status, 403);
+
+  const duplicate = await jsonRequest("/api/members/register", "POST", {
+    firstName: "Aline",
+    lastName: "Moké",
+    phone: "+242061234567",
+    email: "aline@example.org",
+    password: "eglise2026",
+  });
+  assert.equal(duplicate.status, 409);
+
+  const adminLogin = await jsonRequest("/api/admin/auth/login", "POST", {
+    email: ADMIN_EMAIL,
+    password: ADMIN_PASSWORD,
+  });
+  assert.equal(adminLogin.status, 200);
+  const { token } = await adminLogin.json();
+
+  const approve = await jsonRequest(
+    `/api/admin/registrations/${registered.registration.id}`,
+    "PATCH",
+    { status: "confirmed" },
+    { Authorization: `Bearer ${token}` },
+  );
+  assert.equal(approve.status, 200);
+
+  const confirmedLogin = await jsonRequest("/api/members/login", "POST", {
+    identifier: "aline@example.org",
+    password: "eglise2026",
+  });
+  assert.equal(confirmedLogin.status, 200);
+  const session = await confirmedLogin.json();
+  assert.equal(session.member.firstName, "Aline");
+  assert.ok(session.token);
+});
+
 test("server refuses weak secrets and bootstrap passwords", () => {
   assert.throws(() => createApp({
     databasePath: ":memory:",

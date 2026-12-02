@@ -41,6 +41,22 @@ const loginSchema = z.object({
   password: z.string().min(1).max(200),
 }).strict();
 
+const memberRegisterSchema = z.object({
+  firstName: z.string().trim().min(1).max(80),
+  lastName: z.string().trim().min(1).max(80),
+  phone: z.string().trim().regex(/^\+?[\d\s().-]+$/, "Numéro de téléphone invalide").min(8).max(40),
+  email: z.string().trim().email().max(254).optional().or(z.literal("")),
+  password: z.string().min(8).max(128).refine(
+    (value) => /[^\W\d_]/u.test(value) && /\d/.test(value),
+    "Le mot de passe doit contenir au moins 8 caractères, une lettre et un chiffre.",
+  ),
+}).strict();
+
+const memberLoginSchema = z.object({
+  identifier: z.string().trim().min(3).max(254),
+  password: z.string().min(1).max(128),
+}).strict();
+
 const donationSchema = z.object({
   noms_prenoms: z.string().trim().min(3).max(120),
   phone: z.string().trim().regex(/^\d{9}$/),
@@ -455,6 +471,7 @@ export function createApp({
 
   const adminRows = db.prepare("SELECT id, email, password_hash FROM admins").all();
   const dummyPasswordHash = bcrypt.hashSync(randomUUID(), 12);
+  const dummyMemberPasswordHash = bcrypt.hashSync(randomUUID(), 12);
   const allowedOrigins = new Set([
     ...(publicOrigins ?? [
       "http://localhost:3000",
@@ -897,6 +914,148 @@ export function createApp({
       success: true,
       reused: !result.created,
       registration: publicRegistration(result.registration),
+    });
+  });
+
+  app.post("/api/members/register", publicWriteLimit, async (request, response) => {
+    const parsed = memberRegisterSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({
+        message: parsed.error.issues[0]?.message ?? "Les informations d’inscription sont invalides.",
+      });
+      return;
+    }
+
+    const value = parsed.data;
+    const normalizedPhone = normalizePhone(value.phone);
+    if (normalizedPhone.length < 8 || normalizedPhone.length > 12) {
+      response.status(400).json({ message: "Numéro de téléphone invalide." });
+      return;
+    }
+
+    const existing = db.prepare(`
+      SELECT id, status
+      FROM registrations
+      WHERE registration_kind = 'membership' AND normalized_phone = ?
+    `).get(normalizedPhone);
+    if (existing && existing.status !== "rejected") {
+      response.status(409).json({
+        message: existing.status === "confirmed"
+          ? "Ce numéro est déjà associé à un membre validé."
+          : "Une demande d’inscription est déjà en attente pour ce numéro.",
+      });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(value.password, 12);
+    const email = value.email?.trim().toLowerCase() || null;
+    let registrationId;
+    if (existing) {
+      db.prepare(`
+        UPDATE registrations
+        SET first_name = ?, last_name = ?, phone = ?, email = ?,
+            password_hash = ?, status = 'pending', updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+      `).run(
+        value.firstName,
+        value.lastName,
+        value.phone,
+        email,
+        passwordHash,
+        existing.id,
+      );
+      registrationId = existing.id;
+    } else {
+      const result = db.prepare(`
+        INSERT INTO registrations (
+          registration_kind, activity_key, activity_name, first_name, last_name,
+          phone, normalized_phone, email, answers_json, status, password_hash
+        ) VALUES ('membership', 'membership:eglise', 'Inscription membre', ?, ?, ?, ?, ?, '{}', 'pending', ?)
+      `).run(
+        value.firstName,
+        value.lastName,
+        value.phone,
+        normalizedPhone,
+        email,
+        passwordHash,
+      );
+      registrationId = Number(result.lastInsertRowid);
+    }
+
+    response.status(201).json({
+      success: true,
+      registration: {
+        id: registrationId,
+        status: "pending",
+        firstName: value.firstName,
+        lastName: value.lastName,
+      },
+    });
+  });
+
+  app.post("/api/members/login", loginLimit, async (request, response) => {
+    const parsed = memberLoginSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({ message: "Identifiants invalides." });
+      return;
+    }
+
+    const identifier = parsed.data.identifier;
+    const looksLikeEmail = identifier.includes("@");
+    const normalizedPhone = normalizePhone(identifier);
+    const member = looksLikeEmail
+      ? db.prepare(`
+          SELECT * FROM registrations
+          WHERE registration_kind = 'membership'
+            AND email COLLATE NOCASE = ?
+          LIMIT 1
+        `).get(identifier.toLowerCase())
+      : db.prepare(`
+          SELECT * FROM registrations
+          WHERE registration_kind = 'membership'
+            AND normalized_phone = ?
+          LIMIT 1
+        `).get(normalizedPhone);
+
+    const passwordMatches = await bcrypt.compare(
+      parsed.data.password,
+      member?.password_hash && member.password_hash !== ""
+        ? member.password_hash
+        : dummyMemberPasswordHash,
+    );
+
+    if (!member || !passwordMatches) {
+      response.status(401).json({ message: "Numéro/e-mail ou mot de passe incorrect." });
+      return;
+    }
+    if (member.status === "pending") {
+      response.status(403).json({
+        message: "Votre inscription est en attente de validation par l’administration.",
+      });
+      return;
+    }
+    if (member.status !== "confirmed") {
+      response.status(403).json({
+        message: "Votre inscription n’a pas été validée.",
+      });
+      return;
+    }
+
+    const token = jwt.sign(
+      { role: "member" },
+      jwtSecret,
+      { algorithm: "HS256", subject: String(member.id), expiresIn: "30d" },
+    );
+    response.json({
+      token,
+      expiresIn: 2592000,
+      member: {
+        id: member.id,
+        firstName: member.first_name,
+        lastName: member.last_name,
+        phone: member.phone,
+        email: member.email,
+      },
     });
   });
 

@@ -219,6 +219,9 @@ export function openDatabase(databasePath) {
       CHECK (training_status IN ('', 'in_progress', 'passed', 'failed'))
     `);
   }
+  if (!registrationColumns.has("password_hash")) {
+    db.exec("ALTER TABLE registrations ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''");
+  }
 
   const testimonyColumns = new Set(
     db.prepare("PRAGMA table_info(testimonies)").all().map((column) => column.name),

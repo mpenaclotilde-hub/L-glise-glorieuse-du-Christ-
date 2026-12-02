@@ -58,6 +58,13 @@ generate its public domain.
 ## What is implemented
 
 - Public membership sign-up at `POST /api/inscription`.
+- Member account registration at `POST /api/members/register` stores a bcrypt
+  password hash with a pending membership application. Passwords must contain
+  at least eight characters, including a letter and a digit; phone numbers are
+  unique for member accounts.
+- Member login at `POST /api/members/login` accepts a phone number or email and
+  returns a 30-day JWT only after an administrator confirms the membership
+  application. Pending and rejected applications cannot sign in.
 - Public training sign-up at `POST /api/formations`.
 - The website video archive uses the YouTube uploads playlist with pagination
   when `YOUTUBE_API_KEY` is configured. Without it, the endpoint shows the
