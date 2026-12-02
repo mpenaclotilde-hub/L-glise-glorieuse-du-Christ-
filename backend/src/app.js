@@ -23,6 +23,7 @@ const DEFAULT_YOUTUBE_CHANNEL_ID = "UCQi00Q-CJ5mGtbeMnrlqc4Q";
 const FALLBACK_VIDEO_IDS = ["-L5muQwfe28", "5e6qmOq2spA", "_SN_Nf5rjBg", "MHBnX57oivs"];
 const MAX_CAROUSEL_ANNOUNCEMENTS = 7;
 const MAX_TESTIMONY_AUDIO_BYTES = 12 * 1024 * 1024;
+const MEMBER_APP_ACTIVITY_KEY = "membership:egc-mobile";
 const TESTIMONY_AUDIO_TYPES = new Map([
   ["audio/webm", { extension: "webm", contentType: "audio/webm" }],
   ["audio/ogg", { extension: "ogg", contentType: "audio/ogg" }],
@@ -932,12 +933,14 @@ export function createApp({
       response.status(400).json({ message: "Numéro de téléphone invalide." });
       return;
     }
+    const email = value.email?.trim().toLowerCase() || null;
+    const passwordHash = await bcrypt.hash(value.password, 12);
 
     const existing = db.prepare(`
       SELECT id, status
       FROM registrations
-      WHERE registration_kind = 'membership' AND normalized_phone = ?
-    `).get(normalizedPhone);
+      WHERE activity_key = ? AND normalized_phone = ?
+    `).get(MEMBER_APP_ACTIVITY_KEY, normalizedPhone);
     if (existing && existing.status !== "rejected") {
       response.status(409).json({
         message: existing.status === "confirmed"
@@ -947,8 +950,20 @@ export function createApp({
       return;
     }
 
-    const passwordHash = await bcrypt.hash(value.password, 12);
-    const email = value.email?.trim().toLowerCase() || null;
+    if (email) {
+      const emailOwner = db.prepare(`
+        SELECT normalized_phone
+        FROM registrations
+        WHERE activity_key = ? AND email COLLATE NOCASE = ?
+      `).get(MEMBER_APP_ACTIVITY_KEY, email);
+      if (emailOwner && emailOwner.normalized_phone !== normalizedPhone) {
+        response.status(409).json({
+          message: "Cette adresse e-mail est déjà associée à un compte membre.",
+        });
+        return;
+      }
+    }
+
     let registrationId;
     if (existing) {
       db.prepare(`
@@ -970,8 +985,9 @@ export function createApp({
         INSERT INTO registrations (
           registration_kind, activity_key, activity_name, first_name, last_name,
           phone, normalized_phone, email, answers_json, status, password_hash
-        ) VALUES ('membership', 'membership:eglise', 'Inscription membre', ?, ?, ?, ?, ?, '{}', 'pending', ?)
+        ) VALUES ('membership', ?, 'Accès à l’application EGC', ?, ?, ?, ?, ?, '{}', 'pending', ?)
       `).run(
+        MEMBER_APP_ACTIVITY_KEY,
         value.firstName,
         value.lastName,
         value.phone,
@@ -1006,16 +1022,16 @@ export function createApp({
     const member = looksLikeEmail
       ? db.prepare(`
           SELECT * FROM registrations
-          WHERE registration_kind = 'membership'
+          WHERE activity_key = ?
             AND email COLLATE NOCASE = ?
           LIMIT 1
-        `).get(identifier.toLowerCase())
+        `).get(MEMBER_APP_ACTIVITY_KEY, identifier.toLowerCase())
       : db.prepare(`
           SELECT * FROM registrations
-          WHERE registration_kind = 'membership'
+          WHERE activity_key = ?
             AND normalized_phone = ?
           LIMIT 1
-        `).get(normalizedPhone);
+        `).get(MEMBER_APP_ACTIVITY_KEY, normalizedPhone);
 
     const passwordMatches = await bcrypt.compare(
       parsed.data.password,

@@ -222,6 +222,14 @@ export function openDatabase(databasePath) {
   if (!registrationColumns.has("password_hash")) {
     db.exec("ALTER TABLE registrations ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''");
   }
+  db.prepare(`
+    UPDATE registrations
+    SET activity_key = 'membership:egc-mobile',
+        activity_name = 'Accès à l’application EGC'
+    WHERE registration_kind = 'membership'
+      AND activity_key = 'membership:eglise'
+      AND password_hash <> ''
+  `).run();
 
   const testimonyColumns = new Set(
     db.prepare("PRAGMA table_info(testimonies)").all().map((column) => column.name),

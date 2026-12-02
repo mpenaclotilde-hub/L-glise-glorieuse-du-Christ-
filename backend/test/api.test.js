@@ -662,6 +662,13 @@ test("member registration waits for admin approval before member login", async (
     headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
+  db.prepare(`
+    INSERT INTO registrations (
+      registration_kind, activity_key, activity_name, first_name, last_name,
+      phone, normalized_phone, email, answers_json, status
+    ) VALUES ('membership', 'membership:church', 'Adhésion à l’église',
+      'Aline', 'Moké', '+242061234567', '061234567', NULL, '{}', 'confirmed')
+  `).run();
 
   const weakPassword = await jsonRequest("/api/members/register", "POST", {
     firstName: "Aline",
@@ -681,6 +688,12 @@ test("member registration waits for admin approval before member login", async (
   });
   assert.equal(registration.status, 201);
   const registered = await registration.json();
+  assert.equal(
+    db.prepare(`
+      SELECT status FROM registrations WHERE activity_key = 'membership:church'
+    `).get().status,
+    "confirmed",
+  );
 
   const pendingLogin = await jsonRequest("/api/members/login", "POST", {
     identifier: "+242061234567",
@@ -696,6 +709,15 @@ test("member registration waits for admin approval before member login", async (
     password: "eglise2026",
   });
   assert.equal(duplicate.status, 409);
+
+  const duplicateEmail = await jsonRequest("/api/members/register", "POST", {
+    firstName: "Paul",
+    lastName: "Moké",
+    phone: "+242069876543",
+    email: "ALINE@example.org",
+    password: "eglise2026",
+  });
+  assert.equal(duplicateEmail.status, 409);
 
   const adminLogin = await jsonRequest("/api/admin/auth/login", "POST", {
     email: ADMIN_EMAIL,
