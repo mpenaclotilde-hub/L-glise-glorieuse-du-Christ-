@@ -13262,6 +13262,7 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
 
 .app-web .egc-site-hero-right > .egc-site-hero-visual > img {
   opacity: 1;
+  transform: translateY(-18px);
 }
 
 .app-web .egc-site-hero-right.is-resting > .egc-site-hero-visual {
