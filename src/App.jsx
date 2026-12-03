@@ -1113,10 +1113,6 @@ useEffect(() => {
   };
 
   const visibleSlides = carouselSlides.slice(0, MAX_CAROUSEL_SLIDES);
-  const activeHeroAnnouncement = heroAnnouncementCycleComplete
-    ? null
-    : visibleSlides[heroAnnouncementIndex] || null;
-  const heroAnnouncementResting = !activeHeroAnnouncement;
   const isPurposeMode = carouselMode === "purpose";
   const carouselSlideCount = Math.max(
     isPurposeMode ? PLATFORM_DEMOS.length : visibleSlides.length,
@@ -1506,68 +1502,8 @@ useEffect(() => {
             <button type="submit">Rechercher</button>
           </form>
         </div>
-        <div className={`egc-site-hero-right${heroAnnouncementResting ? " is-resting" : ""}`}>
+        <div className="egc-site-hero-right is-resting">
           <EgcHeroLogo dark={dark} />
-          {activeHeroAnnouncement ? (
-            <div className="egc-site-hero-announcements" aria-label="Annonces et événements">
-              <div className="egc-site-hero-announcements-heading">
-                <span>Annonces et événements</span>
-                <strong>
-                  {String(heroAnnouncementIndex + 1).padStart(2, "0")}
-                  <span> / {String(visibleSlides.length).padStart(2, "0")}</span>
-                </strong>
-              </div>
-              <button
-                key={activeHeroAnnouncement.id ?? heroAnnouncementIndex}
-                type="button"
-                className="egc-site-hero-announcement"
-                onClick={() => setSelectedAnnouncement(activeHeroAnnouncement)}
-                aria-label={`Afficher les détails : ${activeHeroAnnouncement.titre || activeHeroAnnouncement.title || "Actualité EGC"}`}
-              >
-                <img
-                  src={getImageUrl(activeHeroAnnouncement.image || activeHeroAnnouncement.imageUrl) || imageLocal}
-                  alt=""
-                  onError={(event) => {
-                    event.currentTarget.onerror = null;
-                    event.currentTarget.src = imageLocal;
-                  }}
-                />
-                <span className="egc-site-hero-announcement-copy">
-                  <span className="egc-site-hero-announcement-type">
-                    {activeHeroAnnouncement.type || "Actualité EGC"}
-                  </span>
-                  <strong>
-                    {activeHeroAnnouncement.titre || activeHeroAnnouncement.title || "Vie de l’Église"}
-                  </strong>
-                  <span className="egc-site-hero-announcement-date">
-                    {activeHeroAnnouncement.dateEvent ||
-                      activeHeroAnnouncement.date ||
-                      activeHeroAnnouncement.freq ||
-                      "Église Glorieuse du Christ"}
-                  </span>
-                  <span className="egc-site-hero-announcement-description">
-                    {activeHeroAnnouncement.description ||
-                      activeHeroAnnouncement.resume ||
-                      "Découvrez les dernières annonces et les prochains rendez-vous de l’Église."}
-                  </span>
-                  <span className="egc-site-hero-announcement-action">
-                    Découvrir <Icon name="chevronRight" size={15} color="currentColor" />
-                  </span>
-                </span>
-              </button>
-              <div
-                className="egc-site-hero-announcement-progress"
-                aria-label={`Annonce ${heroAnnouncementIndex + 1} sur ${visibleSlides.length}`}
-              >
-                {visibleSlides.map((announcement, index) => (
-                  <span
-                    key={announcement.id ?? index}
-                    className={index === heroAnnouncementIndex ? "is-active" : ""}
-                  />
-                ))}
-              </div>
-            </div>
-          ) : null}
         </div>
       </section>
 
