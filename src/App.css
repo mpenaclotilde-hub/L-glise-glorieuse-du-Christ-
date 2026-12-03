@@ -13256,7 +13256,8 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
   overflow: hidden;
   opacity: 0.18;
   pointer-events: none;
-  transition: opacity 450ms ease;
+  transform: scale(0.96);
+  transition: opacity 450ms ease, transform 450ms ease;
 }
 
 .app-web .egc-site-hero-right > .egc-site-hero-visual > img {
@@ -13265,6 +13266,7 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
 
 .app-web .egc-site-hero-right.is-resting > .egc-site-hero-visual {
   opacity: 1;
+  transform: scale(1);
 }
 
 .egc-site-hero-announcements {
@@ -13406,22 +13408,6 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
   transform: scaleX(0);
   transform-origin: left center;
   animation: egc-site-hero-announcement-progress 5s linear both;
-}
-
-.egc-site-hero-announcements-empty {
-  position: relative;
-  z-index: 1;
-  width: min(100%, 490px);
-  margin: 0;
-  padding: 20px 22px;
-  border: 1px solid rgba(229, 201, 120, 0.28);
-  border-radius: 17px;
-  background: rgba(8, 24, 39, 0.42);
-  color: rgba(245, 242, 233, 0.8);
-  font-size: 13px;
-  line-height: 1.6;
-  text-align: center;
-  backdrop-filter: blur(8px);
 }
 
 @keyframes egc-site-hero-announcement-in {
@@ -13910,12 +13896,6 @@ html[data-theme="light"] .app-web .egc-site-hero-actions button + button:hover {
   color: #fff;
 }
 
-html[data-theme="light"] .app-web .egc-site-hero-announcements-empty {
-  border-color: #293fe8;
-  background: #ffffff;
-  color: #293fe8;
-}
-
 .app-web .egc-site-theme-toggle-mobile {
   display: none;
 }
@@ -14047,4 +14027,29 @@ html[data-theme="light"] .app-web .egc-site-mobile-nav {
 
 html[data-theme="light"] .app-web .egc-site-mobile-nav a {
   color: #293fe8;
+}
+
+@media (min-width: 601px) {
+  .app-web .egc-site-hero-right {
+    justify-self: stretch;
+    align-self: stretch;
+    place-items: stretch;
+  }
+
+  .app-web .egc-site-hero-announcements {
+    width: 100%;
+    max-width: none;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .app-web .egc-site-hero-announcement {
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .app-web .egc-site-hero-announcement > img {
+    min-height: 0;
+  }
 }

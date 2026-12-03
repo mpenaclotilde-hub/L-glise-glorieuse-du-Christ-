@@ -1116,7 +1116,7 @@ useEffect(() => {
   const activeHeroAnnouncement = heroAnnouncementCycleComplete
     ? null
     : visibleSlides[heroAnnouncementIndex] || null;
-  const heroAnnouncementResting = heroAnnouncementCycleComplete || visibleSlides.length === 0;
+  const heroAnnouncementResting = !activeHeroAnnouncement;
   const isPurposeMode = carouselMode === "purpose";
   const carouselSlideCount = Math.max(
     isPurposeMode ? PLATFORM_DEMOS.length : visibleSlides.length,
@@ -1324,16 +1324,12 @@ useEffect(() => {
     const y = scrollElement.scrollTop;
     if (y > lastScrollY.current + 8) {
       setNavVisible(false);
-      if (heroAnnouncementCycleComplete) {
-        setHeroAnnouncementIndex(0);
-        setHeroAnnouncementCycleComplete(false);
-      }
     }
     else if (y < lastScrollY.current - 8) setNavVisible(true);
     lastScrollY.current = y;
 
     if (e.target === scrollElement) updateActiveHomeRow(scrollElement);
-  }, [heroAnnouncementCycleComplete, updateActiveHomeRow]);
+  }, [updateActiveHomeRow]);
 
   // Touch swipe carousel
   const onTouchStart = (e) => {
@@ -1452,8 +1448,8 @@ useEffect(() => {
         <div className="egc-site-hero-content">
           <span>ÉGLISE GLORIEUSE DU CHRIST · BRAZZAVILLE</span>
           <h1>
-            Une famille de foi,
-            <em>pour grandir ensemble</em>
+            Croître jusqu’à
+            <em>manifester Christ dans sa plénitude</em>
           </h1>
           <div className="egc-site-hero-focus">
             <span>À découvrir :</span>
@@ -1571,10 +1567,6 @@ useEffect(() => {
                 ))}
               </div>
             </div>
-          ) : visibleSlides.length === 0 ? (
-            <p className="egc-site-hero-announcements-empty">
-              Les annonces et les événements publiés apparaîtront ici.
-            </p>
           ) : null}
         </div>
       </section>
