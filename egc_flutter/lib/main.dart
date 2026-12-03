@@ -67,7 +67,6 @@ String _memberWelcomeSeenPrefsKey(int memberId) =>
 const egcBlue = Color(0xFF173B70);
 const egcDeepBlue = Color(0xFF102A50);
 const egcGold = Color(0xFFC9A84C);
-const egcBackground = Color(0xFFF5F7FB);
 const egcSurfaceBorder = Color(0xFFE5E3DD);
 final localNotifications = FlutterLocalNotificationsPlugin();
 Object? notificationInitializationError;
@@ -192,7 +191,9 @@ class EgcApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'EGC',
-      theme: _buildEgcTheme(),
+      theme: _buildEgcTheme(Brightness.light),
+      darkTheme: _buildEgcTheme(Brightness.dark),
+      themeMode: ThemeMode.system,
       home: const HomeShell(),
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
@@ -204,36 +205,37 @@ class EgcApp extends StatelessWidget {
   }
 }
 
-ThemeData _buildEgcTheme() {
-  const navy = egcBlue;
+ThemeData _buildEgcTheme(Brightness brightness) {
+  final isDark = brightness == Brightness.dark;
+  final navy = isDark ? const Color(0xFFE7EEF8) : egcBlue;
+  final buttonBlue = isDark ? const Color(0xFF315F9D) : egcBlue;
   const gold = egcGold;
-  const muted = Color(0xFF687386);
-  const border = egcSurfaceBorder;
-  const surface = Colors.white;
+  final muted = isDark ? const Color(0xFFADB8C7) : const Color(0xFF687386);
+  final border = isDark ? const Color(0xFF324256) : egcSurfaceBorder;
+  final surface = isDark ? const Color(0xFF132337) : Colors.white;
+  final background = isDark ? const Color(0xFF0A1624) : const Color(0xFFF5F7FB);
   final colorScheme =
-      ColorScheme.fromSeed(
-        seedColor: navy,
-        brightness: Brightness.light,
-      ).copyWith(
-        primary: navy,
+      ColorScheme.fromSeed(seedColor: egcBlue, brightness: brightness).copyWith(
+        primary: buttonBlue,
         onPrimary: Colors.white,
         secondary: gold,
         onSecondary: egcDeepBlue,
         surface: surface,
         onSurface: navy,
         outline: border,
+        outlineVariant: border,
         error: const Color(0xFFB23B3B),
       );
   final base = ThemeData(useMaterial3: true, colorScheme: colorScheme);
   final roundedInput = OutlineInputBorder(
     borderRadius: BorderRadius.circular(14),
-    borderSide: const BorderSide(color: border),
+    borderSide: BorderSide(color: border),
   );
 
   return base.copyWith(
-    scaffoldBackgroundColor: egcBackground,
+    scaffoldBackgroundColor: background,
     textTheme: base.textTheme.apply(bodyColor: navy, displayColor: navy),
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: surface,
       foregroundColor: navy,
       surfaceTintColor: Colors.transparent,
@@ -257,19 +259,19 @@ ThemeData _buildEgcTheme() {
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: border),
+        side: BorderSide(color: border),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      hintStyle: const TextStyle(color: muted),
-      labelStyle: const TextStyle(color: muted),
+      hintStyle: TextStyle(color: muted),
+      labelStyle: TextStyle(color: muted),
       border: roundedInput,
       enabledBorder: roundedInput,
       focusedBorder: roundedInput.copyWith(
-        borderSide: const BorderSide(color: navy, width: 1.5),
+        borderSide: BorderSide(color: navy, width: 1.5),
       ),
       errorBorder: roundedInput.copyWith(
         borderSide: const BorderSide(color: Color(0xFFB23B3B)),
@@ -280,7 +282,7 @@ ThemeData _buildEgcTheme() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: navy,
+        backgroundColor: buttonBlue,
         foregroundColor: Colors.white,
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -290,7 +292,7 @@ ThemeData _buildEgcTheme() {
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: navy,
+        backgroundColor: buttonBlue,
         foregroundColor: Colors.white,
         minimumSize: const Size(48, 48),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -301,7 +303,7 @@ ThemeData _buildEgcTheme() {
       style: OutlinedButton.styleFrom(
         foregroundColor: navy,
         minimumSize: const Size(44, 44),
-        side: const BorderSide(color: border),
+        side: BorderSide(color: border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     ),
@@ -313,27 +315,27 @@ ThemeData _buildEgcTheme() {
     ),
     chipTheme: base.chipTheme.copyWith(
       backgroundColor: surface,
-      selectedColor: navy,
-      side: const BorderSide(color: border),
-      labelStyle: const TextStyle(color: navy, fontWeight: FontWeight.w600),
+      selectedColor: buttonBlue,
+      side: BorderSide(color: border),
+      labelStyle: TextStyle(color: navy, fontWeight: FontWeight.w600),
       secondaryLabelStyle: const TextStyle(
         color: Colors.white,
         fontWeight: FontWeight.w700,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(99)),
     ),
-    listTileTheme: const ListTileThemeData(
+    listTileTheme: ListTileThemeData(
       iconColor: navy,
       textColor: navy,
       minVerticalPadding: 8,
-      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
     ),
-    dividerTheme: const DividerThemeData(color: border, thickness: 1, space: 1),
-    bottomSheetTheme: const BottomSheetThemeData(
+    dividerTheme: DividerThemeData(color: border, thickness: 1, space: 1),
+    bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
@@ -342,9 +344,11 @@ ThemeData _buildEgcTheme() {
       contentTextStyle: const TextStyle(color: Colors.white),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
-    progressIndicatorTheme: const ProgressIndicatorThemeData(
+    progressIndicatorTheme: ProgressIndicatorThemeData(
       color: egcGold,
-      linearTrackColor: Color(0xFFE8EAF0),
+      linearTrackColor: isDark
+          ? const Color(0xFF39495C)
+          : const Color(0xFFE8EAF0),
     ),
     splashColor: egcGold.withValues(alpha: 0.1),
     highlightColor: egcGold.withValues(alpha: 0.06),
@@ -377,9 +381,9 @@ class EgcAppBar extends StatelessWidget implements PreferredSizeWidget {
         onPressed: () => _goBack(context),
         icon: const Icon(Icons.chevron_left, size: 22),
         style: IconButton.styleFrom(
-          backgroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.surface,
           shape: const CircleBorder(),
-          side: const BorderSide(color: Color(0xFFD8DCE4)),
+          side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
         ),
         constraints: const BoxConstraints.tightFor(width: 44, height: 44),
         padding: EdgeInsets.zero,
@@ -629,7 +633,7 @@ Widget _eventInfo(String label, Object value, {bool gold = false}) => Container(
       const SizedBox(height: 4),
       Text(
         value.toString(),
-        style: const TextStyle(
+        style: TextStyle(
           color: Color(0xFF1D2C45),
           fontSize: 12,
           fontWeight: FontWeight.w700,
@@ -978,15 +982,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       fit: StackFit.expand,
       children: [
         Scaffold(
-          backgroundColor: egcBackground,
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           body: IndexedStack(index: index, children: stackChildren),
           bottomNavigationBar: _hideBottomNavigation || _showApprovalWelcome
               ? null
               : Container(
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    border: const Border(
-                      top: BorderSide(color: Color(0xFFD2D2D7)),
+                    color: Theme.of(context).colorScheme.surface,
+                    border: Border(
+                      top: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
                     ),
                     boxShadow: [
                       BoxShadow(
@@ -1252,8 +1258,10 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _dailyReadStatusLoaded = false;
   bool _isOnline = true;
   bool _networkReady = false;
+  bool _isDirectCountdownVisible = true;
   String _memberFirstName = '';
   Timer? _carouselTimer;
+  Timer? _directCountdownVisibilityTimer;
   Timer? _networkTimer;
   Timer? _contentRefreshTimer;
 
@@ -1372,9 +1380,22 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  void _startDirectCountdownVisibilityCycle() {
+    _directCountdownVisibilityTimer?.cancel();
+    if (_directAnnouncement == null) return;
+    _directCountdownVisibilityTimer = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) {
+        if (!mounted) return;
+        setState(() => _isDirectCountdownVisible = !_isDirectCountdownVisible);
+      },
+    );
+  }
+
   @override
   void dispose() {
     _carouselTimer?.cancel();
+    _directCountdownVisibilityTimer?.cancel();
     _networkTimer?.cancel();
     _contentRefreshTimer?.cancel();
     _carouselController.dispose();
@@ -1493,7 +1514,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       setState(() {
         _completedReadingDays = completed.intersection(planDays).length;
-        _readingPlanDayCount = plan.length;
+        _readingPlanDayCount = planDays.length;
         _readingProgressLoaded = true;
       });
     } on Exception catch (error, stackTrace) {
@@ -1566,7 +1587,13 @@ class _HomeScreenState extends State<HomeScreen> {
     if (cached != null) {
       try {
         final items = _decodeAnnouncements(jsonDecode(cached));
-        if (mounted) setState(() => _announcements = items);
+        if (mounted) {
+          setState(() {
+            _announcements = items;
+            _isDirectCountdownVisible = true;
+          });
+          _startDirectCountdownVisibilityCycle();
+        }
       } on FormatException catch (error) {
         debugPrint('Le cache des annonces est invalide : $error');
       }
@@ -1584,7 +1611,11 @@ class _HomeScreenState extends State<HomeScreen> {
       final items = _decodeAnnouncements(jsonDecode(response.body));
       await prefs.setString('egc_cached_announcements', jsonEncode(items));
       if (!mounted) return;
-      setState(() => _announcements = items);
+      setState(() {
+        _announcements = items;
+        _isDirectCountdownVisible = true;
+      });
+      _startDirectCountdownVisibilityCycle();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_carouselController.hasClients) return;
         final page = _carouselController.page?.round() ?? 0;
@@ -1834,7 +1865,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 alignment: Alignment.centerLeft,
               ),
             ),
-            if (_directAnnouncement != null)
+            if (_directAnnouncement != null && _isDirectCountdownVisible)
               Positioned(
                 left: 16,
                 right: 16,
@@ -2545,6 +2576,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     onTap: () => _openHomeFeature(context, 'announcements'),
                   ),
               _statCard(
+                key: const ValueKey('home-reading-plan-stat'),
                 kicker: 'PLAN DE LECTURE',
                 value: _readingProgressLoaded
                     ? '$_completedReadingDays / $_readingPlanDayCount jours'
@@ -3159,7 +3191,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
         final height = min(MediaQuery.sizeOf(context).height * 0.92, 720.0);
         return Dialog(
           insetPadding: const EdgeInsets.all(20),
-          backgroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(26),
           ),
@@ -4105,15 +4137,14 @@ class _BibleScreenState extends State<BibleScreen> {
 
     return Scaffold(
       appBar: const EgcAppBar(),
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 22, 20, 32),
         children: [
-          const Text(
+          Text(
             'La Sainte Bible',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: egcDeepBlue,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
               fontSize: 26,
               height: 1.12,
               fontWeight: FontWeight.w900,
@@ -4121,18 +4152,16 @@ class _BibleScreenState extends State<BibleScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Consultez la Parole de Dieu librement.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Color(0xFF72839E),
-              fontSize: 14,
-              height: 1.45,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(fontSize: 14, height: 1.45),
           ),
           const SizedBox(height: 20),
           for (var index = 0; index < visibleResources.length; index++) ...[
             _bibleResourceCard(
+              context: context,
               title: visibleResources[index].$1,
               description: visibleResources[index].$2,
               icon: visibleResources[index].$3,
@@ -4149,6 +4178,7 @@ class _BibleScreenState extends State<BibleScreen> {
   }
 
   Widget _bibleResourceCard({
+    required BuildContext context,
     required String title,
     required String description,
     required IconData icon,
@@ -4156,14 +4186,15 @@ class _BibleScreenState extends State<BibleScreen> {
     required bool horizontal,
     required VoidCallback onTap,
   }) {
-    final foreground = primary ? Colors.white : egcBlue;
+    final theme = Theme.of(context);
+    final foreground = primary ? Colors.white : theme.colorScheme.onSurface;
     final iconWidget = Container(
       width: 43,
       height: 43,
       decoration: BoxDecoration(
         color: primary
             ? Colors.white.withValues(alpha: 0.14)
-            : const Color(0xFFEDF2F9),
+            : theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(13),
       ),
       child: Icon(icon, color: foreground, size: 23),
@@ -4191,7 +4222,7 @@ class _BibleScreenState extends State<BibleScreen> {
           style: TextStyle(
             color: primary
                 ? Colors.white.withValues(alpha: 0.76)
-                : const Color(0xFF6E7C91),
+                : theme.colorScheme.onSurfaceVariant,
             fontSize: 12,
             height: 1.5,
           ),
@@ -4218,7 +4249,7 @@ class _BibleScreenState extends State<BibleScreen> {
             ],
           );
     return Material(
-      color: primary ? egcDeepBlue : Colors.white,
+      color: primary ? egcDeepBlue : theme.colorScheme.surface,
       borderRadius: BorderRadius.circular(17),
       child: InkWell(
         onTap: onTap,
@@ -4227,7 +4258,7 @@ class _BibleScreenState extends State<BibleScreen> {
           padding: EdgeInsets.all(horizontal ? 14 : 18),
           decoration: BoxDecoration(
             border: Border.all(
-              color: primary ? egcBlue : const Color(0xFFE3EAF4),
+              color: primary ? egcBlue : theme.colorScheme.outlineVariant,
             ),
             borderRadius: BorderRadius.circular(17),
             gradient: primary
@@ -4346,7 +4377,9 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
         selectedChapterIndex == null;
 
     return DecoratedBox(
-      decoration: const BoxDecoration(color: egcBackground),
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+      ),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
@@ -4627,18 +4660,22 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                   icon: const Icon(Icons.close, size: 18),
                 ),
           filled: true,
-          fillColor: Colors.white,
+          fillColor: Theme.of(context).colorScheme.surface,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 14,
             vertical: 13,
           ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFFE5ECF8)),
+            borderSide: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFFE5ECF8)),
+            borderSide: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
           ),
         ),
       ),
@@ -4915,9 +4952,11 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                     _scrollToTop();
                   },
                   style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: Color(0xFFE5ECF8)),
-                    foregroundColor: egcDeepBlue,
+                    backgroundColor: Theme.of(context).colorScheme.surface,
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                    foregroundColor: Theme.of(context).colorScheme.onSurface,
                     padding: EdgeInsets.zero,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -5152,8 +5191,8 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                   const SizedBox(height: 5),
                   Text(
                     favorite.verse['Text']?.toString() ?? '',
-                    style: const TextStyle(
-                      color: Color(0xFF34445D),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontSize: 13,
                       height: 1.45,
                     ),
@@ -5172,45 +5211,48 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
     required String title,
     required VoidCallback onTap,
     bool horizontal = false,
-  }) => Material(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(16),
-    child: InkWell(
-      key: key,
-      onTap: onTap,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.surface,
       borderRadius: BorderRadius.circular(16),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 58),
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
-        decoration: BoxDecoration(
-          border: Border.all(color: const Color(0xFFE5ECF8)),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 17, color: const Color(0xFF8A9AB0)),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  color: Color(0xFF273B57),
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+      child: InkWell(
+        key: key,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 58),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+          decoration: BoxDecoration(
+            border: Border.all(color: colors.outlineVariant),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 17, color: colors.onSurfaceVariant),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: colors.onSurface,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
-            if (!horizontal)
-              const Icon(
-                Icons.chevron_right,
-                color: Color(0xFF96A2B3),
-                size: 20,
-              ),
-          ],
+              if (!horizontal)
+                Icon(
+                  Icons.chevron_right,
+                  color: colors.onSurfaceVariant,
+                  size: 20,
+                ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _stepBackButton(String label, VoidCallback onPressed) => Align(
     alignment: Alignment.centerLeft,
@@ -5219,7 +5261,7 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
       icon: const Icon(Icons.arrow_back, size: 14),
       label: Text(label),
       style: TextButton.styleFrom(
-        foregroundColor: egcBlue,
+        foregroundColor: Theme.of(context).colorScheme.primary,
         padding: EdgeInsets.zero,
         textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
       ),
@@ -5230,23 +5272,26 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
     required Widget child,
     required VoidCallback onTap,
     required EdgeInsetsGeometry padding,
-  }) => Material(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(14),
-    child: InkWell(
-      onTap: onTap,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.surface,
       borderRadius: BorderRadius.circular(14),
-      child: Container(
-        width: double.infinity,
-        padding: padding,
-        decoration: BoxDecoration(
-          border: Border.all(color: const Color(0xFFE5ECF8)),
-          borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          width: double.infinity,
+          padding: padding,
+          decoration: BoxDecoration(
+            border: Border.all(color: colors.outlineVariant),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: child,
         ),
-        child: child,
       ),
-    ),
-  );
+    );
+  }
 
   Future<void> _showVerseDetails(
     List<Map<String, dynamic>> books,
@@ -5267,6 +5312,7 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
       backgroundColor: Colors.transparent,
       builder: (sheetContext) => StatefulBuilder(
         builder: (sheetContext, setSheetState) {
+          final colors = Theme.of(sheetContext).colorScheme;
           final verse = verses[activeVerseIndex] as Map<String, dynamic>;
           final reference =
               '$bookName ${chapterIndex + 1} : ${activeVerseIndex + 1}';
@@ -5289,8 +5335,8 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
           return Container(
             height: MediaQuery.sizeOf(sheetContext).height * 0.54,
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
-            decoration: const BoxDecoration(
-              color: Colors.white,
+            decoration: BoxDecoration(
+              color: colors.surface,
               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
             ),
             child: Column(
@@ -5300,8 +5346,8 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                     Expanded(
                       child: Text(
                         reference,
-                        style: const TextStyle(
-                          color: egcDeepBlue,
+                        style: TextStyle(
+                          color: colors.onSurface,
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
                         ),
@@ -5312,20 +5358,20 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                       onPressed: () => Navigator.pop(sheetContext),
                       icon: const Icon(Icons.close),
                       style: IconButton.styleFrom(
-                        backgroundColor: const Color(0xFFF0F4F8),
+                        backgroundColor: colors.surfaceContainerHighest,
                       ),
                     ),
                   ],
                 ),
-                const Divider(height: 1, color: Color(0xFFE8EDF4)),
+                Divider(height: 1, color: colors.outlineVariant),
                 Expanded(
                   child: Center(
                     child: SingleChildScrollView(
                       child: Text(
                         '"${verse['Text']?.toString() ?? ''}"',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Color(0xFF283A53),
+                        style: TextStyle(
+                          color: colors.onSurface,
                           fontSize: 17,
                           height: 1.5,
                           fontWeight: FontWeight.w600,
@@ -5338,6 +5384,7 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                   children: [
                     Expanded(
                       child: _verseAction(
+                        context: sheetContext,
                         key: const ValueKey('bible-verse-copy'),
                         label: 'Copier',
                         icon: Icons.copy_outlined,
@@ -5356,6 +5403,7 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                     const SizedBox(width: 7),
                     Expanded(
                       child: _verseAction(
+                        context: sheetContext,
                         key: const ValueKey('bible-verse-share'),
                         label: 'Partager',
                         icon: Icons.share_outlined,
@@ -5369,6 +5417,7 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                     const SizedBox(width: 7),
                     Expanded(
                       child: _verseAction(
+                        context: sheetContext,
                         key: const ValueKey('bible-verse-favorite'),
                         label: 'Favoris',
                         icon: isFavorite
@@ -5392,9 +5441,11 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                             ? null
                             : () => moveToVerse(activeVerseIndex - 1),
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF9BA99E),
-                          disabledBackgroundColor: const Color(0xFF9BA99E),
-                          foregroundColor: Colors.white,
+                          backgroundColor: colors.surfaceContainerHighest,
+                          disabledBackgroundColor:
+                              colors.surfaceContainerHighest,
+                          disabledForegroundColor: colors.onSurface,
+                          foregroundColor: colors.onSurface,
                         ),
                         child: const Text('Précédent'),
                       ),
@@ -5424,6 +5475,7 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
   }
 
   Widget _verseAction({
+    required BuildContext context,
     required Key key,
     required String label,
     required IconData icon,
@@ -5443,11 +5495,11 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
       minimumSize: const Size.fromHeight(40),
       padding: const EdgeInsets.symmetric(horizontal: 5),
       backgroundColor: selected
-          ? const Color(0xFFFCE9EC)
-          : const Color(0xFFF0F4F8),
+          ? const Color(0xFF542B33)
+          : Theme.of(context).colorScheme.surfaceContainerHighest,
       foregroundColor: selected
-          ? const Color(0xFFD65A68)
-          : const Color(0xFF40536D),
+          ? const Color(0xFFFFB8C0)
+          : Theme.of(context).colorScheme.onSurface,
     ),
   );
 
@@ -6092,175 +6144,181 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: const EgcAppBar(),
-    body: ListView(
-      padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
-      children: [
-        Container(
-          color: const Color(0xFFF9FAFC),
-          padding: const EdgeInsets.fromLTRB(20, 30, 20, 40),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Material(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  child: InkWell(
-                    onTap: () {
-                      final navigator = Navigator.of(context);
-                      if (navigator.canPop()) {
-                        navigator.pop();
-                      } else {
-                        context
-                            .findAncestorStateOfType<_HomeShellState>()
-                            ?.selectTab(0);
-                      }
-                    },
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        border: Border.all(color: const Color(0xFFE5ECF8)),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Icon(Icons.chevron_left, color: egcDeepBlue),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 25),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: const Color(0xFFE5ECF8)),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: _isMemberConnected
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const Text(
-                            'Votre compte est connecté.',
-                            style: TextStyle(
-                              color: Color(0xFF1A2744),
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          FilledButton(
-                            key: const ValueKey('profile-logout'),
-                            onPressed: _signOut,
-                            child: const Text('Se déconnecter'),
-                          ),
-                        ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const Text(
-                            'Connexion membre',
-                            style: TextStyle(
-                              color: Color(0xFF1A2744),
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          TextField(
-                            key: const ValueKey('profile-login-identifier'),
-                            controller: _identifier,
-                            keyboardType: TextInputType.emailAddress,
-                            decoration: const InputDecoration(
-                              labelText: 'Identifiant (téléphone ou e-mail)',
-                              border: OutlineInputBorder(),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          TextField(
-                            key: const ValueKey('profile-login-password'),
-                            controller: _password,
-                            obscureText: true,
-                            onSubmitted: (_) {
-                              if (!_busy) _login();
-                            },
-                            decoration: const InputDecoration(
-                              labelText: 'Mot de passe',
-                              border: OutlineInputBorder(),
-                            ),
-                          ),
-                          if (_feedback.isNotEmpty) ...[
-                            const SizedBox(height: 10),
-                            Text(
-                              _feedback,
-                              style: const TextStyle(color: Colors.red),
-                            ),
-                          ],
-                          const SizedBox(height: 14),
-                          FilledButton(
-                            key: const ValueKey('profile-login-submit'),
-                            onPressed: _busy ? null : _login,
-                            child: Text(
-                              _busy ? 'Connexion...' : 'Se connecter',
-                            ),
-                          ),
-                        ],
-                      ),
-              ),
-              const SizedBox(height: 18),
-              for (final item in items)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: const EgcAppBar(),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
+        children: [
+          Container(
+            color: colors.surfaceContainerLow,
+            padding: const EdgeInsets.fromLTRB(20, 30, 20, 40),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
                   child: Material(
-                    color: Colors.white,
+                    color: colors.surface,
                     borderRadius: BorderRadius.circular(14),
                     child: InkWell(
-                      onTap: () => _openFeature(context, item.$2),
+                      onTap: () {
+                        final navigator = Navigator.of(context);
+                        if (navigator.canPop()) {
+                          navigator.pop();
+                        } else {
+                          context
+                              .findAncestorStateOfType<_HomeShellState>()
+                              ?.selectTab(0);
+                        }
+                      },
                       borderRadius: BorderRadius.circular(14),
                       child: Container(
-                        constraints: const BoxConstraints(minHeight: 62),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 16,
-                        ),
+                        width: 42,
+                        height: 42,
                         decoration: BoxDecoration(
-                          border: Border.all(color: const Color(0xFFE5ECF8)),
+                          border: Border.all(color: colors.outlineVariant),
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                item.$1,
-                                style: const TextStyle(
-                                  color: Color(0xFF1A2744),
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                            const Icon(
-                              Icons.arrow_forward_ios,
-                              color: egcGold,
-                              size: 16,
-                            ),
-                          ],
+                        child: Icon(
+                          Icons.chevron_left,
+                          color: colors.onSurface,
                         ),
                       ),
                     ),
                   ),
                 ),
-            ],
+                const SizedBox(height: 25),
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    border: Border.all(color: colors.outlineVariant),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: _isMemberConnected
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Votre compte est connecté.',
+                              style: TextStyle(
+                                color: colors.onSurface,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            FilledButton(
+                              key: const ValueKey('profile-logout'),
+                              onPressed: _signOut,
+                              child: const Text('Se déconnecter'),
+                            ),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Connexion membre',
+                              style: TextStyle(
+                                color: colors.onSurface,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              key: const ValueKey('profile-login-identifier'),
+                              controller: _identifier,
+                              keyboardType: TextInputType.emailAddress,
+                              decoration: const InputDecoration(
+                                labelText: 'Identifiant (téléphone ou e-mail)',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              key: const ValueKey('profile-login-password'),
+                              controller: _password,
+                              obscureText: true,
+                              onSubmitted: (_) {
+                                if (!_busy) _login();
+                              },
+                              decoration: const InputDecoration(
+                                labelText: 'Mot de passe',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                            if (_feedback.isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                _feedback,
+                                style: const TextStyle(color: Colors.red),
+                              ),
+                            ],
+                            const SizedBox(height: 14),
+                            FilledButton(
+                              key: const ValueKey('profile-login-submit'),
+                              onPressed: _busy ? null : _login,
+                              child: Text(
+                                _busy ? 'Connexion...' : 'Se connecter',
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+                const SizedBox(height: 18),
+                for (final item in items)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Material(
+                      color: colors.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      child: InkWell(
+                        onTap: () => _openFeature(context, item.$2),
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 62),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 16,
+                          ),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: colors.outlineVariant),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  item.$1,
+                                  style: TextStyle(
+                                    color: colors.onSurface,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                              const Icon(
+                                Icons.arrow_forward_ios,
+                                color: egcGold,
+                                size: 16,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 Future<dynamic> _apiRequest(
@@ -6385,7 +6443,6 @@ Widget _textField(
     decoration: InputDecoration(
       labelText: label,
       filled: true,
-      fillColor: Colors.white,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
     ),
   ),
@@ -6456,6 +6513,7 @@ class _FormationsScreenState extends State<FormationsScreen> {
     BuildContext context,
     Map<String, dynamic> formation,
   ) {
+    final colors = Theme.of(context).colorScheme;
     final title = formation['title']?.toString().trim() ?? '';
     final image = _resolveImageUrl(formation['image']);
     final details = [
@@ -6467,7 +6525,7 @@ class _FormationsScreenState extends State<FormationsScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: Colors.white,
+        color: colors.surface,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           key: ValueKey('published-formation-${formation['id'] ?? title}'),
@@ -6477,7 +6535,7 @@ class _FormationsScreenState extends State<FormationsScreen> {
             constraints: const BoxConstraints(minHeight: 112),
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              border: Border.all(color: const Color(0xFFECEAF2)),
+              border: Border.all(color: colors.outlineVariant),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Row(
@@ -6496,7 +6554,7 @@ class _FormationsScreenState extends State<FormationsScreen> {
                     width: 84,
                     height: 92,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF0E9FF),
+                      color: colors.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(11),
                     ),
                     child: const Icon(
@@ -6524,8 +6582,8 @@ class _FormationsScreenState extends State<FormationsScreen> {
                         title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFF28253A),
+                        style: TextStyle(
+                          color: colors.onSurface,
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
                         ),
@@ -6536,8 +6594,8 @@ class _FormationsScreenState extends State<FormationsScreen> {
                           details,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFF9290A0),
+                          style: TextStyle(
+                            color: colors.onSurfaceVariant,
                             fontSize: 10,
                           ),
                         ),
@@ -6548,8 +6606,8 @@ class _FormationsScreenState extends State<FormationsScreen> {
                           description,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFF777486),
+                          style: TextStyle(
+                            color: colors.onSurfaceVariant,
                             fontSize: 10,
                             height: 1.35,
                           ),
@@ -6576,263 +6634,271 @@ class _FormationsScreenState extends State<FormationsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: const EgcAppBar(),
-    backgroundColor: const Color(0xFFF9F8FC),
-    body: ListView(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-      children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 2),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'EGC · GRANDIR DANS LA FOI',
-                style: TextStyle(
-                  color: Color(0xFF8476B5),
-                  fontSize: 9,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.2,
-                ),
-              ),
-              SizedBox(height: 7),
-              Text(
-                'Nos formations',
-                style: TextStyle(
-                  color: Color(0xFF26223B),
-                  fontSize: 29,
-                  fontWeight: FontWeight.w800,
-                  height: 1.1,
-                ),
-              ),
-              SizedBox(height: 7),
-              Text(
-                'Choisissez un parcours pour approfondir votre marche avec Dieu.',
-                style: TextStyle(
-                  color: Color(0xFF88869A),
-                  fontSize: 13,
-                  height: 1.5,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        Container(
-          padding: const EdgeInsets.all(17),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF8060C6), Color(0xFF594393)],
-            ),
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x26724DAD),
-                blurRadius: 18,
-                offset: Offset(0, 8),
-              ),
-            ],
-          ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'VOTRE PROCHAIN PAS',
-                style: TextStyle(
-                  color: Color(0xFFE4DCFF),
-                  fontSize: 9,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.2,
-                ),
-              ),
-              SizedBox(height: 8),
-              Text(
-                'Grandissez à votre rythme',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              SizedBox(height: 5),
-              Text(
-                'Découvrez nos parcours et inscrivez-vous en quelques instants.',
-                style: TextStyle(
-                  color: Color(0xD9FFFFFF),
-                  fontSize: 11,
-                  height: 1.45,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        FutureBuilder<List<Map<String, dynamic>>>(
-          future: _publishedFormations,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Padding(
-                padding: EdgeInsets.symmetric(vertical: 18),
-                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-              );
-            }
-            if (snapshot.hasError) {
-              return const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  'Les formations publiées ne sont pas disponibles pour le moment.',
-                  style: TextStyle(color: Color(0xFF777486), fontSize: 12),
-                ),
-              );
-            }
-            final formations = snapshot.data ?? const [];
-            return Column(
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: const EgcAppBar(),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Sessions ouvertes',
-                        style: TextStyle(
-                          color: Color(0xFF26223B),
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${formations.length} disponible${formations.length == 1 ? '' : 's'}',
-                      style: const TextStyle(
-                        color: Color(0xFF9995A7),
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
+                Text(
+                  'EGC · GRANDIR DANS LA FOI',
+                  style: TextStyle(
+                    color: colors.primary,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.2,
+                  ),
                 ),
-                const SizedBox(height: 10),
-                if (formations.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Text(
-                      'Aucune session n’est ouverte pour le moment.',
-                      style: TextStyle(color: Color(0xFF9290A0), fontSize: 11),
-                    ),
-                  )
-                else
-                  for (final formation in formations)
-                    _publishedFormationCard(context, formation),
+                SizedBox(height: 7),
+                Text(
+                  'Nos formations',
+                  style: TextStyle(
+                    color: colors.onSurface,
+                    fontSize: 29,
+                    fontWeight: FontWeight.w800,
+                    height: 1.1,
+                  ),
+                ),
+                SizedBox(height: 7),
+                Text(
+                  'Choisissez un parcours pour approfondir votre marche avec Dieu.',
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 13,
+                    height: 1.5,
+                  ),
+                ),
               ],
-            );
-          },
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Parcours disponibles',
-                style: TextStyle(
-                  color: Color(0xFF26223B),
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(17),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF8060C6), Color(0xFF594393)],
               ),
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x26724DAD),
+                  blurRadius: 18,
+                  offset: Offset(0, 8),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            Text(
-              '${_formations.length} parcours',
-              style: const TextStyle(color: Color(0xFF9995A7), fontSize: 11),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'VOTRE PROCHAIN PAS',
+                  style: TextStyle(
+                    color: Color(0xFFE4DCFF),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+                SizedBox(height: 8),
+                Text(
+                  'Grandissez à votre rythme',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                SizedBox(height: 5),
+                Text(
+                  'Découvrez nos parcours et inscrivez-vous en quelques instants.',
+                  style: TextStyle(
+                    color: Color(0xD9FFFFFF),
+                    fontSize: 11,
+                    height: 1.45,
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        for (final formation in _formations)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                key: ValueKey('formation-card-$formation'),
-                onTap: () => _openRegistration(context, formation),
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 76),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 13,
-                    vertical: 11,
+          ),
+          const SizedBox(height: 20),
+          FutureBuilder<List<Map<String, dynamic>>>(
+            future: _publishedFormations,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 18),
+                  child: Center(
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   ),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: const Color(0xFFECEAF2)),
-                    borderRadius: BorderRadius.circular(16),
+                );
+              }
+              if (snapshot.hasError) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'Les formations publiées ne sont pas disponibles pour le moment.',
+                    style: TextStyle(color: Color(0xFF777486), fontSize: 12),
                   ),
-                  child: Row(
+                );
+              }
+              final formations = snapshot.data ?? const [];
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF8A6BD0), Color(0xFF654DA6)],
+                      const Expanded(
+                        child: Text(
+                          'Sessions ouvertes',
+                          style: TextStyle(
+                            color: Color(0xFF26223B),
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
                           ),
-                          borderRadius: BorderRadius.circular(13),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x24724DAD),
-                              blurRadius: 8,
-                              offset: Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.menu_book_rounded,
-                          color: Colors.white,
-                          size: 23,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              formation,
-                              style: const TextStyle(
-                                color: Color(0xFF28253A),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              'Cliquez pour vous inscrire',
-                              style: TextStyle(
-                                color: Color(0xFF9290A0),
-                                fontSize: 10,
-                              ),
-                            ),
-                          ],
+                      Text(
+                        '${formations.length} disponible${formations.length == 1 ? '' : 's'}',
+                        style: const TextStyle(
+                          color: Color(0xFF9995A7),
+                          fontSize: 11,
                         ),
-                      ),
-                      const Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        color: Color(0xFFB79C55),
-                        size: 14,
                       ),
                     ],
                   ),
+                  const SizedBox(height: 10),
+                  if (formations.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Text(
+                        'Aucune session n’est ouverte pour le moment.',
+                        style: TextStyle(
+                          color: Color(0xFF9290A0),
+                          fontSize: 11,
+                        ),
+                      ),
+                    )
+                  else
+                    for (final formation in formations)
+                      _publishedFormationCard(context, formation),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Parcours disponibles',
+                  style: TextStyle(
+                    color: Color(0xFF26223B),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${_formations.length} parcours',
+                style: const TextStyle(color: Color(0xFF9995A7), fontSize: 11),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          for (final formation in _formations)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                child: InkWell(
+                  key: ValueKey('formation-card-$formation'),
+                  onTap: () => _openRegistration(context, formation),
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 76),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 13,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: const Color(0xFFECEAF2)),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF8A6BD0), Color(0xFF654DA6)],
+                            ),
+                            borderRadius: BorderRadius.circular(13),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x24724DAD),
+                                blurRadius: 8,
+                                offset: Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.menu_book_rounded,
+                            color: Colors.white,
+                            size: 23,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                formation,
+                                style: const TextStyle(
+                                  color: Color(0xFF28253A),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'Cliquez pour vous inscrire',
+                                style: TextStyle(
+                                  color: Color(0xFF9290A0),
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          color: Color(0xFFB79C55),
+                          size: 14,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class _FormationRegistrationSheet extends StatefulWidget {
@@ -6944,7 +7010,7 @@ class _FormationRegistrationSheetState
       decoration: InputDecoration(
         hintText: hint,
         filled: true,
-        fillColor: const Color(0xFFFAFAFC),
+        fillColor: Theme.of(context).colorScheme.surface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
           vertical: 14,
@@ -6963,6 +7029,7 @@ class _FormationRegistrationSheetState
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.9;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     return Align(
@@ -6970,8 +7037,8 @@ class _FormationRegistrationSheetState
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
+          decoration: BoxDecoration(
+            color: colors.surface,
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: SafeArea(
@@ -6987,14 +7054,14 @@ class _FormationRegistrationSheetState
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 'PARCOURS DE FORMATION',
                                 style: TextStyle(
-                                  color: Color(0xFF8476B5),
+                                  color: colors.primary,
                                   fontSize: 9,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: 1.1,
@@ -7009,7 +7076,7 @@ class _FormationRegistrationSheetState
                           onPressed: () => Navigator.of(context).pop(),
                           icon: const Icon(Icons.close, size: 18),
                           style: IconButton.styleFrom(
-                            backgroundColor: const Color(0xFFF5F3FA),
+                            backgroundColor: colors.surfaceContainerHighest,
                             minimumSize: const Size(34, 34),
                           ),
                         ),
@@ -7017,17 +7084,17 @@ class _FormationRegistrationSheetState
                     ),
                     Text(
                       widget.formation,
-                      style: const TextStyle(
-                        color: Color(0xFF28253A),
+                      style: TextStyle(
+                        color: colors.onSurface,
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 7),
-                    const Text(
+                    Text(
                       'Renseignez vos coordonnées pour envoyer votre demande d’inscription.',
                       style: TextStyle(
-                        color: Color(0xFF898696),
+                        color: colors.onSurfaceVariant,
                         fontSize: 11,
                         height: 1.45,
                       ),
@@ -10557,10 +10624,13 @@ class _ReadingPlanScreenState extends State<ReadingPlanScreen> {
           .loadString('assets/plan_lecture.json'),
     ) as List;
     final prefs = await SharedPreferences.getInstance();
+    final entries = data.cast<Map<String, dynamic>>();
+    final planDays = entries.map((entry) => entry['id_jour'] as int).toSet();
     completed = (prefs.getStringList('egc_reading_plan_completed') ?? [])
         .map(int.tryParse)
         .whereType<int>()
-        .toSet();
+        .toSet()
+        .intersection(planDays);
     final savedMorning = prefs.getStringList(
       'egc_reading_plan_completed_morning',
     );
@@ -10579,7 +10649,6 @@ class _ReadingPlanScreenState extends State<ReadingPlanScreen> {
       completedMorning = {...completed};
       completedEvening = {...completed};
     }
-    final entries = data.cast<Map<String, dynamic>>();
     for (final entry in entries) {
       final day = entry['id_jour'] as int;
       for (final part in ['morning', 'evening']) {
@@ -10726,7 +10795,7 @@ class _ReadingPlanScreenState extends State<ReadingPlanScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: const EgcAppBar(),
-    backgroundColor: const Color(0xFFF7F8FC),
+    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
     body: FutureBuilder<List<Map<String, dynamic>>>(
       future: plan,
       builder: (context, snapshot) {
@@ -10737,6 +10806,7 @@ class _ReadingPlanScreenState extends State<ReadingPlanScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         final entries = snapshot.data!;
+        final theme = Theme.of(context);
         if (selectedDayIndex >= entries.length) {
           selectedDayIndex = entries.length - 1;
         }
@@ -10746,9 +10816,13 @@ class _ReadingPlanScreenState extends State<ReadingPlanScreen> {
         final eveningRequired = entry['soir'] is String;
         final morningDone = !morningRequired || completedMorning.contains(day);
         final eveningDone = !eveningRequired || completedEvening.contains(day);
-        final progress = entries.isEmpty
+        final planDays = entries
+            .map((entry) => entry['id_jour'] as int)
+            .toSet();
+        final completedDayCount = completed.intersection(planDays).length;
+        final progress = planDays.isEmpty
             ? 0.0
-            : (completed.length / entries.length).clamp(0.0, 1.0);
+            : (completedDayCount / planDays.length).clamp(0.0, 1.0);
         return Column(
           children: [
             Padding(
@@ -10843,11 +10917,14 @@ class _ReadingPlanScreenState extends State<ReadingPlanScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 children: [
                   Container(
+                    key: const ValueKey('reading-plan-day-card'),
                     padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: theme.colorScheme.surface,
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: const Color(0xFFE1E5EC)),
+                      border: Border.all(
+                        color: theme.colorScheme.outlineVariant,
+                      ),
                       boxShadow: const [
                         BoxShadow(
                           color: Color(0x0D183052),
@@ -10865,10 +10942,10 @@ class _ReadingPlanScreenState extends State<ReadingPlanScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
+                                  Text(
                                     'PLAN DE LECTURE',
-                                    style: TextStyle(
-                                      color: Color(0xFF6E83A3),
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
                                       fontSize: 10,
                                       fontWeight: FontWeight.w800,
                                       letterSpacing: 1.2,
@@ -10877,11 +10954,12 @@ class _ReadingPlanScreenState extends State<ReadingPlanScreen> {
                                   const SizedBox(height: 8),
                                   Text(
                                     'Jour $day',
-                                    style: const TextStyle(
-                                      color: egcDeepBlue,
-                                      fontSize: 27,
-                                      fontWeight: FontWeight.w800,
-                                    ),
+                                    style: theme.textTheme.headlineSmall
+                                        ?.copyWith(
+                                          color: theme.colorScheme.onSurface,
+                                          fontSize: 27,
+                                          fontWeight: FontWeight.w800,
+                                        ),
                                   ),
                                 ],
                               ),
@@ -10890,17 +10968,18 @@ class _ReadingPlanScreenState extends State<ReadingPlanScreen> {
                               width: 62,
                               height: 62,
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF3F6FA),
+                                color:
+                                    theme.colorScheme.surfaceContainerHighest,
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
-                                  color: const Color(0xFFE1E6EF),
+                                  color: theme.colorScheme.outlineVariant,
                                 ),
                               ),
                               alignment: Alignment.center,
                               child: Text(
                                 '$day',
-                                style: const TextStyle(
-                                  color: egcBlue,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: theme.colorScheme.onSurface,
                                   fontSize: 18,
                                   fontWeight: FontWeight.w800,
                                 ),
@@ -10966,8 +11045,9 @@ class _ReadingPlanScreenState extends State<ReadingPlanScreen> {
                                   )
                                 : null,
                             style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xFFE6ECF3),
-                              foregroundColor: egcBlue,
+                              backgroundColor:
+                                  theme.colorScheme.surfaceContainerHighest,
+                              foregroundColor: theme.colorScheme.onSurface,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
@@ -10995,7 +11075,7 @@ class _ReadingPlanScreenState extends State<ReadingPlanScreen> {
                           label: const Text('Historique'),
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size.fromHeight(54),
-                            backgroundColor: Colors.white,
+                            backgroundColor: theme.colorScheme.surface,
                           ),
                         ),
                       ),
@@ -11007,7 +11087,7 @@ class _ReadingPlanScreenState extends State<ReadingPlanScreen> {
                           label: const Text('Rappel'),
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size.fromHeight(54),
-                            backgroundColor: Colors.white,
+                            backgroundColor: theme.colorScheme.surface,
                           ),
                         ),
                       ),
@@ -11326,7 +11406,7 @@ class _ReadingPlanPassageScreenState extends State<_ReadingPlanPassageScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(widget.title)),
-    backgroundColor: const Color(0xFFF7F8FC),
+    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
     body: FutureBuilder<({Map<String, dynamic> bible, int lastRead})>(
       future: passage,
       builder: (context, snapshot) {
@@ -11344,6 +11424,7 @@ class _ReadingPlanPassageScreenState extends State<_ReadingPlanPassageScreen> {
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
+        final colors = Theme.of(context).colorScheme;
         final verses = _parsePlanReading(
           snapshot.data!.bible,
           widget.reference,
@@ -11373,16 +11454,16 @@ class _ReadingPlanPassageScreenState extends State<_ReadingPlanPassageScreen> {
               children: [
                 Text(
                   widget.reference,
-                  style: const TextStyle(
-                    color: egcDeepBlue,
+                  style: TextStyle(
+                    color: colors.onSurface,
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Bible Segond 21',
-                  style: TextStyle(color: Color(0xFF738095)),
+                  style: TextStyle(color: colors.onSurfaceVariant),
                 ),
               ],
             ),
@@ -11391,7 +11472,7 @@ class _ReadingPlanPassageScreenState extends State<_ReadingPlanPassageScreen> {
             margin: const EdgeInsets.only(bottom: 20),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: colors.surface,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Column(
@@ -11399,8 +11480,8 @@ class _ReadingPlanPassageScreenState extends State<_ReadingPlanPassageScreen> {
               children: [
                 Text(
                   '$readCount / ${verses.length} versets lus',
-                  style: const TextStyle(
-                    color: egcDeepBlue,
+                  style: TextStyle(
+                    color: colors.onSurface,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -11409,8 +11490,8 @@ class _ReadingPlanPassageScreenState extends State<_ReadingPlanPassageScreen> {
                   value: readCount / verses.length,
                   minHeight: 6,
                   borderRadius: BorderRadius.circular(8),
-                  color: egcBlue,
-                  backgroundColor: const Color(0xFFE5EAF1),
+                  color: colors.primary,
+                  backgroundColor: colors.surfaceContainerHighest,
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -11419,8 +11500,8 @@ class _ReadingPlanPassageScreenState extends State<_ReadingPlanPassageScreen> {
                       : readCount == verses.length
                       ? 'Lecture parcourue. Cochez la case du plan pour valider cette section.'
                       : 'Lecture en cours · reprenez au verset ${verses[nextIndex].chapter}:${verses[nextIndex].number}.',
-                  style: const TextStyle(
-                    color: Color(0xFF738095),
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
                     fontSize: 13,
                   ),
                 ),
@@ -11462,8 +11543,8 @@ class _ReadingPlanPassageScreenState extends State<_ReadingPlanPassageScreen> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Text(
                         '${verse.book} · Chapitre ${verse.chapter}',
-                        style: const TextStyle(
-                          color: egcBlue,
+                        style: TextStyle(
+                          color: colors.primary,
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
                         ),
@@ -11479,14 +11560,14 @@ class _ReadingPlanPassageScreenState extends State<_ReadingPlanPassageScreen> {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: colors.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(9),
                         ),
                         child: Text(
                           '${verse.chapter}:${verse.number}',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: egcBlue,
+                          style: TextStyle(
+                            color: colors.onSurface,
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
                           ),
@@ -11496,8 +11577,8 @@ class _ReadingPlanPassageScreenState extends State<_ReadingPlanPassageScreen> {
                       Expanded(
                         child: SelectableText(
                           verse.text,
-                          style: const TextStyle(
-                            color: egcDeepBlue,
+                          style: TextStyle(
+                            color: colors.onSurface,
                             fontSize: 16,
                             height: 1.65,
                           ),
@@ -11511,7 +11592,7 @@ class _ReadingPlanPassageScreenState extends State<_ReadingPlanPassageScreen> {
                           index == lastRead
                               ? Icons.bookmark
                               : Icons.bookmark_border,
-                          color: egcBlue,
+                          color: colors.primary,
                         ),
                       ),
                     ],
@@ -11552,78 +11633,85 @@ class _ReadingPartCard extends StatelessWidget {
   final VoidCallback onChanged;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-    decoration: BoxDecoration(
-      color: const Color(0xFFF7F9FC),
-      borderRadius: BorderRadius.circular(14),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: InkWell(
-            key: ValueKey('reading-plan-open-${label.toLowerCase()}'),
-            onTap: onRead,
-            borderRadius: BorderRadius.circular(10),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          label,
-                          style: const TextStyle(
-                            color: Color(0xFF6E83A3),
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.2,
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              key: ValueKey('reading-plan-open-${label.toLowerCase()}'),
+              onTap: onRead,
+              borderRadius: BorderRadius.circular(10),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            label,
+                            style: TextStyle(
+                              color: colors.onSurfaceVariant,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.2,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          reference,
-                          style: const TextStyle(
-                            color: egcDeepBlue,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
+                          const SizedBox(height: 5),
+                          Text(
+                            reference,
+                            style: TextStyle(
+                              color: colors.onSurface,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          status,
-                          style: TextStyle(
-                            color: value ? egcBlue : const Color(0xFF738095),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                          const SizedBox(height: 4),
+                          Text(
+                            status,
+                            style: TextStyle(
+                              color: value
+                                  ? colors.primary
+                                  : colors.onSurfaceVariant,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Icon(
-                    Icons.menu_book_outlined,
-                    color: egcBlue,
-                    size: 20,
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    Icon(
+                      Icons.menu_book_outlined,
+                      color: colors.primary,
+                      size: 20,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        Checkbox(
-          key: checkboxKey,
-          value: value,
-          onChanged: (_) => onChanged(),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          side: const BorderSide(color: Color(0xFFB8C1CF)),
-        ),
-      ],
-    ),
-  );
+          Checkbox(
+            key: checkboxKey,
+            value: value,
+            onChanged: (_) => onChanged(),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(4),
+            ),
+            side: BorderSide(color: colors.outline),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ReadingPlanHistoryEntry {
@@ -11886,6 +11974,7 @@ class _ReadingRemindersScreenState extends State<ReadingRemindersScreen> {
   TimeOfDay morning = const TimeOfDay(hour: 7, minute: 0);
   TimeOfDay evening = const TimeOfDay(hour: 21, minute: 0);
   bool loading = true;
+  bool saving = false;
   String error = '';
 
   @override
@@ -11895,80 +11984,110 @@ class _ReadingRemindersScreenState extends State<ReadingRemindersScreen> {
   }
 
   Future<void> _restore() async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      morningEnabled = prefs.getBool('egc_morning_reminder') ?? false;
-      eveningEnabled = prefs.getBool('egc_evening_reminder') ?? false;
-      morning = _parseTime(
-        prefs.getString('egc_morning_time'),
-        const TimeOfDay(hour: 7, minute: 0),
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      setState(() {
+        morningEnabled = prefs.getBool('egc_morning_reminder') ?? false;
+        eveningEnabled = prefs.getBool('egc_evening_reminder') ?? false;
+        morning = _parseTime(
+          prefs.getString('egc_morning_time'),
+          const TimeOfDay(hour: 7, minute: 0),
+        );
+        evening = _parseTime(
+          prefs.getString('egc_evening_time'),
+          const TimeOfDay(hour: 21, minute: 0),
+        );
+        loading = false;
+      });
+    } catch (restoreError, stackTrace) {
+      debugPrint(
+        'Restoring reading reminders failed: $restoreError\n$stackTrace',
       );
-      evening = _parseTime(
-        prefs.getString('egc_evening_time'),
-        const TimeOfDay(hour: 21, minute: 0),
-      );
-      loading = false;
-    });
+      if (mounted) {
+        setState(() {
+          loading = false;
+          error = 'Impossible de charger vos rappels : $restoreError';
+        });
+      }
+    }
   }
 
   TimeOfDay _parseTime(String? raw, TimeOfDay fallback) {
     if (raw == null) return fallback;
     final parts = raw.split(':');
     if (parts.length != 2) return fallback;
-    return TimeOfDay(
-      hour: int.tryParse(parts[0]) ?? fallback.hour,
-      minute: int.tryParse(parts[1]) ?? fallback.minute,
-    );
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || hour < 0 || hour > 23) return fallback;
+    if (minute == null || minute < 0 || minute > 59) return fallback;
+    return TimeOfDay(hour: hour, minute: minute);
   }
 
   Future<void> _save() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('egc_morning_reminder', morningEnabled);
-    await prefs.setBool('egc_evening_reminder', eveningEnabled);
-    await prefs.setString(
-      'egc_morning_time',
-      '${morning.hour}:${morning.minute}',
-    );
-    await prefs.setString(
-      'egc_evening_time',
-      '${evening.hour}:${evening.minute}',
-    );
-    await notificationsReady;
-    final initializationError = notificationInitializationError;
-    if (initializationError != null) {
-      setState(
-        () => error = 'Les rappels sont indisponibles : $initializationError',
-      );
-      return;
-    }
-    final android = localNotifications
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
-    if (morningEnabled || eveningEnabled) {
-      final permission = await android?.requestNotificationsPermission();
-      if (permission == false) {
+    if (saving) return;
+    setState(() {
+      saving = true;
+      error = '';
+    });
+    try {
+      await notificationsReady;
+      final initializationError = notificationInitializationError;
+      if (initializationError != null) {
         setState(
-          () => error = 'Autorisez les notifications dans Android pour activer les rappels.',
+          () => error = 'Les rappels sont indisponibles : $initializationError',
         );
         return;
       }
+      final android = localNotifications
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      if (morningEnabled || eveningEnabled) {
+        final permission = await android?.requestNotificationsPermission();
+        if (permission == false) {
+          setState(
+            () => error = 'Autorisez les notifications dans Android pour activer les rappels.',
+          );
+          return;
+        }
+      }
+      await _scheduleReminder(
+        201,
+        morningEnabled,
+        morning,
+        'Il est temps de lire la Bible.',
+        'Votre lecture du matin vous attend.',
+      );
+      await _scheduleReminder(
+        202,
+        eveningEnabled,
+        evening,
+        'Un moment avec la Parole',
+        'Prenez quelques minutes pour votre lecture du soir.',
+      );
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('egc_morning_reminder', morningEnabled);
+      await prefs.setBool('egc_evening_reminder', eveningEnabled);
+      await prefs.setString(
+        'egc_morning_time',
+        '${morning.hour}:${morning.minute}',
+      );
+      await prefs.setString(
+        'egc_evening_time',
+        '${evening.hour}:${evening.minute}',
+      );
+      if (mounted) setState(() => error = 'Vos rappels ont été enregistrés.');
+    } catch (saveError, stackTrace) {
+      debugPrint('Saving reading reminders failed: $saveError\n$stackTrace');
+      if (mounted) {
+        setState(
+          () => error = 'Impossible d’enregistrer les rappels : $saveError',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => saving = false);
     }
-    await _scheduleReminder(
-      201,
-      morningEnabled,
-      morning,
-      'Il est temps de lire la Bible.',
-      'Votre lecture du matin vous attend.',
-    );
-    await _scheduleReminder(
-      202,
-      eveningEnabled,
-      evening,
-      'Un moment avec la Parole',
-      'Prenez quelques minutes pour votre lecture du soir.',
-    );
-    if (mounted) setState(() => error = 'Vos rappels ont été enregistrés.');
   }
 
   Future<void> _scheduleReminder(
@@ -12044,6 +12163,7 @@ class _ReadingRemindersScreenState extends State<ReadingRemindersScreen> {
             value: morningEnabled,
             onChanged: (value) => setState(() => morningEnabled = value),
             secondary: IconButton(
+              tooltip: 'Choisir l’heure du matin',
               onPressed: () => _selectTime(true),
               icon: const Icon(Icons.access_time),
             ),
@@ -12054,13 +12174,20 @@ class _ReadingRemindersScreenState extends State<ReadingRemindersScreen> {
             value: eveningEnabled,
             onChanged: (value) => setState(() => eveningEnabled = value),
             secondary: IconButton(
+              tooltip: 'Choisir l’heure du soir',
               onPressed: () => _selectTime(false),
               icon: const Icon(Icons.access_time),
             ),
           ),
           FilledButton(
-            onPressed: _save,
-            child: const Text('Enregistrer les rappels'),
+            onPressed: saving ? null : _save,
+            child: saving
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Enregistrer les rappels'),
           ),
           if (error.isNotEmpty)
             Padding(
@@ -12502,10 +12629,11 @@ class _InvitationScreenState extends State<InvitationScreen>
         : _shareCount >= _dailyShareGoal
         ? 'Ton objectif de partage du jour est atteint.'
         : 'Chaque confirmation compte une personne. Reviens ici après l’envoi pour mettre ta progression à jour.';
+    final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Inviter un proche')),
-      backgroundColor: egcBackground,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 620),
@@ -12610,9 +12738,9 @@ class _InvitationScreenState extends State<InvitationScreen>
               Container(
                 padding: EdgeInsets.all(compact ? 15 : 19),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: colors.surface,
                   borderRadius: BorderRadius.circular(23),
-                  border: Border.all(color: const Color(0xFFE1E9F1)),
+                  border: Border.all(color: colors.outlineVariant),
                   boxShadow: [
                     BoxShadow(
                       color: const Color(0xFF193556).withValues(alpha: 0.07),
@@ -12626,14 +12754,14 @@ class _InvitationScreenState extends State<InvitationScreen>
                   children: [
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 'PARTAGE TON INVITATION',
                                 style: TextStyle(
-                                  color: Color(0xFF6A8299),
+                                  color: colors.onSurfaceVariant,
                                   fontSize: 8,
                                   letterSpacing: 1.1,
                                   fontWeight: FontWeight.w800,
@@ -12643,7 +12771,7 @@ class _InvitationScreenState extends State<InvitationScreen>
                               Text(
                                 'Choisis un moyen de partage',
                                 style: TextStyle(
-                                  color: Color(0xFF183B62),
+                                  color: colors.onSurface,
                                   fontSize: 18,
                                   letterSpacing: -0.3,
                                   fontWeight: FontWeight.w800,
@@ -12659,8 +12787,8 @@ class _InvitationScreenState extends State<InvitationScreen>
                             vertical: 7,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEFF9FF),
-                            border: Border.all(color: const Color(0xFFD6EBF7)),
+                            color: colors.surfaceContainerHighest,
+                            border: Border.all(color: colors.outlineVariant),
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Column(
@@ -12669,18 +12797,18 @@ class _InvitationScreenState extends State<InvitationScreen>
                                 _dailyProgressAvailable
                                     ? '$_shareCount/$_dailyShareGoal'
                                     : '—/$_dailyShareGoal',
-                                style: const TextStyle(
-                                  color: Color(0xFF1D6796),
+                                style: TextStyle(
+                                  color: colors.onSurface,
                                   fontSize: 17,
                                   height: 1,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              const Text(
+                              Text(
                                 'aujourd’hui',
                                 style: TextStyle(
-                                  color: Color(0xFF1D6796),
+                                  color: colors.onSurfaceVariant,
                                   fontSize: 8,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -12710,9 +12838,9 @@ class _InvitationScreenState extends State<InvitationScreen>
                             !_shareAwaitingReturn &&
                             !_shareReturned;
                         return Material(
-                          color: const Color(0xFFF9FBFD),
+                          color: colors.surfaceContainerLow,
                           shape: RoundedRectangleBorder(
-                            side: const BorderSide(color: Color(0xFFE4EBF2)),
+                            side: BorderSide(color: colors.outlineVariant),
                             borderRadius: BorderRadius.circular(15),
                           ),
                           clipBehavior: Clip.antiAlias,
@@ -12738,7 +12866,7 @@ class _InvitationScreenState extends State<InvitationScreen>
                                       option.label,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        color: const Color(0xFF27425D),
+                                        color: colors.onSurface,
                                         fontSize: compact ? 11 : 12,
                                         fontWeight: FontWeight.w800,
                                       ),
@@ -13429,7 +13557,7 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                             ? 'Numéro avec indicatif : +242...'
                             : 'Numéro ou adresse e-mail',
                         filled: true,
-                        fillColor: Colors.white,
+                        fillColor: Theme.of(context).colorScheme.surface,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 15,
                           vertical: 14,

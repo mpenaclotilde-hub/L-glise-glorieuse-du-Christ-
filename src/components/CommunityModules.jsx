@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Mic, Send, Square, Trash2 } from "lucide-react";
+import { Download, Mic, PenLine, Send, Square, Trash2 } from "lucide-react";
 import { API_URL } from "../services/apiConfig.js";
 import egcLogo from "../assets/logoNew-transparent.png";
+import prayerRequestPhoto from "../assets/prayer-request.jpg";
 import "./TestimonyLibrary.css";
 
 const cardStyle = (dark) => ({
@@ -24,6 +25,9 @@ const inputStyle = (dark) => ({
   color: dark ? "#f3f6fb" : "#173b70",
   boxSizing: "border-box",
 });
+
+const ANDROID_APP_URL =
+  "https://github.com/mpenaclotilde-hub/L-glise-glorieuse-du-Christ-/releases/latest/download/EGC-Flutter.apk";
 
 export function PrayerRequest({ dark }) {
   const [anonymous, setAnonymous] = useState(false);
@@ -54,38 +58,100 @@ export function PrayerRequest({ dark }) {
   };
 
   return (
-    <main style={{ minHeight: "70vh", padding: "40px 18px", display: "grid", placeItems: "center" }}>
-      <form onSubmit={submit} style={cardStyle(dark)}>
-        <span style={{ color: "#b49645", fontWeight: 800, fontSize: 11, letterSpacing: "0.14em" }}>SOUTIEN SPIRITUEL</span>
-        <h1 style={{ margin: "8px 0", color: dark ? "#fff" : "#173b70" }}>Demande de prière</h1>
-        <p style={{ color: dark ? "#c0cad8" : "#6e6e73", lineHeight: 1.7 }}>
-          Confiez-nous votre besoin. Votre demande est traitée avec bienveillance.
-        </p>
-        <label style={{ display: "flex", gap: 10, alignItems: "center", margin: "18px 0" }}>
-          <input type="checkbox" checked={anonymous} onChange={(event) => setAnonymous(event.target.checked)} />
-          Envoyer anonymement
-        </label>
-        {!anonymous && (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginBottom: 12 }}>
-            <input style={inputStyle(dark)} placeholder="Nom" value={name} onChange={(event) => setName(event.target.value)} />
-            <input style={inputStyle(dark)} placeholder="Téléphone" value={phone} onChange={(event) => setPhone(event.target.value)} />
+    <main className={`prayer-request-page${dark ? " is-dark" : ""}`}>
+      <div className="prayer-request-layout">
+        <section className="prayer-request-hero" aria-labelledby="prayer-request-title">
+          <div className="prayer-request-intro">
+            <span className="prayer-request-eyebrow">Soutien spirituel</span>
+            <h1 id="prayer-request-title">Demande de prière</h1>
+            <p>
+              Confiez-nous votre besoin. Notre équipe vous accompagne avec écoute,
+              discrétion et bienveillance.
+            </p>
+            <a className="prayer-request-hero-link" href="#prayer-request-form">
+              Faire une demande
+              <Send size={16} aria-hidden="true" />
+            </a>
           </div>
-        )}
-        <textarea
-          required
-          minLength={5}
-          maxLength={3000}
-          rows={6}
-          style={{ ...inputStyle(dark), resize: "vertical", marginBottom: 14 }}
-          placeholder="Quelle prière souhaitez-vous partager ?"
-          value={request}
-          onChange={(event) => setRequest(event.target.value)}
-        />
-        <button type="submit" style={{ minHeight: 46, width: "100%", border: 0, borderRadius: 12, background: "#c9a84c", color: "#17233b", fontWeight: 800 }}>
-          Envoyer ma demande
-        </button>
-        {message && <p role="status" style={{ marginBottom: 0, color: dark ? "#e5c978" : "#173b70" }}>{message}</p>}
-      </form>
+          <div className="prayer-request-hero-image">
+            <img
+              src={prayerRequestPhoto}
+              alt="L’assemblée de l’Église Glorieuse du Christ réunie pendant un culte"
+              loading="eager"
+              decoding="async"
+            />
+            <span>Ensemble dans la prière</span>
+          </div>
+        </section>
+
+        <div className="prayer-request-panels">
+          <form id="prayer-request-form" className="prayer-request-form" onSubmit={submit}>
+            <div className="prayer-request-form-heading">
+              <span className="prayer-request-eyebrow">Votre demande</span>
+              <h2>Comment pouvons-nous prier pour vous ?</h2>
+              <p>Votre partage sera accueilli avec attention et bienveillance.</p>
+            </div>
+            <label className="prayer-request-anonymous">
+              <input
+                type="checkbox"
+                checked={anonymous}
+                onChange={(event) => setAnonymous(event.target.checked)}
+              />
+              <span>Envoyer anonymement</span>
+            </label>
+            {!anonymous && (
+              <div className="prayer-request-fields">
+                <label className="prayer-request-field">
+                  <span>Nom</span>
+                  <input
+                    autoComplete="name"
+                    placeholder="Votre nom"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                </label>
+                <label className="prayer-request-field">
+                  <span>Téléphone</span>
+                  <input
+                    type="tel"
+                    autoComplete="tel"
+                    placeholder="Votre numéro de téléphone"
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                  />
+                </label>
+              </div>
+            )}
+            <label className="prayer-request-field prayer-request-message-field">
+              <span>Votre demande</span>
+              <textarea
+                required
+                minLength={5}
+                maxLength={3000}
+                rows={5}
+                placeholder="Quelle prière souhaitez-vous partager ?"
+                value={request}
+                onChange={(event) => setRequest(event.target.value)}
+              />
+            </label>
+            <button type="submit" className="prayer-request-submit">
+              Envoyer ma demande
+              <Send size={16} aria-hidden="true" />
+            </button>
+            {message && <p className="prayer-request-status" role="status">{message}</p>}
+          </form>
+
+          <aside className="prayer-request-support">
+            <h2>Vous n’êtes pas seul</h2>
+            <p>Nous sommes à vos côtés et prions avec vous.</p>
+            <ul>
+              <li>Une écoute attentive et bienveillante</li>
+              <li>Une demande traitée avec discrétion</li>
+              <li>Une équipe qui vous accompagne dans la prière</li>
+            </ul>
+          </aside>
+        </div>
+      </div>
     </main>
   );
 }
@@ -214,7 +280,7 @@ export function TestimonyLibrary({ dark, native = false }) {
       formData.append("message", message);
       formData.append("anonymous", String(anonymous));
       formData.append("consent", String(consent));
-      if (audioFile) formData.append("audio", audioFile, audioFile.name);
+      if (native && audioFile) formData.append("audio", audioFile, audioFile.name);
       const response = await fetch(`${API_URL}/api/testimonies`, {
         method: "POST",
         body: formData,
@@ -260,11 +326,19 @@ export function TestimonyLibrary({ dark, native = false }) {
 
         <form className="testimony-form-card" onSubmit={submit}>
           <div className="testimony-form-heading">
-            <div className="testimony-form-icon"><Mic size={20} aria-hidden="true" /></div>
+            <div className="testimony-form-icon">
+              {native
+                ? <Mic size={20} aria-hidden="true" />
+                : <PenLine size={20} aria-hidden="true" />}
+            </div>
             <div>
               <span className="testimony-section-kicker">VOTRE HISTOIRE COMPTE</span>
               <h2>Partager votre témoignage</h2>
-              <p>Écrivez votre récit ou enregistrez-le directement depuis votre téléphone.</p>
+              <p>
+                {native
+                  ? "Écrivez votre récit ou enregistrez-le directement depuis votre téléphone."
+                  : "Racontez votre histoire par écrit. Pour partager un témoignage audio, téléchargez l’application EGC."}
+              </p>
             </div>
           </div>
 
@@ -292,10 +366,10 @@ export function TestimonyLibrary({ dark, native = false }) {
           </div>
 
           <label className="testimony-field testimony-message-field">
-            <span>Votre récit <small>(écrit ou audio)</small></span>
+            <span>Votre récit <small>({native ? "écrit ou audio" : "écrit"})</small></span>
             <textarea
-              required={!audioFile}
-              minLength={audioFile ? 0 : 10}
+              required={native ? !audioFile : true}
+              minLength={native && audioFile ? 0 : 10}
               maxLength={5000}
               rows={5}
               placeholder="Racontez ce que Dieu a accompli..."
@@ -304,45 +378,47 @@ export function TestimonyLibrary({ dark, native = false }) {
             />
           </label>
 
-          <div className="testimony-recording-box">
-            <div className="testimony-recording-copy">
-              <span className="testimony-recording-icon"><Mic size={18} aria-hidden="true" /></span>
-              <span>
-                <strong>Ajouter un enregistrement audio</strong>
-                <small>Durée maximale : 3 minutes · Fichier limité à 12 Mo</small>
-              </span>
-            </div>
-            {audioUrl ? (
-              <div className="testimony-audio-preview">
-                <audio controls preload="metadata" src={audioUrl}>
-                  Votre navigateur ne prend pas en charge la lecture audio.
-                </audio>
+          {native && (
+            <div className="testimony-recording-box">
+              <div className="testimony-recording-copy">
+                <span className="testimony-recording-icon"><Mic size={18} aria-hidden="true" /></span>
+                <span>
+                  <strong>Ajouter un enregistrement audio</strong>
+                  <small>Durée maximale : 3 minutes · Fichier limité à 12 Mo</small>
+                </span>
+              </div>
+              {audioUrl ? (
+                <div className="testimony-audio-preview">
+                  <audio controls preload="metadata" src={audioUrl}>
+                    Votre navigateur ne prend pas en charge la lecture audio.
+                  </audio>
+                  <button
+                    type="button"
+                    className="testimony-remove-audio"
+                    onClick={() => {
+                      setAudioFile(null);
+                      setRecordingError("");
+                    }}
+                    aria-label="Supprimer l’enregistrement"
+                    title="Supprimer l’enregistrement"
+                  >
+                    <Trash2 size={17} aria-hidden="true" />
+                  </button>
+                </div>
+              ) : (
                 <button
                   type="button"
-                  className="testimony-remove-audio"
-                  onClick={() => {
-                    setAudioFile(null);
-                    setRecordingError("");
-                  }}
-                  aria-label="Supprimer l’enregistrement"
-                  title="Supprimer l’enregistrement"
+                  className={`testimony-record-button${recording ? " is-recording" : ""}`}
+                  onClick={recording ? stopRecording : startRecording}
                 >
-                  <Trash2 size={17} aria-hidden="true" />
+                  {recording
+                    ? <><Square size={15} fill="currentColor" aria-hidden="true" /> Arrêter · {`${Math.floor(elapsedSeconds / 60).toString().padStart(2, "0")}:${(elapsedSeconds % 60).toString().padStart(2, "0")}`}</>
+                    : <><Mic size={17} aria-hidden="true" /> Enregistrer un audio</>}
                 </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className={`testimony-record-button${recording ? " is-recording" : ""}`}
-                onClick={recording ? stopRecording : startRecording}
-              >
-                {recording
-                  ? <><Square size={15} fill="currentColor" aria-hidden="true" /> Arrêter · {`${Math.floor(elapsedSeconds / 60).toString().padStart(2, "0")}:${(elapsedSeconds % 60).toString().padStart(2, "0")}`}</>
-                  : <><Mic size={17} aria-hidden="true" /> Enregistrer un audio</>}
-              </button>
-            )}
-            {recordingError && <p className="testimony-alert" role="alert">{recordingError}</p>}
-          </div>
+              )}
+              {recordingError && <p className="testimony-alert" role="alert">{recordingError}</p>}
+            </div>
+          )}
 
           <label className="testimony-anonymous-option">
             <input
@@ -373,6 +449,19 @@ export function TestimonyLibrary({ dark, native = false }) {
           </button>
           {status && <p className="testimony-submit-status" role="status">{status}</p>}
         </form>
+        {!native && (
+          <aside className="testimony-audio-download" aria-labelledby="testimony-audio-download-title">
+            <div>
+              <span className="testimony-audio-download-kicker">TÉMOIGNAGE AUDIO</span>
+              <h2 id="testimony-audio-download-title">Vous préférez raconter votre histoire à l’oral ?</h2>
+              <p>Enregistrez et envoyez votre témoignage audio depuis l’application EGC.</p>
+            </div>
+            <a href={ANDROID_APP_URL} download="EGC-Flutter.apk">
+              <Download size={17} aria-hidden="true" />
+              Télécharger l’application
+            </a>
+          </aside>
+        )}
       </div>
     </main>
   );

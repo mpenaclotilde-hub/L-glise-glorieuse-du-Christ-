@@ -37,11 +37,15 @@ const AdminDashboard = RAILWAY_ADMIN_ENABLED
   ? lazy(() => import("./components/AdminDashboard"))
   : null;
 import logo from "./assets/logoNew-transparent.png";
+import themeLightLogo from "./assets/egc-theme-light-logo.png";
 import communityPoster from "./assets/egc-community-poster.jpg";
 import donationBanner from "./assets/donation-section-banner.jpeg";
 import joinServiceImage from "./assets/join-service.jpeg";
 import churchAssemblyPhoto from "./assets/egc-assembly.jpg";
 import planVisitPhoto from "./assets/egc-plan-visit.jpg";
+import prayerRequestPhoto from "./assets/prayer-request.jpg";
+import salvationPrayerPhoto from "./assets/home-prayer-service.jpg";
+import testimonySectionPhoto from "./assets/testimony-healing.jpg";
 import EgcHeroLogo from "./components/EgcHeroLogo";
 import DirectCountdown from "./components/DirectCountdown.jsx";
 import {
@@ -707,9 +711,14 @@ export default function EgliseFoiVictoire() {
   const homeFeatures = isRailwayWeb
     ? [...FEATURES, RAILWAY_ADMIN_FEATURE]
     : FEATURES;
-  const [dark, setDark] = useState(() =>
-    !isNativeApp || window.matchMedia("(prefers-color-scheme: dark)").matches,
-  );
+  const [dark, setDark] = useState(() => {
+    if (!isNativeApp) {
+      const savedTheme = localStorage.getItem("egc-theme");
+      if (savedTheme === "light") return false;
+      if (savedTheme === "dark") return true;
+    }
+    return !isNativeApp || window.matchMedia("(prefers-color-scheme: dark)").matches;
+  });
   const [hasReadBibleToday, setHasReadBibleToday] = useState(null);
   const [localHour, setLocalHour] = useState(() => new Date().getHours());
   const [localDayKey, setLocalDayKey] = useState(() => getLocalDateKey());
@@ -717,6 +726,8 @@ export default function EgliseFoiVictoire() {
   const [webDropdownOpen, setWebDropdownOpen] = useState("");
   const [homeSearchTerm, setHomeSearchTerm] = useState("");
   const [siteHeroFeatureIndex, setSiteHeroFeatureIndex] = useState(0);
+  const [heroAnnouncementIndex, setHeroAnnouncementIndex] = useState(0);
+  const [heroAnnouncementCycleComplete, setHeroAnnouncementCycleComplete] = useState(false);
   const [carouselSlides, setCarouselSlides] = useState(() => {
     try {
       const cached = JSON.parse(localStorage.getItem("annonces") || "null");
@@ -1081,24 +1092,31 @@ useEffect(() => {
   }, [isNativeApp, isOnline, location.pathname]);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
-  }, [dark]);
+    const theme = dark ? "dark" : "light";
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.platform = isNativeApp ? "native" : "web";
+    if (!isNativeApp) localStorage.setItem("egc-theme", theme);
+  }, [dark, isNativeApp]);
 
   // Palette
   const C = {
-    bg: dark ? (isNativeApp ? "#101722" : "#081827") : "#f5f5f7",
+    bg: dark ? (isNativeApp ? "#101722" : "#081827") : (isNativeApp ? "#f5f5f7" : "#ffffff"),
     card: dark ? (isNativeApp ? "#1b2636" : "#102338") : "#ffffff",
-    cardAlt: dark ? (isNativeApp ? "#263448" : "#172d44") : "#f5f5f7",
-    primary: dark ? (isNativeApp ? "#244b78" : "#293fe8") : "#173b70",
-    accent: dark ? "#e5c978" : "#c9a84c",
-    accentTeal: dark ? "#7ccfc1" : "#173b70",
+    cardAlt: dark ? (isNativeApp ? "#263448" : "#172d44") : (isNativeApp ? "#f5f5f7" : "#ffffff"),
+    primary: dark ? (isNativeApp ? "#244b78" : "#293fe8") : (isNativeApp ? "#173b70" : "#293fe8"),
+    accent: dark ? "#e5c978" : (isNativeApp ? "#c9a84c" : "#293fe8"),
+    accentTeal: dark ? "#7ccfc1" : (isNativeApp ? "#173b70" : "#293fe8"),
     text: dark ? (isNativeApp ? "#f3f6fb" : "#f5f2e9") : "#173b70",
-    textSub: dark ? (isNativeApp ? "#c0cad8" : "#b4c1ce") : "#6e6e73",
-    border: dark ? (isNativeApp ? "#35445a" : "#29415a") : "#d2d2d7",
+    textSub: dark ? (isNativeApp ? "#c0cad8" : "#b4c1ce") : (isNativeApp ? "#6e6e73" : "#173b70"),
+    border: dark ? (isNativeApp ? "#35445a" : "#29415a") : (isNativeApp ? "#d2d2d7" : "#293fe8"),
     navBg: dark ? (isNativeApp ? "#141f2e" : "#0a192a") : "#ffffff",
   };
 
   const visibleSlides = carouselSlides.slice(0, MAX_CAROUSEL_SLIDES);
+  const activeHeroAnnouncement = heroAnnouncementCycleComplete
+    ? null
+    : visibleSlides[heroAnnouncementIndex] || null;
+  const heroAnnouncementResting = heroAnnouncementCycleComplete || visibleSlides.length === 0;
   const isPurposeMode = carouselMode === "purpose";
   const carouselSlideCount = Math.max(
     isPurposeMode ? PLATFORM_DEMOS.length : visibleSlides.length,
@@ -1211,6 +1229,33 @@ useEffect(() => {
   }, [isNativeApp, location.pathname]);
 
   useEffect(() => {
+    if (
+      isNativeApp ||
+      location.pathname !== "/" ||
+      visibleSlides.length === 0 ||
+      heroAnnouncementCycleComplete
+    ) {
+      return undefined;
+    }
+
+    const timer = window.setTimeout(() => {
+      if (heroAnnouncementIndex >= visibleSlides.length - 1) {
+        setHeroAnnouncementCycleComplete(true);
+      } else {
+        setHeroAnnouncementIndex((current) => current + 1);
+      }
+    }, 5000);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    heroAnnouncementCycleComplete,
+    heroAnnouncementIndex,
+    isNativeApp,
+    location.pathname,
+    visibleSlides.length,
+  ]);
+
+  useEffect(() => {
     setPanelTransitionReady(false);
     const frame = window.requestAnimationFrame(() => setPanelTransitionReady(true));
     return () => window.cancelAnimationFrame(frame);
@@ -1277,12 +1322,18 @@ useEffect(() => {
   const handleScroll = useCallback((e) => {
     const scrollElement = e.currentTarget;
     const y = scrollElement.scrollTop;
-    if (y > lastScrollY.current + 8) setNavVisible(false);
+    if (y > lastScrollY.current + 8) {
+      setNavVisible(false);
+      if (heroAnnouncementCycleComplete) {
+        setHeroAnnouncementIndex(0);
+        setHeroAnnouncementCycleComplete(false);
+      }
+    }
     else if (y < lastScrollY.current - 8) setNavVisible(true);
     lastScrollY.current = y;
 
     if (e.target === scrollElement) updateActiveHomeRow(scrollElement);
-  }, [updateActiveHomeRow]);
+  }, [heroAnnouncementCycleComplete, updateActiveHomeRow]);
 
   // Touch swipe carousel
   const onTouchStart = (e) => {
@@ -1307,6 +1358,18 @@ useEffect(() => {
   // "home" → "/"   |   les autres → "/<id>"
   const goTo = (id) => navigate(id === "home" ? "/" : `/${id}`);
 
+  const renderThemeToggle = (className = "") => (
+    <button
+      type="button"
+      className={`egc-site-theme-toggle${className ? ` ${className}` : ""}`}
+      aria-label={dark ? "Passer au thème clair" : "Passer au thème sombre"}
+      title={dark ? "Passer au thème clair" : "Passer au thème sombre"}
+      onClick={() => setDark((current) => !current)}
+    >
+      <Icon name={dark ? "sun" : "moon"} size={18} color="currentColor" />
+    </button>
+  );
+
   const renderHome = () => (
     <div className="home-dashboard egc-site-dashboard">
       <header className="egc-site-masthead">
@@ -1319,7 +1382,7 @@ useEffect(() => {
         </div>
         <div className="egc-site-navbar">
           <Link to="/" className="egc-site-brand" aria-label="EGC — accueil">
-            <img src={logo} alt="" />
+            <img src={dark ? logo : themeLightLogo} alt="" />
             <span>
               <strong>EGC</strong>
               <small>Église Glorieuse du Christ</small>
@@ -1343,8 +1406,10 @@ useEffect(() => {
                 {label}
               </Link>
             ))}
+            {renderThemeToggle()}
           </nav>
           <div className="egc-site-nav-actions">
+            {renderThemeToggle("egc-site-theme-toggle-mobile")}
             <button type="button" className="egc-site-donate" onClick={() => navigate("/give")}>
               Faire un don
               <Icon name="chevronRight" size={15} color="currentColor" />
@@ -1445,7 +1510,73 @@ useEffect(() => {
             <button type="submit">Rechercher</button>
           </form>
         </div>
-        <EgcHeroLogo />
+        <div className={`egc-site-hero-right${heroAnnouncementResting ? " is-resting" : ""}`}>
+          <EgcHeroLogo dark={dark} />
+          {activeHeroAnnouncement ? (
+            <div className="egc-site-hero-announcements" aria-label="Annonces et événements">
+              <div className="egc-site-hero-announcements-heading">
+                <span>Annonces et événements</span>
+                <strong>
+                  {String(heroAnnouncementIndex + 1).padStart(2, "0")}
+                  <span> / {String(visibleSlides.length).padStart(2, "0")}</span>
+                </strong>
+              </div>
+              <button
+                key={activeHeroAnnouncement.id ?? heroAnnouncementIndex}
+                type="button"
+                className="egc-site-hero-announcement"
+                onClick={() => setSelectedAnnouncement(activeHeroAnnouncement)}
+                aria-label={`Afficher les détails : ${activeHeroAnnouncement.titre || activeHeroAnnouncement.title || "Actualité EGC"}`}
+              >
+                <img
+                  src={getImageUrl(activeHeroAnnouncement.image || activeHeroAnnouncement.imageUrl) || imageLocal}
+                  alt=""
+                  onError={(event) => {
+                    event.currentTarget.onerror = null;
+                    event.currentTarget.src = imageLocal;
+                  }}
+                />
+                <span className="egc-site-hero-announcement-copy">
+                  <span className="egc-site-hero-announcement-type">
+                    {activeHeroAnnouncement.type || "Actualité EGC"}
+                  </span>
+                  <strong>
+                    {activeHeroAnnouncement.titre || activeHeroAnnouncement.title || "Vie de l’Église"}
+                  </strong>
+                  <span className="egc-site-hero-announcement-date">
+                    {activeHeroAnnouncement.dateEvent ||
+                      activeHeroAnnouncement.date ||
+                      activeHeroAnnouncement.freq ||
+                      "Église Glorieuse du Christ"}
+                  </span>
+                  <span className="egc-site-hero-announcement-description">
+                    {activeHeroAnnouncement.description ||
+                      activeHeroAnnouncement.resume ||
+                      "Découvrez les dernières annonces et les prochains rendez-vous de l’Église."}
+                  </span>
+                  <span className="egc-site-hero-announcement-action">
+                    Découvrir <Icon name="chevronRight" size={15} color="currentColor" />
+                  </span>
+                </span>
+              </button>
+              <div
+                className="egc-site-hero-announcement-progress"
+                aria-label={`Annonce ${heroAnnouncementIndex + 1} sur ${visibleSlides.length}`}
+              >
+                {visibleSlides.map((announcement, index) => (
+                  <span
+                    key={announcement.id ?? index}
+                    className={index === heroAnnouncementIndex ? "is-active" : ""}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : visibleSlides.length === 0 ? (
+            <p className="egc-site-hero-announcements-empty">
+              Les annonces et les événements publiés apparaîtront ici.
+            </p>
+          ) : null}
+        </div>
       </section>
 
       <section className="egc-site-finder" aria-label="Trouver une ressource de l’Église">
@@ -2255,6 +2386,119 @@ useEffect(() => {
                 Planifier votre visite
               </h2>
             </Link>
+          </section>
+          <section className="home-section home-prayer-invitation" aria-labelledby="home-prayer-request-title">
+            <div className="home-prayer-hero">
+              <div className="home-prayer-copy">
+                <span className="home-prayer-eyebrow">Soutien spirituel</span>
+                <h2 id="home-prayer-request-title">Demande de prière</h2>
+                <p>
+                  Confiez-nous votre besoin. Notre équipe vous accompagne avec écoute,
+                  discrétion et bienveillance.
+                </p>
+                <Link to="/prayer" className="home-prayer-primary">
+                  Faire une demande
+                  <Icon name="chevronRight" size={17} color="currentColor" />
+                </Link>
+              </div>
+              <div className="home-prayer-visual">
+                <img
+                  className="home-prayer-photo"
+                  src={prayerRequestPhoto}
+                  alt="L’assemblée de l’Église Glorieuse du Christ réunie pendant un culte"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span className="home-prayer-image-caption">Ensemble dans la prière</span>
+              </div>
+            </div>
+            <div className="home-prayer-panels">
+              <Link to="/prayer" className="home-prayer-request-panel">
+                <span className="home-prayer-panel-eyebrow">Nous sommes à votre écoute</span>
+                <strong>Partagez votre demande de prière</strong>
+                <span className="home-prayer-panel-action">
+                  Envoyer une demande
+                  <Icon name="chevronRight" size={16} color="currentColor" />
+                </span>
+              </Link>
+              <article className="home-prayer-support-panel">
+                <h3>Comment nous vous accompagnons</h3>
+                <ul>
+                  <li><span aria-hidden="true">✓</span> Une écoute attentive et bienveillante</li>
+                  <li><span aria-hidden="true">✓</span> Votre demande est traitée avec discrétion</li>
+                  <li><span aria-hidden="true">✓</span> Notre équipe prie avec vous</li>
+                </ul>
+              </article>
+            </div>
+          </section>
+          <section className="home-section home-testimony-invitation" aria-labelledby="home-testimony-title">
+            <div className="home-testimony-card">
+              <img
+                className="home-testimony-photo"
+                src={testimonySectionPhoto}
+                alt="Assemblée réunie pendant un séminaire sur la guérison divine"
+                loading="lazy"
+                decoding="async"
+              />
+              <div className="home-testimony-content">
+                <span className="home-testimony-eyebrow">PARTAGEZ VOTRE HISTOIRE</span>
+                <h2 id="home-testimony-title">Partagez votre témoignage par écrit</h2>
+                <p>
+                  Racontez ce que Dieu a fait dans votre vie. Pour un témoignage audio,
+                  téléchargez l’application EGC.
+                </p>
+                <Link to="/testimony" className="home-testimony-action">
+                  Écrire mon témoignage
+                  <Icon name="chevronRight" size={17} color="currentColor" />
+                </Link>
+              </div>
+            </div>
+          </section>
+          <section className="home-section home-salvation-prayer" aria-labelledby="home-salvation-title">
+            <div className="home-salvation-card">
+              <div className="home-salvation-copy">
+                <span className="home-salvation-eyebrow">UN NOUVEAU DÉPART AVEC JÉSUS</span>
+                <h2 id="home-salvation-title">Prière du salut</h2>
+                <p>
+                  Cliquez pour découvrir une prière du salut que vous pouvez adresser à Jésus.
+                </p>
+                <details className="home-salvation-disclosure">
+                  <summary>Lire la prière</summary>
+                  <blockquote>
+                    <p>
+                      Seigneur Jésus, je viens à toi tel que je suis. Je reconnais que j’ai péché et
+                      que j’ai besoin de ton pardon. Je crois que tu es mort et ressuscité pour moi.
+                      Merci pour ton amour et pour le don de la vie nouvelle.
+                    </p>
+                    <p>
+                      Aujourd’hui, je t’ouvre mon cœur et je t’accueille comme mon Seigneur et mon
+                      Sauveur. Pardonne mes fautes, purifie-moi et libère-moi de tout ce qui
+                      m’éloigne de toi. Donne-moi ton Saint-Esprit, renouvelle mes pensées et
+                      conduis mes pas.
+                    </p>
+                    <p>
+                      Aide-moi à te suivre chaque jour, à grandir dans ta Parole et à vivre selon ton
+                      amour. Apprends-moi à pardonner, à aimer mon prochain et à garder confiance en
+                      toi dans toutes les circonstances. Merci parce que tu m’entends et que tu ne
+                      m’abandonnes pas. Je remets ma vie entre tes mains. Au nom de Jésus, amen.
+                    </p>
+                  </blockquote>
+                  <Link to="/prayer" className="home-salvation-action">
+                    Parler avec l’équipe de prière
+                    <Icon name="chevronRight" size={17} color="currentColor" />
+                  </Link>
+                </details>
+              </div>
+              <div className="home-salvation-visual">
+                <img
+                  className="home-salvation-photo"
+                  src={salvationPrayerPhoto}
+                  alt="Assemblée réunie pendant un temps de louange et de prière"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </div>
+            </div>
           </section>
         </>
       )}

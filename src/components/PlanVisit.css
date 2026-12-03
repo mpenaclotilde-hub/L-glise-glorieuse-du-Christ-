@@ -530,3 +530,96 @@
     padding: 16px;
   }
 }
+
+html[data-theme="light"][data-platform="web"] .app-web .plan-visit-page:not(.is-dark) {
+  --visit-ink: #173b70;
+  --visit-muted: #173b70;
+  --visit-line: #293fe8;
+  --visit-paper: #ffffff;
+  --visit-blue: #293fe8;
+  --visit-gold: #293fe8;
+  background: #ffffff;
+  color: #293fe8;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .plan-visit-page:not(.is-dark) :is(
+  .plan-visit-eyebrow,
+  .plan-visit-hero h1 em,
+  .plan-visit-form label > span,
+  .plan-visit-form .plan-visit-consent,
+  .plan-visit-form .plan-visit-privacy,
+  .plan-visit-success,
+  .plan-visit-error,
+  .plan-visit-privacy
+) {
+  color: #293fe8;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .plan-visit-page:not(.is-dark) :is(
+  .plan-visit-primary-link,
+  .plan-visit-map-link,
+  .plan-visit-form > button
+) {
+  background: #293fe8;
+  color: #ffffff;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .plan-visit-page:not(.is-dark) .plan-visit-icon {
+  background: #293fe8;
+  color: #ffffff;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .plan-visit-page:not(.is-dark) .plan-visit-hero-image {
+  background: #293fe8;
+  box-shadow: none;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .plan-visit-page:not(.is-dark) .plan-visit-hero-image > span {
+  border-color: #ffffff;
+  background: #293fe8;
+  color: #ffffff;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .plan-visit-page:not(.is-dark) .plan-visit-map {
+  background: #ffffff;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .plan-visit-page:not(.is-dark) .plan-visit-form-section {
+  background: #293fe8;
+  color: #ffffff;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .plan-visit-page:not(.is-dark) .plan-visit-form-intro :is(h2, p, a, small) {
+  color: #ffffff;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .plan-visit-page:not(.is-dark) .plan-visit-form {
+  background: #ffffff;
+  color: #293fe8;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .plan-visit-page:not(.is-dark) .plan-visit-form :is(input:not([type="checkbox"]), textarea) {
+  border-color: #293fe8;
+  background: #ffffff;
+  color: #293fe8;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .plan-visit-page:not(.is-dark) .plan-visit-consent input {
+  accent-color: #293fe8;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .plan-visit-page:not(.is-dark) .plan-visit-form > button:disabled {
+  opacity: 1;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .plan-visit-page:not(.is-dark) :is(
+  .plan-visit-eyebrow,
+  .plan-visit-hero h1 em,
+  .plan-visit-icon
+) {
+  color: #7a6124;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .plan-visit-page:not(.is-dark) .plan-visit-icon {
+  background: #ffffff;
+}

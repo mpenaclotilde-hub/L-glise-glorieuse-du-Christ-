@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,6 +68,82 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     rootBundle.evict('assets/plan_lecture.json');
     rootBundle.evict('assets/bible-segond-21.json');
+  });
+
+  testWidgets('EGC follows the Android system dark theme', (
+    WidgetTester tester,
+  ) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+    await tester.pumpWidget(const EgcApp());
+    await tester.pump();
+
+    final theme = Theme.of(tester.element(find.byType(HomeShell)));
+    expect(theme.brightness, Brightness.dark);
+    expect(theme.scaffoldBackgroundColor, const Color(0xFF0A1624));
+    expect(tester.takeException(), isNull);
+
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpWidget(
+      MaterialApp(theme: theme, home: const ReadingPlanScreen()),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+    final planScaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+    expect(planScaffold.backgroundColor, theme.scaffoldBackgroundColor);
+    final dayCard = tester.widget<Container>(
+      find.byKey(const ValueKey('reading-plan-day-card')),
+    );
+    expect(
+      (dayCard.decoration! as BoxDecoration).color,
+      theme.colorScheme.surface,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Reading reminders restore their own times and expose pickers', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'egc_morning_reminder': true,
+      'egc_evening_reminder': false,
+      'egc_morning_time': '6:35',
+      'egc_evening_time': '22:10',
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: ReadingRemindersScreen()));
+    await tester.pumpAndSettle();
+
+    final morningFinder = find.ancestor(
+      of: find.text('Rappel du matin'),
+      matching: find.byType(SwitchListTile),
+    );
+    final eveningFinder = find.ancestor(
+      of: find.text('Rappel du soir'),
+      matching: find.byType(SwitchListTile),
+    );
+    final morningTile = tester.widget<SwitchListTile>(morningFinder);
+    final eveningTile = tester.widget<SwitchListTile>(eveningFinder);
+    final localizations = MaterialLocalizations.of(
+      tester.element(find.text('Rappel du matin')),
+    );
+
+    expect(morningTile.value, isTrue);
+    expect(
+      (morningTile.subtitle! as Text).data,
+      localizations.formatTimeOfDay(const TimeOfDay(hour: 6, minute: 35)),
+    );
+    expect(eveningTile.value, isFalse);
+    expect(
+      (eveningTile.subtitle! as Text).data,
+      localizations.formatTimeOfDay(const TimeOfDay(hour: 22, minute: 10)),
+    );
+    expect(find.byTooltip('Choisir l’heure du matin'), findsOneWidget);
+    expect(find.byTooltip('Choisir l’heure du soir'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Invitation offers share channels and requires confirmation', (
@@ -219,6 +297,72 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Reading-plan statistics ignore days outside the plan', (
+    WidgetTester tester,
+  ) async {
+    final plan = jsonDecode(
+      await rootBundle.loadString('assets/plan_lecture.json'),
+    ) as List;
+    final planDays = plan
+        .map((entry) => (entry as Map<String, dynamic>)['id_jour'] as int)
+        .toList();
+    SharedPreferences.setMockInitialValues({
+      'egc_reading_plan_completed': ['1', '999999'],
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+    final insightsCarousel = find.byKey(
+      const ValueKey('home-insights-carousel'),
+    );
+    for (
+      var attempt = 0;
+      attempt < 4 && insightsCarousel.evaluate().isEmpty;
+      attempt++
+    ) {
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+      await tester.pump();
+    }
+    final readingPlanStat = find.byKey(
+      const ValueKey('home-reading-plan-stat'),
+    );
+    for (
+      var attempt = 0;
+      attempt < 5 && readingPlanStat.evaluate().isEmpty;
+      attempt++
+    ) {
+      await tester.drag(insightsCarousel, const Offset(-300, 0));
+      await tester.pump();
+    }
+    final percentage = (100 / planDays.length)
+        .toStringAsFixed(1)
+        .replaceFirst('.', ',');
+    expect(
+      find.descendant(
+        of: readingPlanStat,
+        matching: find.text('1 / ${planDays.length} jours'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: readingPlanStat,
+        matching: find.text('$percentage % parcourus'),
+      ),
+      findsOneWidget,
+    );
+
+    await _pumpReadingPlanScreen(tester);
+    expect(
+      find.text('${(100 / planDays.length).toStringAsFixed(0)} %'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Home countdown is displayed inside the carousel', (
     WidgetTester tester,
   ) async {
@@ -253,6 +397,40 @@ void main() {
       lessThanOrEqualTo(tester.getBottomRight(carousel).dy),
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Home countdown alternates every ten seconds', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'egc_cached_announcements':
+          '[{"type":"Culte","countdownEnabled":true,'
+          '"directDay":"7","directTime":"23:59"}]',
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+
+    final countdown = find.byKey(const ValueKey('direct-countdown-card'));
+    expect(countdown, findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 9));
+    expect(countdown, findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 1));
+    expect(countdown, findsNothing);
+
+    await tester.pump(const Duration(seconds: 9));
+    expect(countdown, findsNothing);
+
+    await tester.pump(const Duration(seconds: 1));
+    expect(countdown, findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('Member carousel greets the member by first name', (

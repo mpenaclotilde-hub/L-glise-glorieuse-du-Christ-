@@ -390,6 +390,38 @@
   color: #16794c;
 }
 
+html[data-theme="light"][data-platform="web"] .app-web .locations-page {
+  --locations-page: #ffffff;
+  --locations-surface: #ffffff;
+  --locations-text: #173b70;
+  --locations-muted: #173b70;
+  --locations-border: #293fe8;
+  --locations-soft: #ffffff;
+  --locations-accent: #293fe8;
+  --locations-accent-hover: #293fe8;
+  --locations-shadow: none;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .locations-page :is(.locations-chooser-button, a):focus-visible {
+  outline-color: #293fe8;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .locations-page :is(.locations-hero-image, .locations-map-card iframe) {
+  background: #ffffff;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .locations-page .locations-share-button {
+  color: #293fe8;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .locations-page :is(
+  .locations-eyebrow,
+  .locations-section-heading span,
+  .locations-map-heading span
+) {
+  color: #7a6124;
+}
+
 .locations-share-button.is-facebook {
   color: #1877f2;
 }
