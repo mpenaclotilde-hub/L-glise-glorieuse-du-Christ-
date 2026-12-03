@@ -951,7 +951,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   );
 
   Widget _tabNavigator(int tab, Widget page) => Navigator(
-    key: _tabNavigatorKeys[tab],
+    key: tab == 2
+        ? ValueKey(_memberSessionActive ? 'member-donation-tab' : 'visitor-tab')
+        : _tabNavigatorKeys[tab],
     onGenerateRoute: (settings) =>
         MaterialPageRoute<void>(settings: settings, builder: (_) => page),
   );

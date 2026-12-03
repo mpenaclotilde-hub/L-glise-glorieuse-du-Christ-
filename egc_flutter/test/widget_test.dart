@@ -550,6 +550,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Restored members open the donation tab instead of visitors', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({
+      'egc_member_session': 'approved-member-token',
+      'egc_member_session_expires_at': DateTime.now()
+          .add(const Duration(days: 3))
+          .millisecondsSinceEpoch,
+      'egc_member_status': 'confirmed',
+      'egc_member_id': 18,
+      'egc_member_profile': '{"id":18,"firstName":"Aline"}',
+      'egc_member_approval_welcome_seen_18': true,
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: HomeShell()));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('shell-tab-2')));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Je donne à EGC'), findsOneWidget);
+    expect(find.text('Prévenir l’équipe de ma visite'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Members can sign out and return to Bible-only access', (
     WidgetTester tester,
   ) async {
