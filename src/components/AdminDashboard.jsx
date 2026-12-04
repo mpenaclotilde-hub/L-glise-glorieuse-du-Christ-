@@ -407,12 +407,12 @@ function StatusOverviewCard({ eyebrow, title, icon, metrics, maxValue }) {
         <svg className="admin-curve-svg" viewBox="0 0 640 190" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <linearGradient id="admin-curve-line" x1="0" x2="1">
-              <stop offset="0%" stopColor="#52b7e9" />
-              <stop offset="100%" stopColor="#8762e9" />
+              <stop offset="0%" stopColor="#38bdf8" />
+              <stop offset="100%" stopColor="#1d4ed8" />
             </linearGradient>
             <linearGradient id="admin-curve-area" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="#7284ed" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#7284ed" stopOpacity="0.015" />
+              <stop offset="0%" stopColor="#2563eb" stopOpacity="0.2" />
+              <stop offset="100%" stopColor="#2563eb" stopOpacity="0.01" />
             </linearGradient>
           </defs>
           <path className="admin-curve-gridline" d="M28 48 H612 M28 106 H612 M28 166 H612" />

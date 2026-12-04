@@ -722,6 +722,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Visitor carousel offers member sign-in', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+
+    await tester.pumpWidget(const MaterialApp(home: HomeShell()));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+
+    final signInButton = find.byKey(const ValueKey('visitor-carousel-login'));
+    expect(signInButton, findsOneWidget);
+    expect(signInButton.hitTestable(), findsOneWidget);
+
+    await tester.tap(signInButton);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.takeException(), isNull);
+    expect(
+      find.byKey(const ValueKey('member-login-phone'), skipOffstage: false),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('Pending member can access visitor section and Bible only', (
     WidgetTester tester,
   ) async {
@@ -893,6 +921,57 @@ void main() {
     expect(find.byKey(const ValueKey('profile-logout')), findsOneWidget);
     expect(find.byKey(const ValueKey('profile-login-submit')), findsNothing);
   });
+
+  testWidgets(
+    'App settings can be restored to defaults without account data loss',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({
+        'egc_member_session': 'saved-member-token',
+      });
+      final settings = EgcAppSettings();
+      await settings.setPrimaryColor(const Color(0xFF245BFF));
+      await settings.setSecondaryColor(const Color(0xFF38BDF8));
+      await settings.setTextScale(1.3);
+      await settings.setFeatureImage('bible', false);
+      await settings.setFeatureColor('bible', const Color(0xFF087F5B));
+      await settings.setFeatureOrder([
+        ...settings.featureOrder.skip(1),
+        settings.featureOrder.first,
+      ]);
+
+      await tester.pumpWidget(
+        MaterialApp(home: AppSettingsScreen(settings: settings)),
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('settings-reset-defaults')),
+        500,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.byKey(const ValueKey('settings-reset-defaults')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('settings-confirm-reset')));
+      await tester.pumpAndSettle();
+
+      expect(settings.primaryColor, egcBlue);
+      expect(settings.secondaryColor, egcGold);
+      expect(settings.textScale, 1);
+      expect(settings.showsFeatureImage('bible'), isTrue);
+      expect(settings.featureColor('bible'), const Color(0xFF173B70));
+      expect(
+        settings.featureOrder,
+        HomeScreen.features.map((feature) => feature.$3).toList(),
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('egc_member_session'), 'saved-member-token');
+      final storedSettings =
+          jsonDecode(prefs.getString('egc_app_settings_v1')!) as Map;
+      expect(storedSettings['textScale'], 1);
+      expect(storedSettings['featureImages'], isEmpty);
+      expect(storedSettings['featureColors'], isEmpty);
+      settings.dispose();
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('Bible resources and reading plan match the mobile layout', (
     WidgetTester tester,

@@ -61,6 +61,7 @@ const _memberSessionExpiresAtPrefsKey = 'egc_member_session_expires_at';
 const _memberProfilePrefsKey = 'egc_member_profile';
 const _memberStatusPrefsKey = 'egc_member_status';
 const _memberIdPrefsKey = 'egc_member_id';
+const _appSettingsPrefsKey = 'egc_app_settings_v1';
 const _appTextScaleFactor = 0.85;
 String _memberWelcomeSeenPrefsKey(int memberId) =>
     'egc_member_approval_welcome_seen_$memberId';
@@ -73,23 +74,28 @@ Object? notificationInitializationError;
 Future<void> notificationsReady = Future<void>.value();
 
 class _ReducedTextScaler extends TextScaler {
-  const _ReducedTextScaler(this.parent);
+  const _ReducedTextScaler(this.parent, this.preferenceScale);
 
   final TextScaler parent;
+  final double preferenceScale;
 
   @override
-  double scale(double fontSize) => parent.scale(fontSize) * _appTextScaleFactor;
+  double scale(double fontSize) =>
+      parent.scale(fontSize) * _appTextScaleFactor * preferenceScale;
 
   @override
   @Deprecated('Use scale instead.')
-  double get textScaleFactor => parent.textScaleFactor * _appTextScaleFactor;
+  double get textScaleFactor =>
+      parent.textScaleFactor * _appTextScaleFactor * preferenceScale;
 
   @override
   bool operator ==(Object other) =>
-      other is _ReducedTextScaler && other.parent == parent;
+      other is _ReducedTextScaler &&
+      other.parent == parent &&
+      other.preferenceScale == preferenceScale;
 
   @override
-  int get hashCode => Object.hash(_ReducedTextScaler, parent);
+  int get hashCode => Object.hash(parent, preferenceScale);
 }
 
 String _shareDateKey([DateTime? date]) {
@@ -101,6 +107,9 @@ String _shareMonthKey([DateTime? date]) {
   final value = date ?? DateTime.now();
   return '${value.year}-${value.month.toString().padLeft(2, '0')}';
 }
+
+String _colorHex(Color color) =>
+    '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
 
 DateTime? nextDirectAt(Map<String, dynamic>? announcement, {DateTime? now}) {
   if (announcement?['countdownEnabled'] != true) return null;
@@ -183,43 +192,76 @@ Future<void> _initializeNotifications() async {
   );
 }
 
-class EgcApp extends StatelessWidget {
+class EgcApp extends StatefulWidget {
   const EgcApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'EGC',
-      theme: _buildEgcTheme(Brightness.light),
-      darkTheme: _buildEgcTheme(Brightness.dark),
-      themeMode: ThemeMode.system,
-      home: const HomeShell(),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: _ReducedTextScaler(MediaQuery.textScalerOf(context)),
-        ),
-        child: child!,
-      ),
-    );
-  }
+  State<EgcApp> createState() => _EgcAppState();
 }
 
-ThemeData _buildEgcTheme(Brightness brightness) {
+class _EgcAppState extends State<EgcApp> {
+  final _settings = EgcAppSettings();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_settings.load());
+  }
+
+  @override
+  void dispose() {
+    _settings.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _settings,
+    builder: (context, _) => MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'EGC',
+      theme: _buildEgcTheme(Brightness.light, _settings),
+      darkTheme: _buildEgcTheme(Brightness.dark, _settings),
+      themeMode: ThemeMode.system,
+      home: const HomeShell(),
+      builder: (context, child) => _EgcAppSettingsScope(
+        settings: _settings,
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: _ReducedTextScaler(
+              MediaQuery.textScalerOf(context),
+              _settings.textScale,
+            ),
+          ),
+          child: child!,
+        ),
+      ),
+    ),
+  );
+}
+
+ThemeData _buildEgcTheme(Brightness brightness, EgcAppSettings settings) {
   final isDark = brightness == Brightness.dark;
-  final navy = isDark ? const Color(0xFFE7EEF8) : egcBlue;
-  final buttonBlue = isDark ? const Color(0xFF315F9D) : egcBlue;
-  const gold = egcGold;
+  final navy = isDark ? const Color(0xFFE7EEF8) : const Color(0xFF17243B);
+  final buttonBlue = isDark
+      ? Color.lerp(settings.primaryColor, Colors.white, 0.18)!
+      : settings.primaryColor;
+  final secondary = settings.secondaryColor;
   final muted = isDark ? const Color(0xFFADB8C7) : const Color(0xFF687386);
   final border = isDark ? const Color(0xFF324256) : egcSurfaceBorder;
   final surface = isDark ? const Color(0xFF132337) : Colors.white;
-  final background = isDark ? const Color(0xFF0A1624) : const Color(0xFFF5F7FB);
+  final background = isDark
+      ? const Color(0xFF0A1624)
+      : settings.pageBackgroundColor;
   final colorScheme =
-      ColorScheme.fromSeed(seedColor: egcBlue, brightness: brightness).copyWith(
+      ColorScheme.fromSeed(
+        seedColor: settings.primaryColor,
+        brightness: brightness,
+      ).copyWith(
         primary: buttonBlue,
         onPrimary: Colors.white,
-        secondary: gold,
-        onSecondary: egcDeepBlue,
+        secondary: secondary,
+        onSecondary: _contrastingForeground(secondary),
         surface: surface,
         onSurface: navy,
         outline: border,
@@ -340,19 +382,328 @@ ThemeData _buildEgcTheme(Brightness brightness) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: egcDeepBlue,
+      backgroundColor: isDark ? egcDeepBlue : buttonBlue,
       contentTextStyle: const TextStyle(color: Colors.white),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
-      color: egcGold,
+      color: secondary,
       linearTrackColor: isDark
           ? const Color(0xFF39495C)
           : const Color(0xFFE8EAF0),
     ),
-    splashColor: egcGold.withValues(alpha: 0.1),
-    highlightColor: egcGold.withValues(alpha: 0.06),
+    splashColor: secondary.withValues(alpha: 0.1),
+    highlightColor: secondary.withValues(alpha: 0.06),
   );
+}
+
+class _EgcThemePalette {
+  const _EgcThemePalette({
+    required this.name,
+    required this.primary,
+    required this.secondary,
+    required this.pageBackground,
+    required this.statisticsBackground,
+  });
+
+  final String name;
+  final Color primary;
+  final Color secondary;
+  final Color pageBackground;
+  final Color statisticsBackground;
+}
+
+const _egcThemePalettes = [
+  _EgcThemePalette(
+    name: 'Classique EGC',
+    primary: Color(0xFF173B70),
+    secondary: Color(0xFFC9A84C),
+    pageBackground: Color(0xFFF5F7FB),
+    statisticsBackground: Color(0xFF1D4B83),
+  ),
+  _EgcThemePalette(
+    name: 'Bleu électrique',
+    primary: Color(0xFF245BFF),
+    secondary: Color(0xFF38BDF8),
+    pageBackground: Color(0xFFF3F7FF),
+    statisticsBackground: Color(0xFFEAF1FF),
+  ),
+  _EgcThemePalette(
+    name: 'Émeraude',
+    primary: Color(0xFF087F5B),
+    secondary: Color(0xFF64B98A),
+    pageBackground: Color(0xFFF3FAF6),
+    statisticsBackground: Color(0xFFE6F4EC),
+  ),
+  _EgcThemePalette(
+    name: 'Prune',
+    primary: Color(0xFF6336A8),
+    secondary: Color(0xFFA88BE4),
+    pageBackground: Color(0xFFF8F5FC),
+    statisticsBackground: Color(0xFFEDE6F8),
+  ),
+];
+
+const _featureColorSwatches = [
+  Color(0xFF173B70),
+  Color(0xFF245BFF),
+  Color(0xFF087F5B),
+  Color(0xFF8A4F24),
+  Color(0xFF8B3A62),
+  Color(0xFF40536D),
+  Color(0xFF0B7890),
+  Color(0xFF5C4AA1),
+];
+
+class EgcAppSettings extends ChangeNotifier {
+  EgcAppSettings()
+    : _featureOrder = HomeScreen.features.map((feature) => feature.$3).toList();
+
+  Color primaryColor = egcBlue;
+  Color secondaryColor = egcGold;
+  Color pageBackgroundColor = const Color(0xFFF5F7FB);
+  Color statisticsBackgroundColor = const Color(0xFF1D4B83);
+  double textScale = 1;
+  double sectionScale = 1;
+  double statisticsScale = 1;
+  bool carouselTextAnimationEnabled = true;
+  double carouselTextAnimationSpeed = 1;
+
+  final Map<String, bool> _featureImages = {};
+  final Map<String, int> _featureColors = {};
+  List<String> _featureOrder;
+
+  List<String> get featureOrder => List.unmodifiable(_featureOrder);
+
+  bool showsFeatureImage(String key) => _featureImages[key] ?? true;
+
+  Color featureColor(String key) {
+    final savedColor = _featureColors[key];
+    if (savedColor != null) return Color(savedColor);
+    final index = HomeScreen.features.indexWhere(
+      (feature) => feature.$3 == key,
+    );
+    return _featureColorSwatches[index < 0
+        ? 0
+        : index % _featureColorSwatches.length];
+  }
+
+  Future<void> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final encoded = prefs.getString(_appSettingsPrefsKey);
+    if (encoded == null) return;
+    try {
+      final decoded = jsonDecode(encoded);
+      if (decoded is! Map<String, dynamic>) {
+        throw const FormatException('Préférences d’application invalides.');
+      }
+      primaryColor = _readColor(decoded['primary'], primaryColor);
+      secondaryColor = _readColor(decoded['secondary'], secondaryColor);
+      pageBackgroundColor = _readColor(
+        decoded['pageBackground'],
+        pageBackgroundColor,
+      );
+      statisticsBackgroundColor = _readColor(
+        decoded['statisticsBackground'],
+        statisticsBackgroundColor,
+      );
+      textScale = _readScale(decoded['textScale'], textScale, 0.7, 1.4);
+      sectionScale = _readScale(
+        decoded['sectionScale'],
+        sectionScale,
+        0.75,
+        1.4,
+      );
+      statisticsScale = _readScale(
+        decoded['statisticsScale'],
+        statisticsScale,
+        0.75,
+        1.4,
+      );
+      carouselTextAnimationEnabled =
+          decoded['carouselTextAnimationEnabled'] is bool
+          ? decoded['carouselTextAnimationEnabled'] as bool
+          : carouselTextAnimationEnabled;
+      carouselTextAnimationSpeed = _readScale(
+        decoded['carouselTextAnimationSpeed'],
+        carouselTextAnimationSpeed,
+        0.5,
+        1.75,
+      );
+      final featureIds = _featureOrder.toSet();
+      final savedOrder = decoded['featureOrder'];
+      if (savedOrder is List) {
+        final ordered = savedOrder
+            .whereType<String>()
+            .where(featureIds.contains)
+            .toSet()
+            .toList();
+        _featureOrder = [
+          ...ordered,
+          ..._featureOrder.where((key) => !ordered.contains(key)),
+        ];
+      }
+      _restoreFeatureImages(decoded['featureImages']);
+      _restoreFeatureColors(decoded['featureColors']);
+      notifyListeners();
+    } on FormatException catch (error, stackTrace) {
+      debugPrint(
+        'Préférences de personnalisation invalides : $error\n$stackTrace',
+      );
+    }
+  }
+
+  void _restoreFeatureImages(Object? raw) {
+    if (raw is! Map) return;
+    final validIds = _featureOrder.toSet();
+    for (final entry in raw.entries) {
+      if (entry.key is String &&
+          validIds.contains(entry.key) &&
+          entry.value is bool) {
+        _featureImages[entry.key as String] = entry.value as bool;
+      }
+    }
+  }
+
+  void _restoreFeatureColors(Object? raw) {
+    if (raw is! Map) return;
+    final validIds = _featureOrder.toSet();
+    for (final entry in raw.entries) {
+      if (entry.key is String &&
+          validIds.contains(entry.key) &&
+          entry.value is int) {
+        _featureColors[entry.key as String] = entry.value as int;
+      }
+    }
+  }
+
+  Color _readColor(Object? value, Color fallback) =>
+      value is int ? Color(value) : fallback;
+
+  double _readScale(Object? value, double fallback, double min, double max) =>
+      value is num ? value.toDouble().clamp(min, max).toDouble() : fallback;
+
+  Future<void> _change(void Function() update) async {
+    update();
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    final saved = await prefs.setString(
+      _appSettingsPrefsKey,
+      jsonEncode({
+        'primary': primaryColor.toARGB32(),
+        'secondary': secondaryColor.toARGB32(),
+        'pageBackground': pageBackgroundColor.toARGB32(),
+        'statisticsBackground': statisticsBackgroundColor.toARGB32(),
+        'textScale': textScale,
+        'sectionScale': sectionScale,
+        'statisticsScale': statisticsScale,
+        'carouselTextAnimationEnabled': carouselTextAnimationEnabled,
+        'carouselTextAnimationSpeed': carouselTextAnimationSpeed,
+        'featureOrder': _featureOrder,
+        'featureImages': _featureImages,
+        'featureColors': _featureColors,
+      }),
+    );
+    if (!saved) {
+      throw StateError('Impossible d’enregistrer les paramètres.');
+    }
+  }
+
+  Future<void> _applyPalette(_EgcThemePalette palette) => _change(() {
+    primaryColor = palette.primary;
+    secondaryColor = palette.secondary;
+    pageBackgroundColor = palette.pageBackground;
+    statisticsBackgroundColor = palette.statisticsBackground;
+  });
+
+  Future<void> setPrimaryColor(Color color) =>
+      _change(() => primaryColor = color);
+
+  Future<void> setSecondaryColor(Color color) =>
+      _change(() => secondaryColor = color);
+
+  Future<void> setStatisticsBackgroundColor(Color color) =>
+      _change(() => statisticsBackgroundColor = color);
+
+  Future<void> setTextScale(double value) =>
+      _change(() => textScale = value.clamp(0.7, 1.4).toDouble());
+
+  Future<void> setSectionScale(double value) =>
+      _change(() => sectionScale = value.clamp(0.75, 1.4).toDouble());
+
+  Future<void> setStatisticsScale(double value) =>
+      _change(() => statisticsScale = value.clamp(0.75, 1.4).toDouble());
+
+  Future<void> setCarouselTextAnimation(bool enabled) =>
+      _change(() => carouselTextAnimationEnabled = enabled);
+
+  Future<void> setCarouselTextAnimationSpeed(double value) => _change(
+    () => carouselTextAnimationSpeed = value.clamp(0.5, 1.75).toDouble(),
+  );
+
+  Future<void> setFeatureImage(String key, bool visible) {
+    if (!_featureOrder.contains(key)) {
+      throw ArgumentError.value(key, 'key', 'Rubrique inconnue.');
+    }
+    return _change(() => _featureImages[key] = visible);
+  }
+
+  Future<void> setFeatureColor(String key, Color color) {
+    if (!_featureOrder.contains(key)) {
+      throw ArgumentError.value(key, 'key', 'Rubrique inconnue.');
+    }
+    return _change(() => _featureColors[key] = color.toARGB32());
+  }
+
+  Future<void> setFeatureOrder(List<String> order) {
+    if (order.length != _featureOrder.length ||
+        order.toSet().length != order.length ||
+        order.any((key) => !_featureOrder.contains(key))) {
+      throw ArgumentError.value(
+        order,
+        'order',
+        'Ordre des rubriques invalide.',
+      );
+    }
+    return _change(() => _featureOrder = List.of(order));
+  }
+
+  Future<void> resetToDefaults() => _change(() {
+    primaryColor = egcBlue;
+    secondaryColor = egcGold;
+    pageBackgroundColor = const Color(0xFFF5F7FB);
+    statisticsBackgroundColor = const Color(0xFF1D4B83);
+    textScale = 1;
+    sectionScale = 1;
+    statisticsScale = 1;
+    carouselTextAnimationEnabled = true;
+    carouselTextAnimationSpeed = 1;
+    _featureOrder = HomeScreen.features.map((feature) => feature.$3).toList();
+    _featureImages.clear();
+    _featureColors.clear();
+  });
+}
+
+Color _contrastingForeground(Color background) =>
+    background.computeLuminance() > 0.5
+    ? const Color(0xFF17243B)
+    : Colors.white;
+
+class _EgcAppSettingsScope extends InheritedNotifier<EgcAppSettings> {
+  const _EgcAppSettingsScope({
+    required EgcAppSettings settings,
+    required super.child,
+  }) : settings = settings,
+       super(notifier: settings);
+
+  final EgcAppSettings settings;
+  static final _fallback = EgcAppSettings();
+
+  static EgcAppSettings of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<_EgcAppSettingsScope>()
+          ?.settings ??
+      _fallback;
 }
 
 class EgcAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -776,7 +1127,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   void _startMemberApprovalPolling() {
     _memberApprovalTimer?.cancel();
-    _memberApprovalTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+    _memberApprovalTimer = Timer.periodic(const Duration(seconds: 10), (_) {
       unawaited(_refreshMemberApproval());
     });
   }
@@ -872,6 +1223,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   void selectTab(int value) {
     setState(() => index = value);
+    if (value == 2 && _memberSessionPending) {
+      unawaited(_refreshMemberApproval());
+    }
     if (value == 0) {
       unawaited(_homeScreenKey.currentState?._loadReadingProgress());
       unawaited(_homeScreenKey.currentState?._loadMonthlyShareStats());
@@ -976,7 +1330,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             ),
           ]
         : <Widget>[
-            _tabNavigator(0, HomeScreen(key: _homeScreenKey)),
+            _tabNavigator(
+              0,
+              HomeScreen(
+                key: _homeScreenKey,
+                onSignIn: () => unawaited(_openMemberAuth()),
+              ),
+            ),
             _tabNavigator(1, BibleScreen(key: _bibleScreenKey)),
             _tabNavigator(2, const VisitorJourneyScreen()),
           ];
@@ -1211,7 +1571,7 @@ class _DirectCountdownCardState extends State<DirectCountdownCard> {
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.onSignIn});
 
   static const features = <(String, IconData, String, String)>[
     ('Bible', Icons.menu_book, 'bible', 'bible-reading.jpg'),
@@ -1232,6 +1592,8 @@ class HomeScreen extends StatefulWidget {
     ('Visiteurs', Icons.waving_hand, 'visitors', 'visitors.jpg'),
     ('Dons', Icons.volunteer_activism, 'give', 'donation.jpg'),
   ];
+
+  final VoidCallback? onSignIn;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -1776,6 +2138,14 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final slides = _carouselSlides;
+    final featureSettings = _EgcAppSettingsScope.of(context);
+    final featuresById = {
+      for (final feature in HomeScreen.features) feature.$3: feature,
+    };
+    final orderedFeatures = featureSettings.featureOrder
+        .map((id) => featuresById[id])
+        .whereType<(String, IconData, String, String)>()
+        .toList();
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
@@ -1784,17 +2154,11 @@ class _HomeScreenState extends State<HomeScreen> {
           const SliverToBoxAdapter(child: SizedBox(height: 18)),
           SliverToBoxAdapter(child: _sectionHeading('Rubriques')),
           SliverToBoxAdapter(
-            child: _buildFeatureRow(
-              context,
-              HomeScreen.features.take(6).toList(),
-            ),
+            child: _buildFeatureRow(context, orderedFeatures.take(6).toList()),
           ),
           SliverToBoxAdapter(child: _buildInsights(context)),
           SliverToBoxAdapter(
-            child: _buildFeatureRow(
-              context,
-              HomeScreen.features.skip(6).toList(),
-            ),
+            child: _buildFeatureRow(context, orderedFeatures.skip(6).toList()),
           ),
           const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
@@ -1809,8 +2173,8 @@ class _HomeScreenState extends State<HomeScreen> {
         Expanded(
           child: Text(
             title,
-            style: const TextStyle(
-              color: Color(0xFF173B70),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.primary,
               fontSize: 14,
               fontWeight: FontWeight.w700,
               letterSpacing: -0.3,
@@ -1821,7 +2185,7 @@ class _HomeScreenState extends State<HomeScreen> {
           TextButton(
             onPressed: onAction,
             style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFF173B70),
+              foregroundColor: Theme.of(context).colorScheme.primary,
               padding: const EdgeInsets.symmetric(horizontal: 6),
               minimumSize: const Size(40, 32),
             ),
@@ -2050,6 +2414,17 @@ class _HomeScreenState extends State<HomeScreen> {
               fontWeight: FontWeight.w500,
             ),
           ),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            key: const ValueKey('visitor-carousel-login'),
+            onPressed: widget.onSignIn,
+            style: FilledButton.styleFrom(
+              backgroundColor: egcGold,
+              foregroundColor: egcDeepBlue,
+            ),
+            icon: const Icon(Icons.login),
+            label: const Text('Se connecter'),
+          ),
         ],
       ),
     ),
@@ -2124,12 +2499,17 @@ class _HomeScreenState extends State<HomeScreen> {
     required Key key,
     required Widget child,
   }) {
+    final settings = _EgcAppSettingsScope.of(context);
+    final animate = active && settings.carouselTextAnimationEnabled;
     return Positioned.fill(
-      child: active
+      child: animate
           ? TweenAnimationBuilder<double>(
               key: key,
               tween: Tween(begin: 0, end: 1),
-              duration: const Duration(milliseconds: 460),
+              duration: Duration(
+                milliseconds: (460 / settings.carouselTextAnimationSpeed)
+                    .round(),
+              ),
               curve: const Cubic(0.2, 0.7, 0.2, 1),
               builder: (context, progress, child) => Opacity(
                 opacity: progress,
@@ -2489,8 +2869,10 @@ class _HomeScreenState extends State<HomeScreen> {
     BuildContext context,
     List<(String, IconData, String, String)> features,
   ) {
+    final settings = _EgcAppSettingsScope.of(context);
+    final scale = settings.sectionScale;
     return SizedBox(
-      height: 148,
+      height: 148 * scale,
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(7, 6, 12, 10),
         scrollDirection: Axis.horizontal,
@@ -2498,11 +2880,13 @@ class _HomeScreenState extends State<HomeScreen> {
         separatorBuilder: (_, _) => const SizedBox(width: 10),
         itemBuilder: (context, index) {
           final feature = features[index];
+          final showImage = settings.showsFeatureImage(feature.$3);
+          final featureColor = settings.featureColor(feature.$3);
           return SizedBox(
             key: ValueKey('home-feature-${feature.$3}'),
-            width: 132,
+            width: 132 * scale,
             child: Material(
-              color: const Color(0xFF173B70),
+              color: featureColor,
               borderRadius: BorderRadius.circular(18),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
@@ -2510,19 +2894,43 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.asset(
-                      'assets/images/${feature.$4}',
-                      fit: BoxFit.cover,
-                    ),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.bottomCenter,
-                          end: Alignment.topCenter,
-                          colors: [Color(0xE0071226), Color(0x14071226)],
+                    if (showImage) ...[
+                      Image.asset(
+                        'assets/images/${feature.$4}',
+                        fit: BoxFit.cover,
+                      ),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.bottomCenter,
+                            end: Alignment.topCenter,
+                            colors: [Color(0xE0071226), Color(0x14071226)],
+                          ),
                         ),
                       ),
-                    ),
+                    ] else ...[
+                      Center(
+                        child: Icon(
+                          feature.$2,
+                          size: 38 * scale,
+                          color: _contrastingForeground(featureColor)
+                              .withValues(alpha: 0.72),
+                        ),
+                      ),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.bottomCenter,
+                            end: Alignment.topCenter,
+                            colors: [
+                              _contrastingForeground(featureColor)
+                                  .withValues(alpha: 0.32),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                     Align(
                       alignment: Alignment.bottomCenter,
                       child: Padding(
@@ -2551,6 +2959,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildInsights(BuildContext context) {
     final announcements = _announcements.take(2).toList();
+    final statisticsScale = _EgcAppSettingsScope.of(context).statisticsScale;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2561,7 +2970,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 4),
         SizedBox(
-          height: 160,
+          height: 160 * statisticsScale,
           child: ListView(
             key: const ValueKey('home-insights-carousel'),
             padding: const EdgeInsets.fromLTRB(7, 6, 12, 6),
@@ -2804,66 +3213,80 @@ class _HomeScreenState extends State<HomeScreen> {
     required VoidCallback onTap,
     double? progress,
     bool largeValue = false,
-  }) => _insightCard(
-    key: key,
-    onTap: onTap,
-    decoration: const BoxDecoration(
-      gradient: LinearGradient(
-        colors: [Color(0xFF1D4B83), Color(0xFF102A50)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+  }) {
+    final settings = _EgcAppSettingsScope.of(context);
+    final background = settings.statisticsBackgroundColor;
+    final foreground = _contrastingForeground(background);
+    final secondary = settings.secondaryColor;
+    final accent =
+        (secondary.computeLuminance() - background.computeLuminance()).abs() >
+            0.35
+        ? secondary
+        : foreground;
+    final scale = settings.statisticsScale;
+    return _insightCard(
+      key: key,
+      onTap: onTap,
+      width: 260 * scale,
+      height: 146 * scale,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [background, Color.lerp(background, foreground, 0.2)!],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
       ),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(13),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          _CarouselWritingText(
-            kicker,
-            style: const TextStyle(
-              color: Color(0xFFE9C96F),
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          _CarouselWritingText(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: largeValue ? 26 : 19,
-              height: 1.05,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          if (progress != null)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(99),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 6,
-                backgroundColor: Colors.white.withValues(alpha: 0.2),
-                color: const Color(0xFFE9C96F),
+      child: Padding(
+        padding: EdgeInsets.all(13 * scale),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _CarouselWritingText(
+              kicker,
+              style: TextStyle(
+                color: accent,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
               ),
             ),
-          _CarouselWritingText(
-            caption,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Color(0xCCFFFFFF),
-              fontSize: 14,
-              height: 1.12,
-              fontWeight: FontWeight.w500,
+            _CarouselWritingText(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: foreground,
+                fontSize: (largeValue ? 26 : 19) * scale,
+                height: 1.05,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
-        ],
+            if (progress != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 6,
+                  backgroundColor: foreground.withValues(alpha: 0.2),
+                  color: accent,
+                ),
+              ),
+            _CarouselWritingText(
+              caption,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: foreground.withValues(alpha: 0.8),
+                fontSize: 14 * scale,
+                height: 1.12,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _insightCard({
     Key? key,
@@ -2871,10 +3294,12 @@ class _HomeScreenState extends State<HomeScreen> {
     required Widget child,
     String? image,
     Decoration? decoration,
+    double width = 260,
+    double height = 146,
   }) => Container(
     key: key,
-    width: 260,
-    height: 146,
+    width: width,
+    height: height,
     margin: const EdgeInsets.only(right: 10),
     child: Material(
       color: const Color(0xFF173B70),
@@ -6033,6 +6458,7 @@ void _openFeature(BuildContext context, String feature) {
     'encouragement' => const EncouragementScreen(),
     'personalized-plan' => const PersonalizedReadingPlanScreen(),
     'login' => const MemberLoginScreen(),
+    'settings' => const AppSettingsScreen(),
     _ => const AboutScreen(),
   };
   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
@@ -6054,6 +6480,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _feedback = '';
 
   static const items = [
+    ('Paramètres', 'settings'),
     ('Inscription', 'registration'),
     ('A propos', 'about'),
     ('Conditions générales d’utilisation', 'terms'),
@@ -6321,6 +6748,514 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
+}
+
+class AppSettingsScreen extends StatefulWidget {
+  const AppSettingsScreen({super.key, this.settings});
+
+  final EgcAppSettings? settings;
+
+  @override
+  State<AppSettingsScreen> createState() => _AppSettingsScreenState();
+}
+
+class _AppSettingsScreenState extends State<AppSettingsScreen> {
+  EgcAppSettings get _settings =>
+      widget.settings ?? _EgcAppSettingsScope.of(context);
+
+  Future<void> _save(Future<void> Function() update) async {
+    try {
+      await update();
+    } catch (error, stackTrace) {
+      debugPrint(
+        'Impossible d’enregistrer les paramètres : $error\n$stackTrace',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossible d’enregistrer ce réglage sur l’appareil.'),
+        ),
+      );
+    }
+  }
+
+  Future<Color?> _pickColor(Color initialColor) async {
+    final controller = TextEditingController(text: _colorHex(initialColor));
+    String? error;
+    final selected = await showDialog<Color>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Couleur personnalisée'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            maxLength: 7,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[#0-9a-fA-F]')),
+            ],
+            decoration: InputDecoration(
+              labelText: 'Code hexadécimal',
+              helperText: 'Exemple : #245BFF',
+              errorText: error,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final value = controller.text.trim().replaceFirst('#', '');
+                if (!RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(value)) {
+                  setDialogState(
+                    () => error = 'Saisis 6 caractères hexadécimaux.',
+                  );
+                  return;
+                }
+                Navigator.pop(
+                  dialogContext,
+                  Color(int.parse('FF$value', radix: 16)),
+                );
+              },
+              child: const Text('Appliquer'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    return selected;
+  }
+
+  Future<void> _chooseAndSaveColor(
+    Color initialColor,
+    Future<void> Function(Color color) onSelected,
+  ) async {
+    final selected = await _pickColor(initialColor);
+    if (selected != null) await _save(() => onSelected(selected));
+  }
+
+  Future<void> _confirmReset() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Rétablir les réglages par défaut ?'),
+        content: const Text(
+          'Les couleurs, tailles, animations et l’ordre des rubriques '
+          'seront réinitialisés. Les données de votre compte ne seront pas modifiées.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            key: const ValueKey('settings-confirm-reset'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Rétablir'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await _settings.resetToDefaults();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Réglages par défaut rétablis.')),
+      );
+    } catch (error, stackTrace) {
+      debugPrint(
+        'Impossible de rétablir les paramètres par défaut : $error\n$stackTrace',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossible d’enregistrer la réinitialisation.'),
+        ),
+      );
+    }
+  }
+
+  Widget _group(String title, List<Widget> children) => Card(
+    margin: EdgeInsets.zero,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          ...children,
+        ],
+      ),
+    ),
+  );
+
+  Widget _colorControl(
+    String label,
+    Color color,
+    Future<void> Function(Color color) onSelected,
+  ) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    title: Text(label),
+    trailing: OutlinedButton(
+      onPressed: () => _chooseAndSaveColor(color, onSelected),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 20,
+            height: 20,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              border: Border.all(color: Theme.of(context).colorScheme.outline),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(_colorHex(color)),
+        ],
+      ),
+    ),
+  );
+
+  Widget _paletteChoice(_EgcThemePalette palette) {
+    final selected =
+        _settings.primaryColor == palette.primary &&
+        _settings.secondaryColor == palette.secondary &&
+        _settings.statisticsBackgroundColor == palette.statisticsBackground;
+    return SizedBox(
+      width: 158,
+      child: Material(
+        color: selected
+            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
+            : Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          key: ValueKey('settings-palette-${palette.name}'),
+          onTap: () => _save(() => _settings._applyPalette(palette)),
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: selected
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.outlineVariant,
+                width: selected ? 1.5 : 1,
+              ),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    _paletteDot(palette.primary),
+                    _paletteDot(palette.secondary),
+                    _paletteDot(palette.statisticsBackground),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  palette.name,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _paletteDot(Color color) => Container(
+    width: 16,
+    height: 16,
+    decoration: BoxDecoration(
+      color: color,
+      shape: BoxShape.circle,
+      border: Border.all(color: const Color(0x1F17243B)),
+    ),
+  );
+
+  Widget _sectionColorOptions((String, IconData, String, String) feature) {
+    final selectedColor = _settings.featureColor(feature.$3);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 12, 12),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 4,
+        runSpacing: 4,
+        children: [
+          for (final color in _featureColorSwatches)
+            IconButton(
+              tooltip: 'Couleur ${_colorHex(color)}',
+              onPressed: () =>
+                  _save(() => _settings.setFeatureColor(feature.$3, color)),
+              icon: Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selectedColor == color
+                        ? Theme.of(context).colorScheme.onSurface
+                        : Theme.of(context).colorScheme.outlineVariant,
+                    width: selectedColor == color ? 2 : 1,
+                  ),
+                ),
+              ),
+            ),
+          TextButton(
+            onPressed: () => _chooseAndSaveColor(
+              selectedColor,
+              (color) => _settings.setFeatureColor(feature.$3, color),
+            ),
+            child: const Text('Personnaliser'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<(String, IconData, String, String)> get _orderedFeatures {
+    final byId = {
+      for (final feature in HomeScreen.features) feature.$3: feature,
+    };
+    return _settings.featureOrder
+        .map((id) => byId[id])
+        .whereType<(String, IconData, String, String)>()
+        .toList();
+  }
+
+  Widget _featureOrderControls() {
+    final features = _orderedFeatures;
+    return ReorderableListView.builder(
+      key: const ValueKey('settings-feature-order-list'),
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      buildDefaultDragHandles: false,
+      itemCount: features.length,
+      onReorderItem: (oldIndex, newIndex) {
+        final order = List<String>.of(_settings.featureOrder);
+        final moved = order.removeAt(oldIndex);
+        order.insert(newIndex, moved);
+        _save(() => _settings.setFeatureOrder(order));
+      },
+      itemBuilder: (context, index) {
+        final feature = features[index];
+        final showImage = _settings.showsFeatureImage(feature.$3);
+        return Card(
+          key: ValueKey('settings-feature-${feature.$3}'),
+          margin: const EdgeInsets.only(bottom: 8),
+          child: Column(
+            children: [
+              ListTile(
+                leading: Icon(feature.$2),
+                title: Text(feature.$1),
+                trailing: ReorderableDragStartListener(
+                  index: index,
+                  child: const Icon(Icons.drag_handle),
+                ),
+              ),
+              SwitchListTile(
+                key: ValueKey('settings-feature-image-${feature.$3}'),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                title: const Text('Afficher l’image'),
+                subtitle: Text(
+                  showImage
+                      ? 'L’image de la rubrique est affichée.'
+                      : 'L’image est remplacée par une couleur.',
+                ),
+                value: showImage,
+                onChanged: (value) =>
+                    _save(() => _settings.setFeatureImage(feature.$3, value)),
+              ),
+              if (!showImage) _sectionColorOptions(feature),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Paramètres')),
+    body: ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      children: [
+        _group('Thème et couleurs', [
+          const Text('Choisis une palette pour l’application.'),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final palette in _egcThemePalettes) _paletteChoice(palette),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _colorControl(
+            'Couleur primaire',
+            _settings.primaryColor,
+            _settings.setPrimaryColor,
+          ),
+          _colorControl(
+            'Couleur secondaire',
+            _settings.secondaryColor,
+            _settings.setSecondaryColor,
+          ),
+          _colorControl(
+            'Fond des informations et statistiques',
+            _settings.statisticsBackgroundColor,
+            _settings.setStatisticsBackgroundColor,
+          ),
+        ]),
+        const SizedBox(height: 12),
+        _group('Taille des éléments', [
+          _AppSettingsSlider(
+            key: const ValueKey('settings-text-scale'),
+            title: 'Taille des écrits',
+            value: _settings.textScale,
+            min: 0.7,
+            max: 1.4,
+            divisions: 14,
+            onChangeEnd: _settings.setTextScale,
+          ),
+          _AppSettingsSlider(
+            key: const ValueKey('settings-section-scale'),
+            title: 'Taille des rubriques',
+            value: _settings.sectionScale,
+            min: 0.75,
+            max: 1.4,
+            divisions: 13,
+            onChangeEnd: _settings.setSectionScale,
+          ),
+          _AppSettingsSlider(
+            key: const ValueKey('settings-statistics-scale'),
+            title: 'Taille des cartes statistiques',
+            value: _settings.statisticsScale,
+            min: 0.75,
+            max: 1.4,
+            divisions: 13,
+            onChangeEnd: _settings.setStatisticsScale,
+          ),
+        ]),
+        const SizedBox(height: 12),
+        _group('Carrousel', [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Animer les textes'),
+            value: _settings.carouselTextAnimationEnabled,
+            onChanged: (value) =>
+                _save(() => _settings.setCarouselTextAnimation(value)),
+          ),
+          if (_settings.carouselTextAnimationEnabled)
+            _AppSettingsSlider(
+              key: const ValueKey('settings-carousel-speed'),
+              title: 'Vitesse de l’animation',
+              value: _settings.carouselTextAnimationSpeed,
+              min: 0.5,
+              max: 1.75,
+              divisions: 5,
+              onChangeEnd: _settings.setCarouselTextAnimationSpeed,
+              percentage: false,
+            ),
+        ]),
+        const SizedBox(height: 12),
+        _group('Disposition des rubriques', [
+          const Text('Fais glisser la poignée pour changer leur ordre.'),
+          const SizedBox(height: 8),
+          _featureOrderControls(),
+        ]),
+        const SizedBox(height: 12),
+        _group('Réinitialisation', [
+          const Text(
+            'Tu peux rétablir à tout moment les couleurs, tailles, animations '
+            'et la disposition initiales.',
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const ValueKey('settings-reset-defaults'),
+            onPressed: _confirmReset,
+            icon: const Icon(Icons.restart_alt),
+            label: const Text('Rétablir les réglages par défaut'),
+          ),
+        ]),
+      ],
+    ),
+  );
+}
+
+class _AppSettingsSlider extends StatefulWidget {
+  const _AppSettingsSlider({
+    required this.title,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.onChangeEnd,
+    this.percentage = true,
+    super.key,
+  });
+
+  final String title;
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final bool percentage;
+  final Future<void> Function(double value) onChangeEnd;
+
+  @override
+  State<_AppSettingsSlider> createState() => _AppSettingsSliderState();
+}
+
+class _AppSettingsSliderState extends State<_AppSettingsSlider> {
+  late double _value = widget.value;
+
+  @override
+  void didUpdateWidget(covariant _AppSettingsSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _value = widget.value;
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        children: [
+          Expanded(child: Text(widget.title)),
+          Text(
+            widget.percentage
+                ? '${(_value * 100).round()} %'
+                : '${_value.toStringAsFixed(2)}×',
+            style: TextStyle(color: Theme.of(context).colorScheme.primary),
+          ),
+        ],
+      ),
+      Slider(
+        value: _value,
+        min: widget.min,
+        max: widget.max,
+        divisions: widget.divisions,
+        onChanged: (value) => setState(() => _value = value),
+        onChangeEnd: (value) => widget.onChangeEnd(value),
+      ),
+    ],
+  );
 }
 
 Future<dynamic> _apiRequest(
