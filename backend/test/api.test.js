@@ -156,6 +156,43 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   const { token } = await login.json();
   const adminHeaders = { Authorization: `Bearer ${token}` };
 
+  const unauthenticatedPrayers = await request("/api/admin/prayers");
+  assert.equal(unauthenticatedPrayers.status, 401);
+  const prayerSubmission = await jsonRequest("/api/prayers", "POST", {
+    name: "Personne privée",
+    phone: "061234567",
+    request: "Merci de prier pour ma famille.",
+    anonymous: true,
+  });
+  assert.equal(prayerSubmission.status, 201);
+  const prayerId = (await prayerSubmission.json()).id;
+  const prayerList = await request("/api/admin/prayers?page=1&limit=10", {
+    headers: adminHeaders,
+  });
+  assert.equal(prayerList.status, 200);
+  const prayerData = await prayerList.json();
+  assert.equal(prayerData.pagination.total, 1);
+  assert.deepEqual(prayerData.summary, { pending: 1 });
+  assert.equal(prayerData.prayers[0].anonymous, true);
+  assert.equal(prayerData.prayers[0].name, "");
+  assert.equal(prayerData.prayers[0].phone, "");
+  assert.equal(prayerData.prayers[0].request, "Merci de prier pour ma famille.");
+  const prayerUpdate = await jsonRequest(
+    `/api/admin/prayers/${prayerId}`,
+    "PATCH",
+    { status: "in_progress" },
+    adminHeaders,
+  );
+  assert.equal(prayerUpdate.status, 200);
+  assert.equal((await prayerUpdate.json()).status, "in_progress");
+  const invalidPrayerUpdate = await jsonRequest(
+    `/api/admin/prayers/${prayerId}`,
+    "PATCH",
+    { status: "rejected" },
+    adminHeaders,
+  );
+  assert.equal(invalidPrayerUpdate.status, 400);
+
   const unauthenticatedAnnouncements = await request("/api/admin/annonces");
   assert.equal(unauthenticatedAnnouncements.status, 401);
   const unauthenticatedTestimonies = await request("/api/admin/testimonies");
@@ -316,6 +353,42 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   assert.equal(adminRegistrationData.registrations[0].address, "12 rue de la Paix");
   assert.equal(adminRegistrationData.registrations[0].city, "Brazzaville");
   assert.equal(adminRegistrationData.registrations[0].district, "Bacongo");
+
+  const memberDetails = await jsonRequest("/api/inscription", "POST", {
+    nom: "Nsimba",
+    prenom: "Sarah",
+    telephone1: "+242 06 222 33 44",
+    telephone2: "+242 05 222 33 44",
+    adresse: "8 avenue de la Paix",
+    ville: "Brazzaville",
+    arrondissement: "Bacongo",
+    naissance: "1992-04-15",
+    bapteme: "oui",
+    statut: "En service",
+    services: "Chantre",
+  }, { "Idempotency-Key": "d5a4e5f0-1200-4000-8000-000000000010" });
+  assert.equal(memberDetails.status, 201);
+
+  const baptizedMembersResponse = await request(
+    "/api/admin/registrations?registrationKind=membership&baptism=baptized",
+    { headers: adminHeaders },
+  );
+  assert.equal(baptizedMembersResponse.status, 200);
+  const baptizedMembers = await baptizedMembersResponse.json();
+  const member = baptizedMembers.registrations[0];
+  assert.equal(member.baptism, "oui");
+  assert.equal(member.birth_date, "1992-04-15");
+  assert.equal(member.secondary_phone, "+242 05 222 33 44");
+  assert.equal("answers_json" in member, false);
+  assert.equal(baptizedMembers.summary.membershipBaptism.baptized, 1);
+  assert.equal(baptizedMembers.summary.membershipBaptism.notBaptized, 0);
+  assert.equal(baptizedMembers.summary.membershipBaptism.unspecified, 0);
+  const unspecifiedMembersResponse = await request(
+    "/api/admin/registrations?registrationKind=membership&baptism=unspecified",
+    { headers: adminHeaders },
+  );
+  assert.equal(unspecifiedMembersResponse.status, 200);
+  assert.equal((await unspecifiedMembersResponse.json()).pagination.total, 0);
 
   const announcement = {
     title: "Culte du dimanche",
@@ -490,7 +563,7 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     "Idempotency-Key": key(3),
   });
   assert.equal(confirmedDuplicate.status, 409);
-  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM registrations").get().count, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM registrations").get().count, 2);
 
   const rejectedFormation = await jsonRequest("/api/formations", "POST", {
     ...formation,
@@ -557,6 +630,15 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   assert.equal(servantData.registrations.length, 1);
   assert.equal(servantData.registrations[0].church_role, "Accueil");
   assert.equal(servantData.summary.servants.total, 1);
+  assert.equal(servantData.summary.membershipBaptism.baptized, 1);
+  assert.equal(servantData.summary.membershipBaptism.notBaptized, 0);
+  assert.equal(servantData.summary.membershipBaptism.unspecified, 1);
+  const missingBaptism = await request(
+    "/api/admin/registrations?registrationKind=membership&baptism=unspecified",
+    { headers: adminHeaders },
+  );
+  assert.equal(missingBaptism.status, 200);
+  assert.equal((await missingBaptism.json()).pagination.total, 1);
 
   const donation = {
     noms_prenoms: "Aline Mabiala",

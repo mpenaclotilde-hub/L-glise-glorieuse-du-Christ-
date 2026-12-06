@@ -77,7 +77,16 @@ generate its public domain.
   four Sunday services.
 - Admin login at `POST /api/admin/auth/login` with a 20-minute JWT.
 - Admin-only registration list and status changes under `/api/admin`.
+- The **Membres** dashboard provides a paginated member directory with contact
+  details, address, birth date, baptism response, church status, and function.
+  Baptism totals include baptized, not baptized, and unspecified responses;
+  admins can filter the directory by baptism response and export the current
+  member set to Word, Excel, or print-to-PDF.
 - Admin-only read access to donation intents.
+- Prayer requests submitted from the mobile app are stored at
+  `POST /api/prayers`; administrators can review them in the **Demandes de
+  prière** dashboard section and update their follow-up status. Anonymous
+  requests do not expose a name or phone number in the admin API.
 - Admin-only announcement creation, editing, publication, and deletion at
   `/api/admin/annonces`; published announcements are available at
   `GET /api/annonces`. Announcements can be categorized as seminars and

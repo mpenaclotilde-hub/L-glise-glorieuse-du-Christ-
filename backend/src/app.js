@@ -130,6 +130,9 @@ const testimonySchema = z.object({
 }).strict();
 
 const testimonyPublicationSchema = z.object({ published: z.boolean() }).strict();
+const prayerRequestStatusSchema = z.object({
+  status: z.enum(["pending", "in_progress", "completed"]),
+}).strict();
 
 const paginationSchema = z.object({
   page: z.coerce.number().int().min(1).max(1_000_000).default(1),
@@ -395,6 +398,11 @@ function publicRegistration(row) {
   };
 }
 
+const baptismAnswerSql = `CASE WHEN json_valid(answers_json)
+  THEN lower(trim(COALESCE(CAST(json_extract(answers_json, '$.bapteme') AS TEXT), '')))
+  ELSE ''
+END`;
+
 function getAdminSummary(db) {
   const registrations = Object.fromEntries(
     db.prepare("SELECT status, COUNT(*) AS total FROM registrations GROUP BY status")
@@ -428,6 +436,16 @@ function getAdminSummary(db) {
       GROUP BY status
     `).all().map((row) => [row.status, row.total]),
   );
+  const baptismCounts = db.prepare(`
+    SELECT
+      SUM(CASE WHEN ${baptismAnswerSql} IN ('oui', 'yes', 'true', '1') THEN 1 ELSE 0 END) AS baptized,
+      SUM(CASE WHEN ${baptismAnswerSql} IN ('non', 'no', 'false', '0') THEN 1 ELSE 0 END) AS not_baptized,
+      COUNT(*) AS total
+    FROM registrations
+    WHERE registration_kind = 'membership'
+  `).get();
+  const baptized = baptismCounts.baptized ?? 0;
+  const notBaptized = baptismCounts.not_baptized ?? 0;
   const servantRows = db.prepare(`
     SELECT church_role, COUNT(*) AS total FROM registrations
     WHERE registration_kind = 'membership' AND status = 'confirmed' AND church_role <> ''
@@ -438,6 +456,11 @@ function getAdminSummary(db) {
     registrations,
     donations,
     memberships,
+    membershipBaptism: {
+      baptized,
+      notBaptized,
+      unspecified: baptismCounts.total - baptized - notBaptized,
+    },
     servants: {
       total: servantRows.reduce((total, row) => total + row.total, 0),
       roles: Object.fromEntries(servantRows.map((row) => [row.church_role, row.total])),
@@ -1244,6 +1267,61 @@ export function createApp({
 
   app.use("/api/admin", adminLimit, authenticateAdmin);
 
+  app.get("/api/admin/prayers", (request, response) => {
+    const pagination = paginationSchema.safeParse(request.query);
+    if (!pagination.success) {
+      response.status(400).json({ message: "Paramètres de pagination invalides." });
+      return;
+    }
+
+    const { limit, page: requestedPage } = pagination.data;
+    const total = db.prepare("SELECT COUNT(*) AS total FROM prayer_requests").get().total;
+    const totalPages = Math.ceil(total / limit);
+    const page = Math.min(requestedPage, Math.max(1, totalPages));
+    const prayers = db.prepare(`
+      SELECT id, name, phone, request, anonymous, status, created_at, updated_at
+      FROM prayer_requests
+      ORDER BY id DESC
+      LIMIT ? OFFSET ?
+    `).all(limit, (page - 1) * limit).map((prayer) => ({
+      ...prayer,
+      anonymous: Boolean(prayer.anonymous),
+      name: prayer.anonymous ? "" : prayer.name,
+      phone: prayer.anonymous ? "" : prayer.phone,
+    }));
+    const summary = Object.fromEntries(
+      db.prepare(`
+        SELECT status, COUNT(*) AS total
+        FROM prayer_requests
+        GROUP BY status
+      `).all().map((row) => [row.status, row.total]),
+    );
+    response.json({
+      prayers,
+      summary,
+      pagination: { page, limit, total, totalPages },
+    });
+  });
+
+  app.patch("/api/admin/prayers/:id", (request, response) => {
+    const id = Number(request.params.id);
+    const parsed = prayerRequestStatusSchema.safeParse(request.body);
+    if (!Number.isSafeInteger(id) || id < 1 || !parsed.success) {
+      response.status(400).json({ message: "Mise à jour de la demande de prière invalide." });
+      return;
+    }
+    const updated = db.prepare(`
+      UPDATE prayer_requests
+      SET status = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).run(parsed.data.status, id);
+    if (updated.changes === 0) {
+      response.status(404).json({ message: "Demande de prière introuvable." });
+      return;
+    }
+    response.json({ success: true, id, status: parsed.data.status });
+  });
+
   app.get("/api/admin/visit-plans", (request, response) => {
     const pagination = paginationSchema.safeParse(request.query);
     if (!pagination.success) {
@@ -1524,6 +1602,15 @@ export function createApp({
       response.status(400).json({ message: "Le résultat concerne uniquement les formations." });
       return;
     }
+    const baptism = request.query.baptism;
+    if (baptism && !["baptized", "not_baptized", "unspecified"].includes(baptism)) {
+      response.status(400).json({ message: "Filtre de baptême invalide." });
+      return;
+    }
+    if (baptism && registrationKind !== "membership") {
+      response.status(400).json({ message: "Le filtre de baptême concerne uniquement les membres." });
+      return;
+    }
     const churchStatus = typeof request.query.churchStatus === "string"
       ? request.query.churchStatus.trim().slice(0, 80)
       : "";
@@ -1567,6 +1654,13 @@ export function createApp({
       filters.push("training_status = ?");
       values.push(trainingStatus);
     }
+    if (baptism === "baptized") {
+      filters.push(`${baptismAnswerSql} IN ('oui', 'yes', 'true', '1')`);
+    } else if (baptism === "not_baptized") {
+      filters.push(`${baptismAnswerSql} IN ('non', 'no', 'false', '0')`);
+    } else if (baptism === "unspecified") {
+      filters.push(`${baptismAnswerSql} NOT IN ('oui', 'yes', 'true', '1', 'non', 'no', 'false', '0')`);
+    }
     const where = filters.length ? `WHERE ${filters.join(" AND ")}` : "";
     const total = db.prepare(`SELECT COUNT(*) AS total FROM registrations ${where}`).get(...values).total;
     const totalPages = Math.ceil(total / limit);
@@ -1575,6 +1669,18 @@ export function createApp({
     const query = db.prepare(`
         SELECT id, registration_kind, activity_name, first_name, last_name, phone,
                email, address, city, district, status, church_status, church_role,
+               CASE WHEN json_valid(answers_json)
+                 THEN CAST(json_extract(answers_json, '$.telephone2') AS TEXT)
+                 ELSE ''
+               END AS secondary_phone,
+               CASE WHEN json_valid(answers_json)
+                 THEN CAST(json_extract(answers_json, '$.naissance') AS TEXT)
+                 ELSE ''
+               END AS birth_date,
+               CASE WHEN json_valid(answers_json)
+                 THEN CAST(json_extract(answers_json, '$.bapteme') AS TEXT)
+                 ELSE ''
+               END AS baptism,
                training_status, created_at, updated_at
         FROM registrations ${where} ORDER BY id DESC LIMIT ? OFFSET ?
       `).all(...values, limit, offset);

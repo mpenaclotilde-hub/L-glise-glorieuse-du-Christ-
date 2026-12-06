@@ -9,6 +9,7 @@ import {
   Clock3,
   FileText,
   GraduationCap,
+  Heart,
   Mic,
   LogOut,
   Menu,
@@ -33,6 +34,8 @@ const LABELS = {
   rejected: "Refusée",
   contacted: "Contacté(e)",
   pending_provider: "Prestataire non configuré",
+  in_progress: "En cours",
+  completed: "Terminée",
 };
 
 const dateFormatter = new Intl.DateTimeFormat("fr-FR", {
@@ -68,9 +71,12 @@ function formatDate(value) {
 }
 
 function StatusBadge({ status }) {
+  const statusClass = status === "in_progress"
+    ? "pending"
+    : status === "completed" ? "confirmed" : status;
   return (
     <span
-      className={`admin-status admin-status-${status}`}
+      className={`admin-status admin-status-${statusClass}`}
       style={status === "contacted" ? { color: "#155e75", background: "#cffafe" } : undefined}
     >
       {LABELS[status] ?? status}
@@ -194,6 +200,66 @@ function printRegistrations(records, printWindow) {
   printWindow.close();
 }
 
+function memberExportRows(records) {
+  return records.map((registration) => ({
+    "Nom complet": `${registration.first_name} ${registration.last_name}`,
+    "Téléphone principal": registration.phone || "",
+    "Téléphone secondaire": registration.secondary_phone || "",
+    "E-mail": registration.email || "",
+    "Date de naissance": registration.birth_date || "",
+    Adresse: registration.address || "",
+    Quartier: registration.district || "",
+    Ville: registration.city || "",
+    Baptême: baptismLabel(registration.baptism),
+    "Statut dans l’église": registration.church_status || "Non renseigné",
+    Fonction: registration.church_role || "Non renseignée",
+    "Statut du compte": LABELS[registration.status] ?? registration.status,
+    "Date d’inscription": formatDate(registration.created_at),
+  }));
+}
+
+function baptismLabel(value) {
+  const normalized = String(value ?? "").trim().toLowerCase();
+  if (["oui", "yes", "true", "1"].includes(normalized)) return "Oui";
+  if (["non", "no", "false", "0"].includes(normalized)) return "Non";
+  return "Non renseigné";
+}
+
+function printMemberDirectory(rows, printWindow) {
+  const headers = Object.keys(rows[0] ?? {});
+  const tableRows = rows.map((row) => `
+    <tr>${headers.map((header) => `<td>${escapeHtml(row[header])}</td>`).join("")}</tr>
+  `).join("");
+  printWindow.document.write(`<!doctype html>
+    <html lang="fr">
+      <head>
+        <meta charset="utf-8">
+        <title>Liste des membres EGC</title>
+        <style>
+          body { color: #111; font: 9pt Arial, sans-serif; padding: 10mm; }
+          h1 { font-size: 18pt; }
+          table { border-collapse: collapse; width: 100%; }
+          th, td { border: 1px solid #999; overflow-wrap: anywhere; padding: 4px; text-align: left; }
+          thead { display: table-header-group; }
+          tr { break-inside: avoid; }
+          @media print { body { padding: 0; } }
+        </style>
+      </head>
+      <body>
+        <h1>Liste des membres EGC</h1>
+        <p>Généré le ${escapeHtml(new Date().toLocaleDateString("fr-FR"))} · ${rows.length} membres</p>
+        <table>
+          <thead><tr>${headers.map((header) => `<th>${escapeHtml(header)}</th>`).join("")}</tr></thead>
+          <tbody>${tableRows}</tbody>
+        </table>
+      </body>
+    </html>`);
+  printWindow.document.close();
+  printWindow.focus();
+  printWindow.print();
+  printWindow.close();
+}
+
 const CHURCH_STATUSES = ["Assistant(e)", "En service", "En formation"];
 const CHURCH_ROLES = [
   "Accueil", "Chantre", "Sonorisation", "Sécurité",
@@ -206,8 +272,20 @@ const TRAINING_STATUS_LABELS = {
   failed: "Formation échouée",
 };
 const TRAINING_STATUSES = Object.keys(TRAINING_STATUS_LABELS);
+const PRAYER_STATUS_OPTIONS = [
+  ["pending", "À traiter"],
+  ["in_progress", "En cours"],
+  ["completed", "Terminée"],
+];
 
-async function fetchAllRegistrations(token, statusFilter, churchStatusFilter, churchRoleFilter) {
+async function fetchAllRegistrations(
+  token,
+  statusFilter,
+  churchStatusFilter,
+  churchRoleFilter,
+  registrationKind = "all",
+  baptismFilter = "all",
+) {
   const registrations = [];
   let totalPages = 1;
   for (let page = 1; page <= totalPages; page += 1) {
@@ -218,6 +296,8 @@ async function fetchAllRegistrations(token, statusFilter, churchStatusFilter, ch
     if (statusFilter !== "all") params.set("status", statusFilter);
     if (churchStatusFilter !== "all") params.set("churchStatus", churchStatusFilter);
     if (churchRoleFilter !== "all") params.set("churchRole", churchRoleFilter);
+    if (registrationKind !== "all") params.set("registrationKind", registrationKind);
+    if (baptismFilter !== "all") params.set("baptism", baptismFilter);
     const response = await fetch(`${API}/api/admin/registrations?${params}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -558,6 +638,8 @@ export default function AdminDashboard({ onBack }) {
   const [registrations, setRegistrations] = useState([]);
   const [donations, setDonations] = useState([]);
   const [visitPlans, setVisitPlans] = useState([]);
+  const [prayers, setPrayers] = useState([]);
+  const [prayerSummary, setPrayerSummary] = useState({});
   const [testimonies, setTestimonies] = useState([]);
   const [summary, setSummary] = useState({ registrations: {}, donations: {} });
   const [registrationPagination, setRegistrationPagination] = useState(null);
@@ -565,11 +647,14 @@ export default function AdminDashboard({ onBack }) {
   const [registrationPage, setRegistrationPage] = useState(1);
   const [donationPage, setDonationPage] = useState(1);
   const [visitPage, setVisitPage] = useState(1);
+  const [prayerPage, setPrayerPage] = useState(1);
   const [visitPagination, setVisitPagination] = useState(null);
+  const [prayerPagination, setPrayerPagination] = useState(null);
   const [statusFilter, setStatusFilter] = useState("all");
   const [churchStatusFilter, setChurchStatusFilter] = useState("all");
   const [churchRoleFilter, setChurchRoleFilter] = useState("all");
   const [trainingStatusFilter, setTrainingStatusFilter] = useState("all");
+  const [baptismFilter, setBaptismFilter] = useState("all");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -583,10 +668,20 @@ export default function AdminDashboard({ onBack }) {
     setRegistrations([]);
     setDonations([]);
     setVisitPlans([]);
+    setPrayers([]);
+    setPrayerSummary({});
     setTestimonies([]);
-    setSummary({ registrations: {}, memberships: {}, servants: {}, training: {}, donations: {} });
+    setSummary({
+      registrations: {},
+      memberships: {},
+      membershipBaptism: {},
+      servants: {},
+      training: {},
+      donations: {},
+    });
     setRegistrationPagination(null);
     setDonationPagination(null);
+    setPrayerPagination(null);
     setLoading(false);
   }, []);
 
@@ -609,6 +704,7 @@ export default function AdminDashboard({ onBack }) {
         churchRoleFilter: selectedSection === "servants" ? churchRoleFilter : "all",
         trainingStatusFilter: selectedSection === "training" ? trainingStatusFilter : "all",
       };
+      if (selectedSection === "members") filters.baptismFilter = baptismFilter;
       if (selectedSection === "registrations" && statusFilter !== "all") {
         params.set("status", statusFilter);
       }
@@ -623,6 +719,9 @@ export default function AdminDashboard({ onBack }) {
       }
       if (selectedSection === "members" || selectedSection === "servants") {
         params.set("registrationKind", "membership");
+      }
+      if (selectedSection === "members" && baptismFilter !== "all") {
+        params.set("baptism", baptismFilter);
       }
       if (selectedSection === "servants") {
         params.set("hasRole", "true");
@@ -665,15 +764,28 @@ export default function AdminDashboard({ onBack }) {
       if (signal?.aborted || sessionTokenRef.current !== token) return;
       console.error(`Admin ${selectedSection} load failed:`, requestError);
       const cached = readCache(ADMIN_DATA_KEY);
+      const expectedCachedFilters = {
+        statusFilter: selectedSection === "registrations" ? statusFilter : "all",
+        churchStatusFilter: selectedSection === "registrations" ? churchStatusFilter : "all",
+        churchRoleFilter: selectedSection === "servants" ? churchRoleFilter : "all",
+        trainingStatusFilter: selectedSection === "training" ? trainingStatusFilter : "all",
+      };
+      if (selectedSection === "members") expectedCachedFilters.baptismFilter = baptismFilter;
+      const cachedFiltersMatch = JSON.stringify(cached?.filters) === JSON.stringify(expectedCachedFilters)
+        || (
+          selectedSection === "members"
+          && baptismFilter === "all"
+          && JSON.stringify(cached?.filters) === JSON.stringify({
+            statusFilter: "all",
+            churchStatusFilter: "all",
+            churchRoleFilter: "all",
+            trainingStatusFilter: "all",
+          })
+        );
       if (
         cached?.section === selectedSection
         && cached.page === page
-        && JSON.stringify(cached.filters) === JSON.stringify({
-          statusFilter: selectedSection === "registrations" ? statusFilter : "all",
-          churchStatusFilter: selectedSection === "registrations" ? churchStatusFilter : "all",
-          churchRoleFilter: selectedSection === "servants" ? churchRoleFilter : "all",
-          trainingStatusFilter: selectedSection === "training" ? trainingStatusFilter : "all",
-        })
+        && cachedFiltersMatch
         && cached.data
       ) {
         setSummary(cached.data.summary);
@@ -691,7 +803,14 @@ export default function AdminDashboard({ onBack }) {
     } finally {
       if (!signal?.aborted && sessionTokenRef.current === token) setLoading(false);
     }
-  }, [statusFilter, churchStatusFilter, churchRoleFilter, trainingStatusFilter, expireSession]);
+  }, [
+    statusFilter,
+    churchStatusFilter,
+    churchRoleFilter,
+    trainingStatusFilter,
+    baptismFilter,
+    expireSession,
+  ]);
 
   const loadTestimonies = useCallback(async (token, signal) => {
     try {
@@ -739,6 +858,64 @@ export default function AdminDashboard({ onBack }) {
       if (!signal?.aborted && sessionTokenRef.current === token) setLoading(false);
     }
   }, [expireSession]);
+
+  const loadPrayers = useCallback(async (token, page = 1, signal) => {
+    try {
+      const response = await fetch(`${API}/api/admin/prayers?page=${page}&limit=${PAGE_SIZE}`, {
+        signal,
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (sessionTokenRef.current !== token) return;
+      if (response.status === 401) {
+        expireSession();
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Chargement impossible.");
+      setPrayers(data.prayers);
+      setPrayerSummary(data.summary);
+      setPrayerPagination(data.pagination);
+    } catch (requestError) {
+      if (signal?.aborted || sessionTokenRef.current !== token) return;
+      console.error("Admin prayer requests load failed:", requestError);
+      setError(requestError.message || "Impossible de charger les demandes de prière.");
+    } finally {
+      if (!signal?.aborted && sessionTokenRef.current === token) setLoading(false);
+    }
+  }, [expireSession]);
+
+  const updatePrayerStatus = async (prayer, status) => {
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API}/api/admin/prayers/${prayer.id}`, {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${session.token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ status }),
+      });
+      if (response.status === 401) {
+        expireSession();
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Mise à jour impossible.");
+      const previousStatus = prayer.status;
+      setPrayers((current) => current.map((item) =>
+        item.id === prayer.id ? { ...item, status: data.status } : item));
+      setPrayerSummary((current) => ({
+        ...current,
+        [previousStatus]: Math.max((current[previousStatus] ?? 0) - 1, 0),
+        [data.status]: (current[data.status] ?? 0) + 1,
+      }));
+      setNotice("Statut de la demande de prière mis à jour.");
+    } catch (requestError) {
+      console.error("Admin prayer request update failed:", requestError);
+      setError(requestError.message || "Impossible de mettre à jour la demande de prière.");
+    }
+  };
 
   const updateVisitPlanStatus = async (plan, status) => {
     setError("");
@@ -800,6 +977,18 @@ export default function AdminDashboard({ onBack }) {
     });
     return () => controller.abort();
   }, [session, section, visitPage, loadVisitPlans]);
+
+  useEffect(() => {
+    if (!session || section !== "prayers") return undefined;
+    const controller = new AbortController();
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) {
+        setLoading(true);
+        loadPrayers(session.token, prayerPage, controller.signal);
+      }
+    });
+    return () => controller.abort();
+  }, [session, section, prayerPage, loadPrayers]);
 
   const handleLogin = (token, admin) => {
     setLoading(true);
@@ -866,6 +1055,87 @@ export default function AdminDashboard({ onBack }) {
         expireSession();
       } else {
         setError(requestError.message || "Impossible d’exporter les inscriptions.");
+      }
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const exportMembers = async (format) => {
+    setExporting(true);
+    setError("");
+    let printWindow = null;
+    try {
+      if (format === "pdf") {
+        printWindow = window.open("", "_blank");
+        if (!printWindow) {
+          throw new Error("Autorisez les fenêtres contextuelles pour préparer le PDF.");
+        }
+      }
+      const records = await fetchAllRegistrations(
+        session.token,
+        "all",
+        "all",
+        "all",
+        "membership",
+        baptismFilter,
+      );
+      if (records.length === 0) throw new Error("Aucun membre à exporter.");
+      const rows = memberExportRows(records);
+      if (format === "pdf") {
+        printMemberDirectory(rows, printWindow);
+        return;
+      }
+      if (format === "word") {
+        const headers = Object.keys(rows[0]);
+        const tableRows = rows.map((row) => `
+          <tr>${headers.map((header) => `<td>${escapeHtml(row[header])}</td>`).join("")}</tr>
+        `).join("");
+        const documentHtml = `<!doctype html>
+          <html lang="fr">
+            <head><meta charset="utf-8"><title>Liste des membres EGC</title></head>
+            <body>
+              <h1>Liste des membres EGC</h1>
+              <p>Généré le ${escapeHtml(new Date().toLocaleDateString("fr-FR"))} · ${rows.length} membres</p>
+              <table border="1" cellspacing="0" cellpadding="4">
+                <thead><tr>${headers.map((header) => `<th>${escapeHtml(header)}</th>`).join("")}</tr></thead>
+                <tbody>${tableRows}</tbody>
+              </table>
+            </body>
+          </html>`;
+        const file = new Blob(["\ufeff", documentHtml], {
+          type: "application/msword;charset=utf-8",
+        });
+        const url = URL.createObjectURL(file);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `membres-egc-${new Date().toISOString().slice(0, 10)}.doc`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return;
+      }
+
+      const safeRows = rows.map((row) => Object.fromEntries(
+        Object.entries(row).map(([key, value]) => [key, safeSpreadsheetValue(value)]),
+      ));
+      const worksheet = XLSX.utils.json_to_sheet(safeRows);
+      worksheet["!cols"] = [
+        { wch: 25 }, { wch: 20 }, { wch: 20 }, { wch: 28 }, { wch: 18 },
+        { wch: 34 }, { wch: 24 }, { wch: 20 }, { wch: 18 }, { wch: 24 },
+        { wch: 22 }, { wch: 18 }, { wch: 18 },
+      ];
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Membres");
+      XLSX.writeFile(workbook, `membres-egc-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    } catch (requestError) {
+      console.error("Member export failed:", requestError);
+      printWindow?.close();
+      if (requestError.status === 401) {
+        expireSession();
+      } else {
+        setError(requestError.message || "Impossible d’exporter les membres.");
       }
     } finally {
       setExporting(false);
@@ -945,6 +1215,9 @@ export default function AdminDashboard({ onBack }) {
       } else if (nextSection === "visits") {
         setLoading(true);
         loadVisitPlans(session.token, visitPage);
+      } else if (nextSection === "prayers") {
+        setLoading(true);
+        loadPrayers(session.token, prayerPage);
       }
       return;
     }
@@ -961,6 +1234,9 @@ export default function AdminDashboard({ onBack }) {
     } else if (nextSection === "visits") {
       setLoading(true);
       setVisitPage(1);
+    } else if (nextSection === "prayers") {
+      setLoading(true);
+      setPrayerPage(1);
     } else {
       setLoading(false);
     }
@@ -975,6 +1251,7 @@ export default function AdminDashboard({ onBack }) {
   const pendingCount = registrationCounts.pending ?? 0;
   const pendingDonationCount = donationCounts.pending_provider ?? 0;
   const pendingTestimonyCount = testimonies.filter((testimony) => !testimony.published).length;
+  const pendingPrayerCount = prayerSummary.pending ?? 0;
   const totalRegistrationCount = Object.values(registrationCounts)
     .reduce((total, count) => total + Number(count || 0), 0);
   const confirmedCount = registrationCounts.confirmed ?? 0;
@@ -983,6 +1260,15 @@ export default function AdminDashboard({ onBack }) {
   const memberCount = Object.values(membershipCounts)
     .reduce((total, count) => total + Number(count || 0), 0);
   const confirmedMemberCount = membershipCounts.confirmed ?? 0;
+  const membershipBaptism = summary.membershipBaptism ?? {};
+  const baptismTotal = (membershipBaptism.baptized ?? 0)
+    + (membershipBaptism.notBaptized ?? 0)
+    + (membershipBaptism.unspecified ?? 0);
+  const baptismMetrics = [
+    { label: "Baptisés", value: membershipBaptism.baptized ?? 0, className: "is-confirmed" },
+    { label: "Non baptisés", value: membershipBaptism.notBaptized ?? 0, className: "is-rejected" },
+    { label: "Non renseigné", value: membershipBaptism.unspecified ?? 0, className: "is-pending" },
+  ];
   const servantSummary = summary.servants ?? {};
   const servantCount = servantSummary.total ?? 0;
   const servantRoleCounts = servantSummary.roles ?? {};
@@ -1027,6 +1313,7 @@ export default function AdminDashboard({ onBack }) {
     training: ["Formations", "Suivez les personnes en formation, leurs réussites et leurs résultats."],
     donations: ["Dons", "Consultez les demandes de dons en attente d’activation."],
     visits: ["Visites prévues", "Consultez les demandes et préparez l’accueil des visiteurs."],
+    prayers: ["Demandes de prière", "Consultez les demandes reçues dans l’application et suivez leur prise en charge."],
     testimonies: ["Témoignages", "Consultez et gérez les témoignages en privé."],
     announcements: ["Annonces", "Publiez et gérez les événements de la communauté."],
   }[section];
@@ -1045,6 +1332,43 @@ export default function AdminDashboard({ onBack }) {
             <h2>{heading}</h2>
             <p>{description}</p>
           </div>
+          {directory === "members" && (
+            <div className="admin-member-controls">
+              <label className="admin-filter">
+                <span>Baptême</span>
+                <select
+                  value={baptismFilter}
+                  onChange={(event) => {
+                    setLoading(true);
+                    setBaptismFilter(event.target.value);
+                    setRegistrationPage(1);
+                  }}
+                >
+                  <option value="all">Tous les dossiers</option>
+                  <option value="baptized">Baptisés</option>
+                  <option value="not_baptized">Non baptisés</option>
+                  <option value="unspecified">Non renseigné</option>
+                </select>
+              </label>
+              <div className="admin-export-actions">
+                {[
+                  ["word", "Exporter Word"],
+                  ["xlsx", "Exporter Excel"],
+                  ["pdf", "Exporter PDF"],
+                ].map(([format, label]) => (
+                  <button
+                    key={format}
+                    type="button"
+                    className="admin-secondary-button"
+                    onClick={() => exportMembers(format)}
+                    disabled={exporting}
+                  >
+                    {exporting ? "Préparation…" : label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {directory === "servants" && (
             <label className="admin-filter">
               <span>Fonction</span>
@@ -1080,6 +1404,24 @@ export default function AdminDashboard({ onBack }) {
             </label>
           )}
         </div>
+        {directory === "members" && (
+          <div className="admin-member-baptism">
+            <p>Statistiques des baptêmes sur tous les dossiers d’adhésion :</p>
+            <div className="admin-member-baptism-grid">
+              {baptismMetrics.map((metric) => (
+                <article className={`admin-member-baptism-card ${metric.className}`} key={metric.label}>
+                  <span>{metric.label}</span>
+                  <strong>{metric.value}</strong>
+                  <small>
+                    {baptismTotal > 0
+                      ? `${Math.round((metric.value / baptismTotal) * 100)} % des dossiers`
+                      : "Aucun dossier"}
+                  </small>
+                </article>
+              ))}
+            </div>
+          </div>
+        )}
         {loading && registrations.length === 0 ? (
           <p className="admin-empty">Chargement…</p>
         ) : registrations.length === 0 ? (
@@ -1091,21 +1433,102 @@ export default function AdminDashboard({ onBack }) {
                 : "Aucun membre pour le moment."}
           </p>
         ) : (
-          <div className="admin-record-list">
-            {registrations.map((registration) => (
-              <RegistrationRecord
-                key={registration.id}
-                registration={registration}
-                onUpdate={updateRegistrationProfile}
-                churchRoles={servantRoles}
-                onTrainingStatusChange={(record, trainingStatus) => updateRegistrationProfile(
-                  record,
-                  { trainingStatus },
-                )}
-                showTrainingStatus={directory === "training"}
-              />
-            ))}
-          </div>
+          directory === "members" ? (
+            <div className="admin-member-table-wrap">
+              <table className="admin-member-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Membre</th>
+                    <th scope="col">Téléphones</th>
+                    <th scope="col">Adresse</th>
+                    <th scope="col">Naissance</th>
+                    <th scope="col">Baptême</th>
+                    <th scope="col">Statut dans l’église</th>
+                    <th scope="col">Fonction</th>
+                    <th scope="col">Compte</th>
+                    <th scope="col">Inscription</th>
+                    <th scope="col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {registrations.map((registration) => (
+                    <tr key={registration.id}>
+                      <td>
+                        <strong>{registration.first_name} {registration.last_name}</strong>
+                        {registration.email && <span>{registration.email}</span>}
+                      </td>
+                      <td>
+                        <span>{registration.phone || "Non renseigné"}</span>
+                        {registration.secondary_phone && <span>{registration.secondary_phone}</span>}
+                      </td>
+                      <td>
+                        <span>{registration.address || "Non renseignée"}</span>
+                        <span>
+                          {[registration.district, registration.city].filter(Boolean).join(", ")}
+                        </span>
+                      </td>
+                      <td>{registration.birth_date || "Non renseignée"}</td>
+                      <td>{baptismLabel(registration.baptism)}</td>
+                      <td>
+                        <select
+                          aria-label={`Statut dans l’église de ${registration.first_name} ${registration.last_name}`}
+                          value={registration.church_status || ""}
+                          onChange={(event) => updateRegistrationProfile(
+                            registration,
+                            { churchStatus: event.target.value },
+                          )}
+                        >
+                          <option value="">Non renseigné</option>
+                          {CHURCH_STATUSES.map((value) => (
+                            <option key={value} value={value}>{value}</option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        <select
+                          aria-label={`Fonction de ${registration.first_name} ${registration.last_name}`}
+                          value={registration.church_role || ""}
+                          onChange={(event) => updateRegistrationProfile(
+                            registration,
+                            { churchRole: event.target.value },
+                          )}
+                        >
+                          <option value="">Non renseignée</option>
+                          {servantRoles.map((value) => (
+                            <option key={value} value={value}>{value}</option>
+                          ))}
+                        </select>
+                      </td>
+                      <td><StatusBadge status={registration.status} /></td>
+                      <td>{formatDate(registration.created_at)}</td>
+                      <td>
+                        <RegistrationStatusActions
+                          registration={registration}
+                          onUpdate={updateRegistrationProfile}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="admin-record-list">
+              {registrations.map((registration) => (
+                <RegistrationRecord
+                  key={registration.id}
+                  registration={registration}
+                  onUpdate={updateRegistrationProfile}
+                  churchRoles={servantRoles}
+                  onTrainingStatusChange={(record, trainingStatus) => updateRegistrationProfile(
+                    record,
+                    { trainingStatus },
+                  )}
+                  showTrainingStatus={directory === "training"}
+                />
+              ))}
+            </div>
+          )
         )}
         <PaginationControls
           pagination={registrationPagination}
@@ -1189,6 +1612,15 @@ export default function AdminDashboard({ onBack }) {
           >
             <CalendarDays size={17} aria-hidden="true" />
             <span>Visites prévues</span>
+          </button>
+          <button
+            type="button"
+            className={section === "prayers" ? "is-active" : ""}
+            onClick={() => selectSection("prayers")}
+          >
+            <Heart size={17} aria-hidden="true" />
+            <span>Demandes de prière</span>
+            {pendingPrayerCount > 0 && <span className="admin-nav-count">{pendingPrayerCount}</span>}
           </button>
           <button
             type="button"
@@ -1288,6 +1720,8 @@ export default function AdminDashboard({ onBack }) {
                     loadTestimonies(session.token);
                   } else if (section === "visits") {
                     loadVisitPlans(session.token, visitPage);
+                  } else if (section === "prayers") {
+                    loadPrayers(session.token, prayerPage);
                   } else {
                     loadData(
                       session.token,
@@ -1753,6 +2187,59 @@ export default function AdminDashboard({ onBack }) {
             onPageChange={(page) => {
               setLoading(true);
               setVisitPage(page);
+            }}
+          />
+        </section>
+      ) : section === "prayers" ? (
+        <section className="admin-content">
+          <div className="admin-list-heading">
+            <div>
+              <h2>Demandes reçues dans l’application</h2>
+              <p>Les demandes anonymes restent anonymes. Ces informations sont réservées à l’équipe de prière.</p>
+            </div>
+          </div>
+          {loading && prayers.length === 0 ? (
+            <p className="admin-empty">Chargement des demandes de prière…</p>
+          ) : prayers.length === 0 ? (
+            <p className="admin-empty">Aucune demande de prière reçue pour le moment.</p>
+          ) : (
+            <div className="admin-record-list">
+              {prayers.map((prayer) => (
+                <article className="admin-record" key={prayer.id}>
+                  <div className="admin-record-main">
+                    <div className="admin-record-title">
+                      <h3>{prayer.anonymous ? "Demande anonyme" : prayer.name || "Nom non renseigné"}</h3>
+                      <StatusBadge status={prayer.status} />
+                    </div>
+                    {!prayer.anonymous && prayer.phone && (
+                      <p>
+                        Téléphone : <a href={`tel:${prayer.phone}`}>{prayer.phone}</a>
+                      </p>
+                    )}
+                    <p className="admin-testimony-message">{prayer.request}</p>
+                    <time>Reçue le {formatDate(prayer.created_at)}</time>
+                  </div>
+                  <label className="admin-filter">
+                    <span>Suivi de la prière</span>
+                    <select
+                      aria-label={`Suivi de la demande de prière de ${prayer.anonymous ? "la personne anonyme" : prayer.name || "la personne"}`}
+                      value={prayer.status}
+                      onChange={(event) => updatePrayerStatus(prayer, event.target.value)}
+                    >
+                      {PRAYER_STATUS_OPTIONS.map(([value, label]) => (
+                        <option key={value} value={value}>{label}</option>
+                      ))}
+                    </select>
+                  </label>
+                </article>
+              ))}
+            </div>
+          )}
+          <PaginationControls
+            pagination={prayerPagination}
+            onPageChange={(page) => {
+              setLoading(true);
+              setPrayerPage(page);
             }}
           />
         </section>
