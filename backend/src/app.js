@@ -1061,13 +1061,6 @@ export function createApp({
       response.status(401).json({ message: "Numéro/e-mail ou mot de passe incorrect." });
       return;
     }
-    if (member.status !== "pending" && member.status !== "confirmed") {
-      response.status(403).json({
-        message: "Votre inscription n’a pas été validée.",
-      });
-      return;
-    }
-
     const token = jwt.sign(
       { role: "member" },
       jwtSecret,
@@ -1652,7 +1645,7 @@ export function createApp({
     const updated = db.prepare(`
       UPDATE registrations SET ${fields.join(", ")}
       WHERE id = ?${statusOnly
-        ? " AND status = 'pending'"
+        ? " AND (registration_kind = 'membership' OR status = 'pending')"
         : trainingStatusOnly
           ? " AND registration_kind = 'formation' AND status = 'confirmed'"
           : ""}
@@ -1665,7 +1658,9 @@ export function createApp({
         response.status(404).json({ message: "Inscription introuvable." });
         return;
       }
-      if (statusOnly && current.status !== parsed.data.status) {
+      if (statusOnly && (
+        current.registration_kind !== "membership" && current.status !== "pending"
+      )) {
         response.status(409).json({ message: "Cette inscription a déjà été traitée." });
         return;
       }

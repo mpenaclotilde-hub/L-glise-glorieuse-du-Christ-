@@ -773,6 +773,46 @@ test("pending members can log in and receive access after admin approval", async
   assert.equal(approvedStatus.status, 200);
   assert.equal((await approvedStatus.json()).status, "confirmed");
 
+  const reject = await jsonRequest(
+    `/api/admin/registrations/${registered.registration.id}`,
+    "PATCH",
+    { status: "rejected" },
+    { Authorization: `Bearer ${token}` },
+  );
+  assert.equal(reject.status, 200);
+
+  const rejectedStatus = await jsonRequest(
+    "/api/members/session",
+    "GET",
+    undefined,
+    { Authorization: `Bearer ${pendingSession.token}` },
+  );
+  assert.equal(rejectedStatus.status, 200);
+  assert.equal((await rejectedStatus.json()).status, "rejected");
+
+  const rejectedLogin = await jsonRequest("/api/members/login", "POST", {
+    identifier: "aline@example.org",
+    password: "eglise2026",
+  });
+  assert.equal(rejectedLogin.status, 200);
+  assert.equal((await rejectedLogin.json()).status, "rejected");
+
+  const reapprove = await jsonRequest(
+    `/api/admin/registrations/${registered.registration.id}`,
+    "PATCH",
+    { status: "confirmed" },
+    { Authorization: `Bearer ${token}` },
+  );
+  assert.equal(reapprove.status, 200);
+  const reapprovedStatus = await jsonRequest(
+    "/api/members/session",
+    "GET",
+    undefined,
+    { Authorization: `Bearer ${pendingSession.token}` },
+  );
+  assert.equal(reapprovedStatus.status, 200);
+  assert.equal((await reapprovedStatus.json()).status, "confirmed");
+
   const confirmedLogin = await jsonRequest("/api/members/login", "POST", {
     identifier: "aline@example.org",
     password: "eglise2026",

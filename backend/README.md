@@ -63,11 +63,12 @@ generate its public domain.
   at least eight characters, including a letter and a digit; phone numbers are
   unique for member accounts.
 - Member login at `POST /api/members/login` accepts a phone number or email and
-  returns a 30-day JWT for pending or confirmed applications. Pending members
-  remain restricted to the Bible in the mobile app until an administrator
-  confirms their registration. `GET /api/members/session` reports the latest
-  approval status for the signed-in member so the app can unlock its modules
-  immediately after approval. Rejected applications cannot sign in.
+  returns a 30-day JWT for pending, confirmed, or rejected applications. Members
+  keep app access while pending; a rejected member is limited in Flutter to the
+  Bible, Visitors, and Profile. `GET /api/members/session` reports the latest
+  status, and the app checks it while open so admin approval and refusal changes
+  apply to existing sessions. Administrators can change a membership between
+  pending, confirmed, and rejected at any time.
 - Public training sign-up at `POST /api/formations`.
 - The website video archive uses the YouTube uploads playlist with pagination
   when `YOUTUBE_API_KEY` is configured. Without it, the endpoint shows the

@@ -108,9 +108,6 @@ String _shareMonthKey([DateTime? date]) {
   return '${value.year}-${value.month.toString().padLeft(2, '0')}';
 }
 
-String _colorHex(Color color) =>
-    '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
-
 DateTime? nextDirectAt(Map<String, dynamic>? announcement, {DateTime? now}) {
   if (announcement?['countdownEnabled'] != true) return null;
   final day = int.tryParse(announcement?['directDay']?.toString() ?? '');
@@ -242,14 +239,18 @@ class _EgcAppState extends State<EgcApp> {
 
 ThemeData _buildEgcTheme(Brightness brightness, EgcAppSettings settings) {
   final isDark = brightness == Brightness.dark;
-  final navy = isDark ? const Color(0xFFE7EEF8) : const Color(0xFF17243B);
+  final navy = isDark ? const Color(0xFFE7EEF8) : settings.interfaceTextColor;
   final buttonBlue = isDark
       ? Color.lerp(settings.primaryColor, Colors.white, 0.18)!
       : settings.primaryColor;
   final secondary = settings.secondaryColor;
   final muted = isDark ? const Color(0xFFADB8C7) : const Color(0xFF687386);
-  final border = isDark ? const Color(0xFF324256) : egcSurfaceBorder;
-  final surface = isDark ? const Color(0xFF132337) : Colors.white;
+  final surface = isDark
+      ? const Color(0xFF132337)
+      : settings.interfaceSurfaceColor;
+  final border = isDark
+      ? const Color(0xFF324256)
+      : Color.lerp(surface, navy, 0.14)!;
   final background = isDark
       ? const Color(0xFF0A1624)
       : settings.pageBackgroundColor;
@@ -259,7 +260,7 @@ ThemeData _buildEgcTheme(Brightness brightness, EgcAppSettings settings) {
         brightness: brightness,
       ).copyWith(
         primary: buttonBlue,
-        onPrimary: Colors.white,
+        onPrimary: _contrastingForeground(buttonBlue),
         secondary: secondary,
         onSecondary: _contrastingForeground(secondary),
         surface: surface,
@@ -325,7 +326,7 @@ ThemeData _buildEgcTheme(Brightness brightness, EgcAppSettings settings) {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: buttonBlue,
-        foregroundColor: Colors.white,
+        foregroundColor: _contrastingForeground(buttonBlue),
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -335,7 +336,7 @@ ThemeData _buildEgcTheme(Brightness brightness, EgcAppSettings settings) {
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: buttonBlue,
-        foregroundColor: Colors.white,
+        foregroundColor: _contrastingForeground(buttonBlue),
         minimumSize: const Size(48, 48),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         textStyle: const TextStyle(fontWeight: FontWeight.w700),
@@ -455,14 +456,52 @@ const _featureColorSwatches = [
   Color(0xFF5C4AA1),
 ];
 
+const _defaultHomeBlockOrder = [
+  'features-first',
+  'statistics',
+  'features-second',
+];
+const _defaultStatisticOrder = ['reading-plan', 'app-shares', 'bible-reading'];
+const _homeCarouselColorSwatches = [
+  Color(0xFF173B70),
+  Color(0xFF102A50),
+  Color(0xFF245BFF),
+  Color(0xFF1D4ED8),
+  Color(0xFF0284C7),
+  Color(0xFF0891B2),
+  Color(0xFF0F766E),
+  Color(0xFF087F5B),
+  Color(0xFF15803D),
+  Color(0xFF65A30D),
+  Color(0xFFCA8A04),
+  Color(0xFFEA580C),
+  Color(0xFFDC2626),
+  Color(0xFFBE123C),
+  Color(0xFFBE185D),
+  Color(0xFF9D174D),
+  Color(0xFF9333EA),
+  Color(0xFF7E22CE),
+  Color(0xFF6D28D9),
+  Color(0xFF4F46E5),
+  Color(0xFF475569),
+  Color(0xFF334155),
+  Color(0xFF1F2937),
+  Color(0xFF000000),
+];
+
 class EgcAppSettings extends ChangeNotifier {
   EgcAppSettings()
-    : _featureOrder = HomeScreen.features.map((feature) => feature.$3).toList();
+    : _featureOrder = HomeScreen.features.map((feature) => feature.$3).toList(),
+      _homeBlockOrder = List.of(_defaultHomeBlockOrder),
+      _statisticOrder = List.of(_defaultStatisticOrder);
 
   Color primaryColor = egcBlue;
   Color secondaryColor = egcGold;
   Color pageBackgroundColor = const Color(0xFFF5F7FB);
+  Color interfaceSurfaceColor = Colors.white;
+  Color interfaceTextColor = const Color(0xFF17243B);
   Color statisticsBackgroundColor = const Color(0xFF1D4B83);
+  Color homeCarouselColor = egcDeepBlue;
   double textScale = 1;
   double sectionScale = 1;
   double statisticsScale = 1;
@@ -472,8 +511,12 @@ class EgcAppSettings extends ChangeNotifier {
   final Map<String, bool> _featureImages = {};
   final Map<String, int> _featureColors = {};
   List<String> _featureOrder;
+  List<String> _homeBlockOrder;
+  List<String> _statisticOrder;
 
   List<String> get featureOrder => List.unmodifiable(_featureOrder);
+  List<String> get homeBlockOrder => List.unmodifiable(_homeBlockOrder);
+  List<String> get statisticOrder => List.unmodifiable(_statisticOrder);
 
   bool showsFeatureImage(String key) => _featureImages[key] ?? true;
 
@@ -503,9 +546,21 @@ class EgcAppSettings extends ChangeNotifier {
         decoded['pageBackground'],
         pageBackgroundColor,
       );
+      interfaceSurfaceColor = _readColor(
+        decoded['interfaceSurface'],
+        interfaceSurfaceColor,
+      );
+      interfaceTextColor = _readColor(
+        decoded['interfaceText'],
+        interfaceTextColor,
+      );
       statisticsBackgroundColor = _readColor(
         decoded['statisticsBackground'],
         statisticsBackgroundColor,
+      );
+      homeCarouselColor = _readColor(
+        decoded['homeCarouselColor'],
+        homeCarouselColor,
       );
       textScale = _readScale(decoded['textScale'], textScale, 0.7, 1.4);
       sectionScale = _readScale(
@@ -543,6 +598,14 @@ class EgcAppSettings extends ChangeNotifier {
           ..._featureOrder.where((key) => !ordered.contains(key)),
         ];
       }
+      _homeBlockOrder = _restoreOrder(
+        decoded['homeBlockOrder'],
+        _defaultHomeBlockOrder,
+      );
+      _statisticOrder = _restoreOrder(
+        decoded['statisticOrder'],
+        _defaultStatisticOrder,
+      );
       _restoreFeatureImages(decoded['featureImages']);
       _restoreFeatureColors(decoded['featureColors']);
       notifyListeners();
@@ -551,6 +614,17 @@ class EgcAppSettings extends ChangeNotifier {
         'Préférences de personnalisation invalides : $error\n$stackTrace',
       );
     }
+  }
+
+  List<String> _restoreOrder(Object? raw, List<String> defaults) {
+    if (raw is! List) return List.of(defaults);
+    final validIds = defaults.toSet();
+    final ordered = raw
+        .whereType<String>()
+        .where(validIds.contains)
+        .toSet()
+        .toList();
+    return [...ordered, ...defaults.where((id) => !ordered.contains(id))];
   }
 
   void _restoreFeatureImages(Object? raw) {
@@ -593,13 +667,18 @@ class EgcAppSettings extends ChangeNotifier {
         'primary': primaryColor.toARGB32(),
         'secondary': secondaryColor.toARGB32(),
         'pageBackground': pageBackgroundColor.toARGB32(),
+        'interfaceSurface': interfaceSurfaceColor.toARGB32(),
+        'interfaceText': interfaceTextColor.toARGB32(),
         'statisticsBackground': statisticsBackgroundColor.toARGB32(),
+        'homeCarouselColor': homeCarouselColor.toARGB32(),
         'textScale': textScale,
         'sectionScale': sectionScale,
         'statisticsScale': statisticsScale,
         'carouselTextAnimationEnabled': carouselTextAnimationEnabled,
         'carouselTextAnimationSpeed': carouselTextAnimationSpeed,
         'featureOrder': _featureOrder,
+        'homeBlockOrder': _homeBlockOrder,
+        'statisticOrder': _statisticOrder,
         'featureImages': _featureImages,
         'featureColors': _featureColors,
       }),
@@ -613,6 +692,8 @@ class EgcAppSettings extends ChangeNotifier {
     primaryColor = palette.primary;
     secondaryColor = palette.secondary;
     pageBackgroundColor = palette.pageBackground;
+    interfaceSurfaceColor = Colors.white;
+    interfaceTextColor = const Color(0xFF17243B);
     statisticsBackgroundColor = palette.statisticsBackground;
   });
 
@@ -622,8 +703,20 @@ class EgcAppSettings extends ChangeNotifier {
   Future<void> setSecondaryColor(Color color) =>
       _change(() => secondaryColor = color);
 
+  Future<void> setPageBackgroundColor(Color color) =>
+      _change(() => pageBackgroundColor = color);
+
+  Future<void> setInterfaceSurfaceColor(Color color) =>
+      _change(() => interfaceSurfaceColor = color);
+
+  Future<void> setInterfaceTextColor(Color color) =>
+      _change(() => interfaceTextColor = color);
+
   Future<void> setStatisticsBackgroundColor(Color color) =>
       _change(() => statisticsBackgroundColor = color);
+
+  Future<void> setHomeCarouselColor(Color color) =>
+      _change(() => homeCarouselColor = color);
 
   Future<void> setTextScale(double value) =>
       _change(() => textScale = value.clamp(0.7, 1.4).toDouble());
@@ -668,17 +761,44 @@ class EgcAppSettings extends ChangeNotifier {
     return _change(() => _featureOrder = List.of(order));
   }
 
+  Future<void> setHomeBlockOrder(List<String> order) {
+    if (order.length != _defaultHomeBlockOrder.length ||
+        order.toSet().length != order.length ||
+        order.any((key) => !_defaultHomeBlockOrder.contains(key))) {
+      throw ArgumentError.value(order, 'order', 'Ordre des blocs invalide.');
+    }
+    return _change(() => _homeBlockOrder = List.of(order));
+  }
+
+  Future<void> setStatisticOrder(List<String> order) {
+    if (order.length != _defaultStatisticOrder.length ||
+        order.toSet().length != order.length ||
+        order.any((key) => !_defaultStatisticOrder.contains(key))) {
+      throw ArgumentError.value(
+        order,
+        'order',
+        'Ordre des statistiques invalide.',
+      );
+    }
+    return _change(() => _statisticOrder = List.of(order));
+  }
+
   Future<void> resetToDefaults() => _change(() {
     primaryColor = egcBlue;
     secondaryColor = egcGold;
     pageBackgroundColor = const Color(0xFFF5F7FB);
+    interfaceSurfaceColor = Colors.white;
+    interfaceTextColor = const Color(0xFF17243B);
     statisticsBackgroundColor = const Color(0xFF1D4B83);
+    homeCarouselColor = egcDeepBlue;
     textScale = 1;
     sectionScale = 1;
     statisticsScale = 1;
     carouselTextAnimationEnabled = true;
     carouselTextAnimationSpeed = 1;
     _featureOrder = HomeScreen.features.map((feature) => feature.$3).toList();
+    _homeBlockOrder = List.of(_defaultHomeBlockOrder);
+    _statisticOrder = List.of(_defaultStatisticOrder);
     _featureImages.clear();
     _featureColors.clear();
   });
@@ -1006,13 +1126,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   bool _hideBottomNavigation = false;
   bool _memberSessionPresent = false;
   bool _memberSessionActive = false;
+  String? _memberStatus;
   bool _showApprovalWelcome = false;
   bool _approvalCheckUnavailable = false;
   bool _checkingMemberApproval = false;
   int? _memberId;
   Timer? _memberApprovalTimer;
   bool get _memberSessionPending =>
-      _memberSessionPresent && !_memberSessionActive;
+      _memberSessionPresent && _memberStatus == 'pending';
+  bool get _memberSessionRejected =>
+      _memberSessionPresent && _memberStatus == 'rejected';
 
   final _homeScreenKey = GlobalKey<_HomeScreenState>();
   final _bibleScreenKey = GlobalKey<_BibleScreenState>();
@@ -1041,7 +1164,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       await _clearMemberSession(prefs);
       return;
     }
-    if (savedStatus != 'pending' && savedStatus != 'confirmed') {
+    if (!const {'pending', 'confirmed', 'rejected'}.contains(savedStatus)) {
       await _clearMemberSession(prefs);
       return;
     }
@@ -1053,16 +1176,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {
       _memberSessionPresent = true;
-      _memberSessionActive = savedStatus == 'confirmed';
+      _memberSessionActive = savedStatus != 'rejected';
+      _memberStatus = savedStatus;
       _memberId = memberId;
       _showApprovalWelcome = showWelcome;
     });
     _homeScreenKey.currentState?._refreshForMemberSession();
     _bibleScreenKey.currentState?._refreshForMemberSession();
-    if (savedStatus == 'pending') {
-      _startMemberApprovalPolling();
-      unawaited(_refreshMemberApproval());
-    }
+    _startMemberApprovalPolling();
+    unawaited(_refreshMemberApproval());
   }
 
   Future<void> _clearMemberSession(SharedPreferences prefs) async {
@@ -1081,6 +1203,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     setState(() {
       _memberSessionPresent = false;
       _memberSessionActive = false;
+      _memberStatus = null;
       _showApprovalWelcome = false;
       _approvalCheckUnavailable = false;
       _memberId = null;
@@ -1109,7 +1232,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {
       _memberSessionPresent = true;
-      _memberSessionActive = result.isApproved;
+      _memberSessionActive = result.status != 'rejected';
+      _memberStatus = result.status;
       _showApprovalWelcome = showWelcome;
       _memberId = result.memberId;
       _approvalCheckUnavailable = false;
@@ -1117,25 +1241,28 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     });
     _homeScreenKey.currentState?._refreshForMemberSession();
     _bibleScreenKey.currentState?._refreshForMemberSession();
-    if (result.isApproved) {
-      _memberApprovalTimer?.cancel();
-    } else {
-      _startMemberApprovalPolling();
-      unawaited(_refreshMemberApproval());
+    _startMemberApprovalPolling();
+    unawaited(_refreshMemberApproval());
+    if (result.status == 'rejected') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Votre accès membre a été refusé. Seules la Bible, Visiteurs et Mon profil restent accessibles.',
+          ),
+        ),
+      );
     }
   }
 
   void _startMemberApprovalPolling() {
     _memberApprovalTimer?.cancel();
-    _memberApprovalTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+    _memberApprovalTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       unawaited(_refreshMemberApproval());
     });
   }
 
   Future<void> _refreshMemberApproval() async {
-    if (!_memberSessionPresent ||
-        _memberSessionActive ||
-        _checkingMemberApproval) {
+    if (!_memberSessionPresent || _checkingMemberApproval) {
       return;
     }
     _checkingMemberApproval = true;
@@ -1148,41 +1275,58 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       await prefs.setInt(_memberIdPrefsKey, status.memberId);
       if (!mounted) return;
       if (status.status == 'confirmed') {
+        final wasConfirmed = _memberStatus == 'confirmed';
         final showWelcome =
+            !wasConfirmed &&
             !(prefs.getBool(_memberWelcomeSeenPrefsKey(status.memberId)) ??
                 false);
-        _memberApprovalTimer?.cancel();
         setState(() {
           _memberSessionPresent = true;
           _memberSessionActive = true;
+          _memberStatus = status.status;
           _memberId = status.memberId;
-          _showApprovalWelcome = showWelcome;
+          _showApprovalWelcome = _showApprovalWelcome || showWelcome;
+          _approvalCheckUnavailable = false;
+          if (!wasConfirmed) index = 0;
+        });
+        _homeScreenKey.currentState?._refreshForMemberSession();
+        _bibleScreenKey.currentState?._refreshForMemberSession();
+      } else if (status.status == 'rejected') {
+        final wasRejected = _memberStatus == 'rejected';
+        await prefs.remove(_memberWelcomeSeenPrefsKey(status.memberId));
+        if (!mounted) return;
+        setState(() {
+          _memberSessionPresent = true;
+          _memberSessionActive = false;
+          _memberStatus = status.status;
+          _memberId = status.memberId;
+          _showApprovalWelcome = false;
           _approvalCheckUnavailable = false;
           index = 0;
         });
         _homeScreenKey.currentState?._refreshForMemberSession();
         _bibleScreenKey.currentState?._refreshForMemberSession();
-      } else if (status.status == 'rejected') {
-        await _clearMemberSession(prefs);
-        if (!mounted) return;
-        _memberApprovalTimer?.cancel();
+        if (!wasRejected) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Votre accès membre a été refusé. Seules la Bible, Visiteurs et Mon profil restent accessibles.',
+              ),
+            ),
+          );
+        }
+      } else {
+        final wasRejected = _memberStatus == 'rejected';
         setState(() {
-          _memberSessionPresent = false;
-          _memberSessionActive = false;
-          _memberId = null;
+          _memberSessionPresent = true;
+          _memberSessionActive = true;
+          _memberStatus = status.status;
+          _memberId = status.memberId;
           _approvalCheckUnavailable = false;
+          if (wasRejected) index = 0;
         });
         _homeScreenKey.currentState?._refreshForMemberSession();
         _bibleScreenKey.currentState?._refreshForMemberSession();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Votre inscription n’a pas été validée. Veuillez contacter l’administration.',
-            ),
-          ),
-        );
-      } else if (_approvalCheckUnavailable) {
-        setState(() => _approvalCheckUnavailable = false);
       }
     } catch (error, stackTrace) {
       debugPrint(
@@ -1215,7 +1359,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_enableImmersiveSystemUi());
-      if (_memberSessionPresent && !_memberSessionActive) {
+      if (_memberSessionPresent) {
         unawaited(_refreshMemberApproval());
       }
     }
@@ -1223,7 +1367,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   void selectTab(int value) {
     setState(() => index = value);
-    if (value == 2 && _memberSessionPending) {
+    if (_memberSessionPresent) {
       unawaited(_refreshMemberApproval());
     }
     if (value == 0) {
@@ -1306,7 +1450,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   Widget _tabNavigator(int tab, Widget page) => Navigator(
     key: tab == 2
-        ? ValueKey(_memberSessionActive ? 'member-donation-tab' : 'visitor-tab')
+        ? ValueKey(
+            _memberSessionActive
+                ? 'member-donation-tab'
+                : _memberSessionRejected
+                ? 'member-profile-tab'
+                : 'visitor-tab',
+          )
         : _tabNavigatorKeys[tab],
     onGenerateRoute: (settings) =>
         MaterialPageRoute<void>(settings: settings, builder: (_) => page),
@@ -1314,12 +1464,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final labels = _memberSessionActive
+    final labels = _memberSessionRejected
+        ? const ['Bible', 'Visiteurs', 'Mon Profil', 'Se déconnecter']
+        : _memberSessionActive
         ? const ['Accueil', 'Bible', 'Dons', 'Mon Profil', 'Se déconnecter']
-        : _memberSessionPending
-        ? const ['Accueil', 'Bible', 'Visiteurs', 'Se déconnecter']
         : const ['Accueil', 'Bible', 'Visiteurs'];
-    final stackChildren = _memberSessionActive
+    final stackChildren = _memberSessionRejected
+        ? <Widget>[
+            _tabNavigator(0, BibleScreen(key: _bibleScreenKey)),
+            _tabNavigator(1, const VisitorJourneyScreen()),
+            _tabNavigator(2, ProfileScreen(isMemberConnected: true)),
+          ]
+        : _memberSessionActive
         ? <Widget>[
             _tabNavigator(0, HomeScreen(key: _homeScreenKey)),
             _tabNavigator(1, BibleScreen(key: _bibleScreenKey)),
@@ -1746,14 +1902,32 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _startDirectCountdownVisibilityCycle() {
     _directCountdownVisibilityTimer?.cancel();
-    if (_directAnnouncement == null) return;
+    if (_directAnnouncement == null || _liveActive) return;
     _directCountdownVisibilityTimer = Timer.periodic(
       const Duration(seconds: 10),
       (_) {
         if (!mounted) return;
+        if (_liveActive) {
+          _directCountdownVisibilityTimer?.cancel();
+          setState(() => _isDirectCountdownVisible = false);
+          return;
+        }
         setState(() => _isDirectCountdownVisible = !_isDirectCountdownVisible);
       },
     );
+  }
+
+  void _setLiveActive(bool liveActive) {
+    if (!mounted) return;
+    setState(() {
+      _liveActive = liveActive;
+      _isDirectCountdownVisible = !liveActive;
+    });
+    if (liveActive) {
+      _directCountdownVisibilityTimer?.cancel();
+    } else {
+      _startDirectCountdownVisibilityCycle();
+    }
   }
 
   @override
@@ -1954,7 +2128,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (mounted) {
           setState(() {
             _announcements = items;
-            _isDirectCountdownVisible = true;
+            _isDirectCountdownVisible = !_liveActive;
           });
           _startDirectCountdownVisibilityCycle();
         }
@@ -1977,7 +2151,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       setState(() {
         _announcements = items;
-        _isDirectCountdownVisible = true;
+        _isDirectCountdownVisible = !_liveActive;
       });
       _startDirectCountdownVisibilityCycle();
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2020,7 +2194,7 @@ class _HomeScreenState extends State<HomeScreen> {
       try {
         final value = jsonDecode(cached);
         if (value is Map && mounted) {
-          setState(() => _liveActive = value['actif'] == true);
+          _setLiveActive(value['actif'] == true);
         }
       } on FormatException catch (error) {
         debugPrint('Le statut du direct en cache est invalide : $error');
@@ -2042,7 +2216,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       await prefs.setString('egc_home_live_status', jsonEncode(value));
       if (mounted) {
-        setState(() => _liveActive = value['actif'] as bool);
+        _setLiveActive(value['actif'] as bool);
         _clampCarouselPage();
       }
     } on Exception catch (error, stackTrace) {
@@ -2146,20 +2320,30 @@ class _HomeScreenState extends State<HomeScreen> {
         .map((id) => featuresById[id])
         .whereType<(String, IconData, String, String)>()
         .toList();
+    final homeBlocks = featureSettings.homeBlockOrder.map((block) {
+      return switch (block) {
+        'features-first' => SliverToBoxAdapter(
+          child: Column(
+            children: [
+              const SizedBox(height: 18),
+              _sectionHeading('Rubriques'),
+              _buildFeatureRow(context, orderedFeatures.take(6).toList()),
+            ],
+          ),
+        ),
+        'statistics' => SliverToBoxAdapter(child: _buildInsights(context)),
+        'features-second' => SliverToBoxAdapter(
+          child: _buildFeatureRow(context, orderedFeatures.skip(6).toList()),
+        ),
+        _ => const SliverToBoxAdapter(child: SizedBox.shrink()),
+      };
+    }).toList();
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
         SliverToBoxAdapter(child: _buildCarousel(slides, _heroHeight(context))),
         if (_hasMemberAccess) ...[
-          const SliverToBoxAdapter(child: SizedBox(height: 18)),
-          SliverToBoxAdapter(child: _sectionHeading('Rubriques')),
-          SliverToBoxAdapter(
-            child: _buildFeatureRow(context, orderedFeatures.take(6).toList()),
-          ),
-          SliverToBoxAdapter(child: _buildInsights(context)),
-          SliverToBoxAdapter(
-            child: _buildFeatureRow(context, orderedFeatures.skip(6).toList()),
-          ),
+          ...homeBlocks,
           const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
       ],
@@ -2231,7 +2415,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 alignment: Alignment.centerLeft,
               ),
             ),
-            if (_directAnnouncement != null && _isDirectCountdownVisible)
+            if (_directAnnouncement != null &&
+                _isDirectCountdownVisible &&
+                !_liveActive)
               Positioned(
                 left: 16,
                 right: 16,
@@ -2275,6 +2461,7 @@ class _HomeScreenState extends State<HomeScreen> {
         : 'assets/images/egc-home-hero.jpg';
     final isCurrent = index == _carouselIndex;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final carouselColor = _EgcAppSettingsScope.of(context).homeCarouselColor;
     return GestureDetector(
       key: ValueKey('home-carousel-slide-${slide.type}-$index'),
       behavior: HitTestBehavior.opaque,
@@ -2354,6 +2541,20 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ],
+          if (slide.type != 'announcement')
+            DecoratedBox(
+              key: ValueKey('carousel-color-overlay-$index'),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    carouselColor.withValues(alpha: 0.42),
+                    carouselColor.withValues(alpha: 0.16),
+                  ],
+                ),
+              ),
+            ),
           _animateCarouselCopy(
             active: isCurrent && !reduceMotion,
             key: ValueKey('carousel-copy-$index-$_carouselIndex'),
@@ -2798,70 +2999,123 @@ class _HomeScreenState extends State<HomeScreen> {
             .where((value) => value != null && value.toString().isNotEmpty)
             .join(' · ');
     final speaker = announcement['orateur']?.toString().trim() ?? '';
-    return Align(
-      alignment: Alignment.bottomLeft,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(26, 72, 26, 38),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              isFormation
-                  ? 'FORMATION EN COURS · INSCRIPTIONS OUVERTES'
-                  : 'ACTUALITÉ DE L’ÉGLISE',
-              style: const TextStyle(
-                color: Color(0xFFF0D68E),
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.6,
+    final speakerImage = _resolveImageUrl(announcement['orateurImage']);
+    final speakerAsset = speakerImage?.startsWith('assets/') == true
+        ? speakerImage
+        : speakerImage == null
+        ? _speakerPortraitAsset(speaker)
+        : null;
+    final speakerNetworkImage =
+        speakerImage != null && !speakerImage.startsWith('assets/')
+        ? speakerImage
+        : null;
+    final hasSpeakerPortrait =
+        speakerAsset != null || speakerNetworkImage != null;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (speakerNetworkImage != null)
+          Positioned(
+            key: const ValueKey('carousel-speaker-portrait'),
+            right: 4,
+            bottom: 12,
+            child: SizedBox(
+              width: 132,
+              height: 174,
+              child: CachedNetworkImage(
+                imageUrl: speakerNetworkImage,
+                fit: BoxFit.contain,
+                alignment: Alignment.bottomCenter,
+                errorWidget: (_, _, _) => const SizedBox.shrink(),
               ),
             ),
-            const SizedBox(height: 10),
-            _CarouselWritingText(
-              title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 30,
-                height: 1.02,
-                fontWeight: FontWeight.w700,
+          ),
+        if (speakerAsset != null)
+          Positioned(
+            key: const ValueKey('carousel-speaker-portrait'),
+            right: 4,
+            bottom: 12,
+            child: SizedBox(
+              width: 132,
+              height: 174,
+              child: Image.asset(
+                speakerAsset,
+                fit: BoxFit.contain,
+                alignment: Alignment.bottomCenter,
               ),
             ),
-            if (description.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              _CarouselWritingText(
-                description,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Color(0xF0FFFFFF),
-                  fontSize: 18,
-                  height: 1.12,
-                  fontWeight: FontWeight.w500,
+          ),
+        Align(
+          alignment: Alignment.bottomLeft,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              26,
+              72,
+              hasSpeakerPortrait ? 132 : 26,
+              38,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isFormation
+                      ? 'FORMATION EN COURS · INSCRIPTIONS OUVERTES'
+                      : 'ACTUALITÉ DE L’ÉGLISE',
+                  style: const TextStyle(
+                    color: Color(0xFFF0D68E),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                  ),
                 ),
-              ),
-            ],
-            if (meta.isNotEmpty || speaker.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              _CarouselWritingText(
-                [
-                  if (speaker.isNotEmpty) speaker,
-                  if (meta.isNotEmpty) meta,
-                ].join(' · '),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Color(0xFFF0D68E),
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
+                const SizedBox(height: 10),
+                _CarouselWritingText(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 30,
+                    height: 1.02,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-            ],
-          ],
+                if (description.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  _CarouselWritingText(
+                    description,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xF0FFFFFF),
+                      fontSize: 18,
+                      height: 1.12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+                if (meta.isNotEmpty || speaker.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  _CarouselWritingText(
+                    [
+                      if (speaker.isNotEmpty) speaker,
+                      if (meta.isNotEmpty) meta,
+                    ].join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFFF0D68E),
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
-      ),
+      ],
     );
   }
 
@@ -2959,7 +3213,54 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildInsights(BuildContext context) {
     final announcements = _announcements.take(2).toList();
-    final statisticsScale = _EgcAppSettingsScope.of(context).statisticsScale;
+    final settings = _EgcAppSettingsScope.of(context);
+    final statisticsScale = settings.statisticsScale;
+    final statisticCards = <String, Widget>{
+      'reading-plan': _statCard(
+        key: const ValueKey('home-reading-plan-stat'),
+        kicker: 'PLAN DE LECTURE',
+        value: _readingProgressLoaded
+            ? '$_completedReadingDays / $_readingPlanDayCount jours'
+            : 'Chargement…',
+        caption: _readingProgressLoaded
+            ? '$_readingProgressLabel parcourus'
+            : 'Progression en cours de chargement',
+        progress: _readingProgressLoaded ? _readingProgress / 100 : 0,
+        onTap: () => _openHomeFeature(context, 'reading-plan'),
+      ),
+      'app-shares': _statCard(
+        key: const ValueKey('home-app-shares-stat'),
+        kicker: 'PARTAGE DE L’APPLICATION',
+        value: !_monthlyShareStatsLoaded
+            ? 'Chargement…'
+            : _monthlyShareStatsUnavailable
+            ? '—'
+            : '$_monthlyShareCount',
+        caption: !_monthlyShareStatsLoaded
+            ? 'Progression en cours de chargement'
+            : _monthlyShareStatsUnavailable
+            ? 'Statistiques indisponibles'
+            : 'partages confirmés ce mois-ci',
+        onTap: () => _openHomeFeature(context, 'invitation'),
+        largeValue: true,
+      ),
+      'bible-reading': _statCard(
+        key: const ValueKey('home-bible-reading-stat'),
+        kicker: 'LECTURE DE LA BIBLE',
+        value: !_bibleChapterStatsLoaded
+            ? 'Chargement…'
+            : _bibleChapterStatsUnavailable
+            ? '—'
+            : '$_completedBibleChapterCount',
+        caption: !_bibleChapterStatsLoaded
+            ? 'Progression en cours de chargement'
+            : _bibleChapterStatsUnavailable
+            ? 'Statistiques indisponibles'
+            : 'chapitres bibliques lus',
+        onTap: () => _openHomeFeature(context, 'bible'),
+        largeValue: true,
+      ),
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2986,49 +3287,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     announcement,
                     onTap: () => _openHomeFeature(context, 'announcements'),
                   ),
-              _statCard(
-                key: const ValueKey('home-reading-plan-stat'),
-                kicker: 'PLAN DE LECTURE',
-                value: _readingProgressLoaded
-                    ? '$_completedReadingDays / $_readingPlanDayCount jours'
-                    : 'Chargement…',
-                caption: _readingProgressLoaded
-                    ? '$_readingProgressLabel parcourus'
-                    : 'Progression en cours de chargement',
-                progress: _readingProgressLoaded ? _readingProgress / 100 : 0,
-                onTap: () => _openHomeFeature(context, 'reading-plan'),
-              ),
-              _statCard(
-                kicker: 'PARTAGE DE L’APPLICATION',
-                value: !_monthlyShareStatsLoaded
-                    ? 'Chargement…'
-                    : _monthlyShareStatsUnavailable
-                    ? '—'
-                    : '$_monthlyShareCount',
-                caption: !_monthlyShareStatsLoaded
-                    ? 'Progression en cours de chargement'
-                    : _monthlyShareStatsUnavailable
-                    ? 'Statistiques indisponibles'
-                    : 'partages confirmés ce mois-ci',
-                onTap: () => _openHomeFeature(context, 'invitation'),
-                largeValue: true,
-              ),
-              _statCard(
-                kicker: 'LECTURE DE LA BIBLE',
-                value: !_bibleChapterStatsLoaded
-                    ? 'Chargement…'
-                    : _bibleChapterStatsUnavailable
-                    ? '—'
-                    : '$_completedBibleChapterCount',
-                caption: !_bibleChapterStatsLoaded
-                    ? 'Progression en cours de chargement'
-                    : _bibleChapterStatsUnavailable
-                    ? 'Statistiques indisponibles'
-                    : 'chapitres bibliques lus',
-                onTap: () => _openHomeFeature(context, 'bible'),
-                key: const ValueKey('home-bible-reading-stat'),
-                largeValue: true,
-              ),
+              for (final id in settings.statisticOrder) statisticCards[id]!,
             ],
           ),
         ),
@@ -6780,53 +7039,117 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   }
 
   Future<Color?> _pickColor(Color initialColor) async {
-    final controller = TextEditingController(text: _colorHex(initialColor));
-    String? error;
-    final selected = await showDialog<Color>(
+    var selectedColor = HSVColor.fromColor(initialColor);
+    return showDialog<Color>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Couleur personnalisée'),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            maxLength: 7,
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[#0-9a-fA-F]')),
+        builder: (context, setDialogState) {
+          final selected = selectedColor.toColor();
+          return AlertDialog(
+            title: const Text('Choisir une couleur'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final color in _homeCarouselColorSwatches)
+                        InkWell(
+                          key: ValueKey(
+                            'settings-color-swatch-${color.toARGB32()}',
+                          ),
+                          onTap: () => setDialogState(
+                            () => selectedColor = HSVColor.fromColor(color),
+                          ),
+                          customBorder: const CircleBorder(),
+                          child: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: color,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: selected == color
+                                    ? Theme.of(context).colorScheme.onSurface
+                                    : Theme.of(context)
+                                          .colorScheme
+                                          .outlineVariant,
+                                width: selected == color ? 2.5 : 1,
+                              ),
+                            ),
+                            child: selected == color
+                                ? Icon(
+                                    Icons.check,
+                                    size: 18,
+                                    color: _contrastingForeground(color),
+                                  )
+                                : null,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Text('Teinte', style: Theme.of(context).textTheme.labelLarge),
+                  Slider(
+                    key: const ValueKey('settings-color-hue'),
+                    value: selectedColor.hue,
+                    min: 0,
+                    max: 360,
+                    divisions: 36,
+                    activeColor: selected,
+                    onChanged: (value) => setDialogState(
+                      () => selectedColor = selectedColor.withHue(value),
+                    ),
+                  ),
+                  Text(
+                    'Luminosité',
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                  Slider(
+                    key: const ValueKey('settings-color-brightness'),
+                    value: selectedColor.value,
+                    min: 0.25,
+                    max: 1,
+                    divisions: 15,
+                    activeColor: selected,
+                    onChanged: (value) => setDialogState(
+                      () => selectedColor = selectedColor.withValue(value),
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: selected,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, selected),
+                child: const Text('Appliquer'),
+              ),
             ],
-            decoration: InputDecoration(
-              labelText: 'Code hexadécimal',
-              helperText: 'Exemple : #245BFF',
-              errorText: error,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Annuler'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final value = controller.text.trim().replaceFirst('#', '');
-                if (!RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(value)) {
-                  setDialogState(
-                    () => error = 'Saisis 6 caractères hexadécimaux.',
-                  );
-                  return;
-                }
-                Navigator.pop(
-                  dialogContext,
-                  Color(int.parse('FF$value', radix: 16)),
-                );
-              },
-              child: const Text('Appliquer'),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
-    controller.dispose();
-    return selected;
   }
 
   Future<void> _chooseAndSaveColor(
@@ -6901,11 +7224,13 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   Widget _colorControl(
     String label,
     Color color,
-    Future<void> Function(Color color) onSelected,
-  ) => ListTile(
+    Future<void> Function(Color color) onSelected, {
+    Key? key,
+  }) => ListTile(
     contentPadding: EdgeInsets.zero,
     title: Text(label),
     trailing: OutlinedButton(
+      key: key,
       onPressed: () => _chooseAndSaveColor(color, onSelected),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -6920,7 +7245,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          Text(_colorHex(color)),
+          const Text('Choisir'),
         ],
       ),
     ),
@@ -6998,7 +7323,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         children: [
           for (final color in _featureColorSwatches)
             IconButton(
-              tooltip: 'Couleur ${_colorHex(color)}',
+              tooltip: 'Sélectionner cette couleur',
               onPressed: () =>
                   _save(() => _settings.setFeatureColor(feature.$3, color)),
               icon: Container(
@@ -7089,6 +7414,76 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     );
   }
 
+  Widget _homeLayoutControls() {
+    const labels = {
+      'features-first': 'Rubriques — premier groupe',
+      'statistics': 'Statistiques',
+      'features-second': 'Rubriques — deuxième groupe',
+    };
+    return ReorderableListView.builder(
+      key: const ValueKey('settings-home-layout-list'),
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      buildDefaultDragHandles: false,
+      itemCount: _settings.homeBlockOrder.length,
+      onReorderItem: (oldIndex, newIndex) {
+        final order = List<String>.of(_settings.homeBlockOrder);
+        final moved = order.removeAt(oldIndex);
+        order.insert(newIndex, moved);
+        _save(() => _settings.setHomeBlockOrder(order));
+      },
+      itemBuilder: (context, index) {
+        final id = _settings.homeBlockOrder[index];
+        return Card(
+          key: ValueKey('settings-home-layout-$id'),
+          margin: const EdgeInsets.only(bottom: 8),
+          child: ListTile(
+            title: Text(labels[id]!),
+            trailing: ReorderableDragStartListener(
+              index: index,
+              child: const Icon(Icons.drag_handle),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _statisticOrderControls() {
+    const labels = {
+      'reading-plan': 'Plan de lecture',
+      'app-shares': 'Partage de l’application',
+      'bible-reading': 'Lecture de la Bible',
+    };
+    return ReorderableListView.builder(
+      key: const ValueKey('settings-statistic-order-list'),
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      buildDefaultDragHandles: false,
+      itemCount: _settings.statisticOrder.length,
+      onReorderItem: (oldIndex, newIndex) {
+        final order = List<String>.of(_settings.statisticOrder);
+        final moved = order.removeAt(oldIndex);
+        order.insert(newIndex, moved);
+        _save(() => _settings.setStatisticOrder(order));
+      },
+      itemBuilder: (context, index) {
+        final id = _settings.statisticOrder[index];
+        return Card(
+          key: ValueKey('settings-statistic-order-$id'),
+          margin: const EdgeInsets.only(bottom: 8),
+          child: ListTile(
+            title: Text(labels[id]!),
+            trailing: ReorderableDragStartListener(
+              index: index,
+              child: const Icon(Icons.drag_handle),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Paramètres')),
@@ -7096,7 +7491,10 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: [
         _group('Thème et couleurs', [
-          const Text('Choisis une palette pour l’application.'),
+          const Text(
+            'Choisis une palette ou règle les couleurs principales de '
+            'l’interface.',
+          ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
@@ -7117,9 +7515,30 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             _settings.setSecondaryColor,
           ),
           _colorControl(
+            'Fond général de l’application',
+            _settings.pageBackgroundColor,
+            _settings.setPageBackgroundColor,
+          ),
+          _colorControl(
+            'Fond des cartes et surfaces',
+            _settings.interfaceSurfaceColor,
+            _settings.setInterfaceSurfaceColor,
+          ),
+          _colorControl(
+            'Couleur des textes',
+            _settings.interfaceTextColor,
+            _settings.setInterfaceTextColor,
+          ),
+          _colorControl(
             'Fond des informations et statistiques',
             _settings.statisticsBackgroundColor,
             _settings.setStatisticsBackgroundColor,
+          ),
+          _colorControl(
+            'Carrousel principal (hors annonces)',
+            _settings.homeCarouselColor,
+            _settings.setHomeCarouselColor,
+            key: const ValueKey('settings-home-carousel-color'),
           ),
         ]),
         const SizedBox(height: 12),
@@ -7178,6 +7597,19 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           const Text('Fais glisser la poignée pour changer leur ordre.'),
           const SizedBox(height: 8),
           _featureOrderControls(),
+        ]),
+        const SizedBox(height: 12),
+        _group('Disposition du menu principal', [
+          const Text(
+            'Déplace les groupes de rubriques et les statistiques pour '
+            'choisir leur position sur l’accueil.',
+          ),
+          const SizedBox(height: 8),
+          _homeLayoutControls(),
+          const SizedBox(height: 8),
+          const Text('Choisis aussi l’ordre des cartes statistiques.'),
+          const SizedBox(height: 8),
+          _statisticOrderControls(),
         ]),
         const SizedBox(height: 12),
         _group('Réinitialisation', [
@@ -7322,7 +7754,7 @@ Future<_MemberSessionResult> _persistMemberSession(dynamic data) async {
       data['expiresIn'] is! int ||
       (data['expiresIn'] as int) <= 0 ||
       data['status'] is! String ||
-      !const {'pending', 'confirmed'}.contains(data['status']) ||
+      !const {'pending', 'confirmed', 'rejected'}.contains(data['status']) ||
       data['member'] is! Map ||
       (data['member'] as Map)['id'] is! int) {
     throw const FormatException('Réponse de connexion invalide.');

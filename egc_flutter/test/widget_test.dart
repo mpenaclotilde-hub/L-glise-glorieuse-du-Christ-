@@ -399,6 +399,61 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Home hides the countdown as soon as the live is active', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'egc_cached_announcements':
+          '[{"type":"Culte","countdownEnabled":true,'
+          '"directDay":"7","directTime":"23:59"}]',
+      'egc_home_live_status': '{"actif":true}',
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('direct-countdown-card')), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Main carousel shows the speaker portrait at bottom right', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({
+      'egc_cached_announcements':
+          '[{"type":"Formation","showInCarousel":true,'
+          '"title":"Formation","orateur":"Pasteur Tony Ngoma"}]',
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+
+    final portrait = find.byKey(const ValueKey('carousel-speaker-portrait'));
+    final carousel = find.byKey(const ValueKey('home-carousel-page-view'));
+    expect(portrait, findsOneWidget);
+    expect(
+      tester.getTopLeft(portrait).dx,
+      greaterThan(tester.getCenter(carousel).dx),
+    );
+    expect(
+      tester.getBottomRight(portrait).dy,
+      lessThanOrEqualTo(tester.getBottomRight(carousel).dy),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('Home countdown alternates every ten seconds', (
     WidgetTester tester,
   ) async {
@@ -750,7 +805,39 @@ void main() {
     );
   });
 
-  testWidgets('Pending member can access visitor section and Bible only', (
+  testWidgets(
+    'Pending member keeps full app access until an admin rejects them',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      SharedPreferences.setMockInitialValues({
+        'egc_member_session': 'pending-member-token',
+        'egc_member_session_expires_at': DateTime.now()
+            .add(const Duration(days: 10))
+            .millisecondsSinceEpoch,
+        'egc_member_status': 'pending',
+        'egc_member_id': 17,
+        'egc_member_profile': '{"id":17,"firstName":"Aline","lastName":"Moké"}',
+      });
+
+      await tester.pumpWidget(const MaterialApp(home: HomeShell()));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+
+      expect(find.text('Rubriques'), findsOneWidget);
+      expect(find.text('Dons'), findsOneWidget);
+      expect(find.text('Mon Profil'), findsOneWidget);
+      expect(find.byKey(const ValueKey('shell-tab-logout')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Rejected member is limited to Bible, visitors and profile', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(393, 852);
@@ -758,11 +845,11 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({
-      'egc_member_session': 'pending-member-token',
+      'egc_member_session': 'rejected-member-token',
       'egc_member_session_expires_at': DateTime.now()
           .add(const Duration(days: 10))
           .millisecondsSinceEpoch,
-      'egc_member_status': 'pending',
+      'egc_member_status': 'rejected',
       'egc_member_id': 17,
       'egc_member_profile': '{"id":17,"firstName":"Aline","lastName":"Moké"}',
     });
@@ -772,23 +859,18 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );
     await tester.pump();
-    await tester.pump(const Duration(seconds: 4));
 
-    expect(
-      find.text('Votre demande est en cours de validation.'),
-      findsOneWidget,
-    );
-    expect(find.text('Rubriques'), findsNothing);
+    expect(find.text('Bible'), findsOneWidget);
     expect(find.text('Visiteurs'), findsOneWidget);
+    expect(find.text('Mon Profil'), findsOneWidget);
+    expect(find.text('Dons'), findsNothing);
+    expect(find.text('Rubriques'), findsNothing);
+    expect(find.byKey(const ValueKey('shell-tab-logout')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('shell-tab-2')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Prévenir l’équipe de ma visite'), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('shell-tab-1')));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Lire la Bible'), findsOneWidget);
-    expect(find.text('Plan de lecture de l’Église'), findsNothing);
+    expect(find.text('Votre compte est connecté.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('profile-login-submit')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -923,6 +1005,91 @@ void main() {
   });
 
   testWidgets(
+    'App theme applies saved interface background, surface and text colors',
+    (WidgetTester tester) async {
+      const pageBackground = Color(0xFFEAF1FF);
+      const surface = Color(0xFFF3F7FF);
+      const text = Color(0xFF102A50);
+      SharedPreferences.setMockInitialValues({
+        'egc_app_settings_v1': jsonEncode({
+          'pageBackground': pageBackground.toARGB32(),
+          'interfaceSurface': surface.toARGB32(),
+          'interfaceText': text.toARGB32(),
+        }),
+      });
+
+      await tester.pumpWidget(const EgcApp());
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      final theme = Theme.of(tester.element(find.byType(HomeShell)));
+      expect(theme.scaffoldBackgroundColor, pageBackground);
+      expect(theme.colorScheme.surface, surface);
+      expect(theme.textTheme.bodyMedium?.color, text);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'App settings choose carousel colors visually and save menu order',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final settings = EgcAppSettings();
+      const selectedColor = Color(0xFFDC2626);
+
+      await tester.pumpWidget(
+        MaterialApp(home: AppSettingsScreen(settings: settings)),
+      );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('settings-home-carousel-color')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('settings-home-carousel-color')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Code hexadécimal'), findsNothing);
+      await tester.tap(
+        find.byKey(
+          ValueKey('settings-color-swatch-${selectedColor.toARGB32()}'),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.text('Appliquer'));
+      await tester.pumpAndSettle();
+
+      expect(settings.homeCarouselColor, selectedColor);
+      final reorderedBlocks = [
+        'statistics',
+        'features-first',
+        'features-second',
+      ];
+      final reorderedStatistics = [
+        'bible-reading',
+        'app-shares',
+        'reading-plan',
+      ];
+      await settings.setHomeBlockOrder(reorderedBlocks);
+      await settings.setStatisticOrder(reorderedStatistics);
+      expect(settings.homeBlockOrder, reorderedBlocks);
+      expect(settings.statisticOrder, reorderedStatistics);
+
+      final prefs = await SharedPreferences.getInstance();
+      final storedSettings =
+          jsonDecode(prefs.getString('egc_app_settings_v1')!) as Map;
+      expect(storedSettings['homeCarouselColor'], selectedColor.toARGB32());
+      expect(storedSettings['homeBlockOrder'], reorderedBlocks);
+      expect(storedSettings['statisticOrder'], reorderedStatistics);
+      settings.dispose();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'App settings can be restored to defaults without account data loss',
     (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({
@@ -931,29 +1098,50 @@ void main() {
       final settings = EgcAppSettings();
       await settings.setPrimaryColor(const Color(0xFF245BFF));
       await settings.setSecondaryColor(const Color(0xFF38BDF8));
+      await settings.setPageBackgroundColor(const Color(0xFFEAF1FF));
+      await settings.setInterfaceSurfaceColor(const Color(0xFFF3F7FF));
+      await settings.setInterfaceTextColor(const Color(0xFF102A50));
       await settings.setTextScale(1.3);
       await settings.setFeatureImage('bible', false);
       await settings.setFeatureColor('bible', const Color(0xFF087F5B));
+      await settings.setHomeCarouselColor(const Color(0xFFDC2626));
       await settings.setFeatureOrder([
         ...settings.featureOrder.skip(1),
         settings.featureOrder.first,
+      ]);
+      await settings.setHomeBlockOrder([
+        'statistics',
+        'features-first',
+        'features-second',
+      ]);
+      await settings.setStatisticOrder([
+        'bible-reading',
+        'app-shares',
+        'reading-plan',
       ]);
 
       await tester.pumpWidget(
         MaterialApp(home: AppSettingsScreen(settings: settings)),
       );
+      final resetButton = find.byKey(const ValueKey('settings-reset-defaults'));
       await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('settings-reset-defaults')),
+        resetButton,
         500,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(find.byKey(const ValueKey('settings-reset-defaults')));
+      await tester.ensureVisible(resetButton);
+      await tester.pumpAndSettle();
+      await tester.tap(resetButton);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings-confirm-reset')));
       await tester.pumpAndSettle();
 
       expect(settings.primaryColor, egcBlue);
       expect(settings.secondaryColor, egcGold);
+      expect(settings.pageBackgroundColor, const Color(0xFFF5F7FB));
+      expect(settings.interfaceSurfaceColor, Colors.white);
+      expect(settings.interfaceTextColor, const Color(0xFF17243B));
+      expect(settings.homeCarouselColor, egcDeepBlue);
       expect(settings.textScale, 1);
       expect(settings.showsFeatureImage('bible'), isTrue);
       expect(settings.featureColor('bible'), const Color(0xFF173B70));
@@ -961,6 +1149,16 @@ void main() {
         settings.featureOrder,
         HomeScreen.features.map((feature) => feature.$3).toList(),
       );
+      expect(settings.homeBlockOrder, [
+        'features-first',
+        'statistics',
+        'features-second',
+      ]);
+      expect(settings.statisticOrder, [
+        'reading-plan',
+        'app-shares',
+        'bible-reading',
+      ]);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('egc_member_session'), 'saved-member-token');
       final storedSettings =
@@ -968,6 +1166,7 @@ void main() {
       expect(storedSettings['textScale'], 1);
       expect(storedSettings['featureImages'], isEmpty);
       expect(storedSettings['featureColors'], isEmpty);
+      expect(storedSettings['homeCarouselColor'], egcDeepBlue.toARGB32());
       settings.dispose();
       expect(tester.takeException(), isNull);
     },

@@ -271,6 +271,7 @@ function RegistrationRecord({
   showTrainingStatus = false,
 }) {
   const isTraining = registration.registration_kind === "formation";
+  const canChangeStatus = isTraining ? registration.status === "pending" : true;
 
   return (
     <article className="admin-record" key={registration.id}>
@@ -347,25 +348,57 @@ function RegistrationRecord({
         )}
         <time>{formatDate(registration.created_at)}</time>
       </div>
-      {registration.status === "pending" && (
-        <div className="admin-record-actions">
-          <button
-            type="button"
-            className="admin-approve-button"
-            onClick={() => onUpdate(registration, { status: "confirmed" })}
-          >
-            Valider
-          </button>
-          <button
-            type="button"
-            className="admin-reject-button"
-            onClick={() => onUpdate(registration, { status: "rejected" })}
-          >
-            Refuser
-          </button>
-        </div>
+      {canChangeStatus && (
+        <RegistrationStatusActions registration={registration} onUpdate={onUpdate} />
       )}
     </article>
+  );
+}
+
+function RegistrationStatusActions({ registration, onUpdate }) {
+  if (registration.status === "confirmed") {
+    return (
+      <div className="admin-record-actions">
+        <button
+          type="button"
+          className="admin-reject-button"
+          onClick={() => onUpdate(registration, { status: "rejected" })}
+        >
+          Refuser
+        </button>
+      </div>
+    );
+  }
+  if (registration.status === "rejected") {
+    return (
+      <div className="admin-record-actions">
+        <button
+          type="button"
+          className="admin-approve-button"
+          onClick={() => onUpdate(registration, { status: "confirmed" })}
+        >
+          Valider
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="admin-record-actions">
+      <button
+        type="button"
+        className="admin-approve-button"
+        onClick={() => onUpdate(registration, { status: "confirmed" })}
+      >
+        Valider
+      </button>
+      <button
+        type="button"
+        className="admin-reject-button"
+        onClick={() => onUpdate(registration, { status: "rejected" })}
+      >
+        Refuser
+      </button>
+    </div>
   );
 }
 
@@ -579,7 +612,7 @@ export default function AdminDashboard({ onBack }) {
       if (selectedSection === "registrations" && statusFilter !== "all") {
         params.set("status", statusFilter);
       }
-      if (["members", "servants", "training"].includes(selectedSection)) {
+      if (["servants", "training"].includes(selectedSection)) {
         params.set("status", "confirmed");
       }
       if (selectedSection === "registrations" && churchStatusFilter !== "all") {
@@ -866,8 +899,6 @@ export default function AdminDashboard({ onBack }) {
     }
   };
 
-  const updateRegistration = (registration, status) =>
-    updateRegistrationProfile(registration, { status });
   const updateTestimonyStatus = async (testimony, published) => {
     setError("");
     setNotice("");
@@ -1001,7 +1032,7 @@ export default function AdminDashboard({ onBack }) {
   }[section];
   const renderDirectorySection = (directory) => {
     const headings = {
-      members: ["Membres actifs", "Liste des adhésions validées."],
+      members: ["Membres", "Gérez les accès des membres, y compris les validations et refus réversibles."],
       servants: ["Serviteurs", "Membres actifs ayant une fonction dans l’église."],
       training: ["Personnes en formation", "Le résultat est indépendant de la validation de l’inscription."],
     };
@@ -1057,7 +1088,7 @@ export default function AdminDashboard({ onBack }) {
               ? "Aucun serviteur pour cette fonction."
               : directory === "training"
                 ? "Aucune personne en formation pour ce résultat."
-                : "Aucun membre actif pour le moment."}
+                : "Aucun membre pour le moment."}
           </p>
         ) : (
           <div className="admin-record-list">
@@ -1607,24 +1638,10 @@ export default function AdminDashboard({ onBack }) {
                     </p>
                     <time>{formatDate(registration.created_at)}</time>
                   </div>
-                  {registration.status === "pending" && (
-                    <div className="admin-record-actions">
-                      <button
-                        type="button"
-                        className="admin-approve-button"
-                        onClick={() => updateRegistration(registration, "confirmed")}
-                      >
-                        Valider
-                      </button>
-                      <button
-                        type="button"
-                        className="admin-reject-button"
-                        onClick={() => updateRegistration(registration, "rejected")}
-                      >
-                        Refuser
-                      </button>
-                    </div>
-                  )}
+                  <RegistrationStatusActions
+                    registration={registration}
+                    onUpdate={(record, changes) => updateRegistrationProfile(record, changes)}
+                  />
                 </article>
               ))}
             </div>
