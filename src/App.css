@@ -6248,35 +6248,6 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
   gap: 16px;
 }
 
-.admin-return-button {
-  display: inline-flex;
-  min-height: 36px;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 7px 11px;
-  border: 1px solid #d5e2f5;
-  border-radius: 11px;
-  background: #ffffff;
-  color: #1d4ed8;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 750;
-  cursor: pointer;
-}
-
-.admin-return-button:hover {
-  border-color: #2563eb;
-  background: #f3f7ff;
-}
-
-.admin-login-return {
-  position: absolute;
-  top: 20px;
-  left: 20px;
-}
-
 .admin-breadcrumb,
 .admin-profile {
   display: flex;
@@ -6962,7 +6933,7 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
   line-height: 1.1;
 }
 
-.app-web .admin-donut-center span {
+.app-web .admin-donut-center > span {
   max-width: 90%;
   margin-top: 4px;
   color: #64748b;
@@ -7382,12 +7353,6 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
     gap: 8px;
   }
 
-  .admin-return-button {
-    min-height: 34px;
-    padding: 6px 9px;
-    font-size: 11px;
-  }
-
   .admin-page {
     padding: 23px 17px 32px;
   }
@@ -7637,7 +7602,6 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
   color: #a5a9bc;
 }
 
-.app-web .admin-shell.is-dark .admin-return-button,
 .app-web .admin-shell.is-dark .admin-mobile-menu-toggle {
   border-color: #3a3d4d;
   background: #20232e;
@@ -7669,6 +7633,22 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
 
 .app-web .admin-shell .admin-profile {
   position: relative;
+}
+
+.app-web .admin-shell .admin-profile-photo-button {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.app-web .admin-shell .admin-profile-photo-button:focus-visible {
+  outline: 3px solid var(--app-primary);
+  outline-offset: 3px;
 }
 
 .app-web .admin-shell .admin-account-trigger {
@@ -7802,6 +7782,75 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
   color: #b42318;
   font-size: 11px;
   line-height: 1.45;
+}
+
+.app-web .admin-shell .admin-photo-preview-backdrop {
+  position: fixed;
+  z-index: 2000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(8, 10, 17, 0.84);
+  backdrop-filter: blur(5px);
+}
+
+.app-web .admin-shell .admin-photo-preview {
+  position: relative;
+  display: grid;
+  width: min(440px, 100%);
+  justify-items: center;
+  gap: 18px;
+  padding: 38px 24px 24px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 20px;
+  background: #171923;
+  color: #fff;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
+}
+
+.app-web .admin-shell .admin-photo-preview > img {
+  display: block;
+  width: min(320px, 70vw);
+  aspect-ratio: 1;
+  border: 3px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  background: #26283a;
+  object-fit: cover;
+  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.35);
+}
+
+.app-web .admin-shell .admin-photo-preview > strong {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: #f0f1f8;
+  font-size: 13px;
+  text-align: center;
+}
+
+.app-web .admin-shell .admin-photo-preview-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  cursor: pointer;
+}
+
+.app-web .admin-shell .admin-photo-preview-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.app-web .admin-shell .admin-photo-preview-close:focus-visible {
+  outline: 3px solid #a69bff;
+  outline-offset: 3px;
 }
 
 .app-web .admin-shell.is-dark .admin-account-error {
@@ -7963,6 +8012,42 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
   font: inherit;
 }
 
+.app-web .admin-shell .admin-password-field {
+  position: relative;
+  display: block;
+}
+
+.app-web .admin-shell .admin-password-field input {
+  padding-right: 44px;
+}
+
+.app-web .admin-shell .admin-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--app-muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.app-web .admin-shell .admin-password-toggle:hover {
+  background: var(--app-bg);
+  color: var(--app-primary);
+}
+
+.app-web .admin-shell .admin-password-toggle:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
+}
+
 .app-web .admin-shell .admin-settings-form .admin-primary-button {
   display: inline-flex;
   min-height: 42px;
@@ -8074,6 +8159,19 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
 
   .app-web .admin-shell .admin-settings-form {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-web .admin-shell .admin-photo-preview-backdrop {
+    padding: 16px;
+  }
+
+  .app-web .admin-shell .admin-photo-preview {
+    width: min(360px, 100%);
+    padding: 42px 18px 20px;
+  }
+
+  .app-web .admin-shell .admin-photo-preview > img {
+    width: min(280px, 72vw);
   }
 }
 

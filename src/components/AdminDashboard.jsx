@@ -6,10 +6,11 @@ import {
   CheckCircle2,
   CalendarDays,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   ClipboardList,
   Clock3,
+  Eye,
+  EyeOff,
   FileText,
   GraduationCap,
   Heart,
@@ -618,9 +619,12 @@ function AdminAccountMenu({ email, onLogout }) {
   const avatarKey = getAdminAvatarKey(email);
   const [isOpen, setIsOpen] = useState(false);
   const [profilePhoto, setProfilePhoto] = useState(() => readAdminAvatar(avatarKey));
+  const [isPhotoPreviewOpen, setIsPhotoPreviewOpen] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const menuRef = useRef(null);
   const triggerRef = useRef(null);
+  const photoButtonRef = useRef(null);
+  const photoPreviewCloseRef = useRef(null);
   const fileInputRef = useRef(null);
 
   useEffect(() => {
@@ -642,6 +646,20 @@ function AdminAccountMenu({ email, onLogout }) {
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isPhotoPreviewOpen) return undefined;
+    photoPreviewCloseRef.current?.focus();
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") {
+        setIsPhotoPreviewOpen(false);
+        photoButtonRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [isPhotoPreviewOpen]);
 
   const selectProfilePhoto = async (event) => {
     const file = event.target.files?.[0];
@@ -703,6 +721,28 @@ function AdminAccountMenu({ email, onLogout }) {
     <div className="admin-profile" ref={menuRef}>
       <button
         type="button"
+        className="admin-profile-photo-button"
+        ref={photoButtonRef}
+        aria-label={profilePhoto
+          ? `Afficher en grand la photo de profil de ${email}`
+          : "Ajouter une photo de profil"}
+        onClick={() => {
+          if (profilePhoto) {
+            setIsOpen(false);
+            setIsPhotoPreviewOpen(true);
+          } else {
+            setIsOpen(true);
+          }
+        }}
+      >
+        <span className="admin-profile-avatar" aria-hidden="true">
+          {profilePhoto
+            ? <img src={profilePhoto} alt="" />
+            : <UserRound size={18} aria-hidden="true" />}
+        </span>
+      </button>
+      <button
+        type="button"
         className="admin-account-trigger"
         ref={triggerRef}
         aria-expanded={isOpen}
@@ -710,11 +750,6 @@ function AdminAccountMenu({ email, onLogout }) {
         aria-label={`Ouvrir le compte de ${email}`}
         onClick={() => setIsOpen((open) => !open)}
       >
-        <span className="admin-profile-avatar" aria-hidden="true">
-          {profilePhoto
-            ? <img src={profilePhoto} alt="" />
-            : <UserRound size={18} aria-hidden="true" />}
-        </span>
         <span className="admin-profile-email">{email}</span>
         <ChevronDown className="admin-account-chevron" size={15} aria-hidden="true" />
       </button>
@@ -757,6 +792,46 @@ function AdminAccountMenu({ email, onLogout }) {
           </button>
         </div>
       )}
+      {isPhotoPreviewOpen && profilePhoto && (
+        <div
+          className="admin-photo-preview-backdrop"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setIsPhotoPreviewOpen(false);
+              photoButtonRef.current?.focus();
+            }
+          }}
+        >
+          <div
+            className="admin-photo-preview"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Photo de profil de ${email}`}
+            onKeyDown={(event) => {
+              if (event.key === "Tab") {
+                event.preventDefault();
+                photoPreviewCloseRef.current?.focus();
+              }
+            }}
+          >
+            <button
+              type="button"
+              className="admin-photo-preview-close"
+              ref={photoPreviewCloseRef}
+              aria-label="Fermer l’aperçu de la photo"
+              onClick={() => {
+                setIsPhotoPreviewOpen(false);
+                photoButtonRef.current?.focus();
+              }}
+            >
+              <X size={19} aria-hidden="true" />
+            </button>
+            <img src={profilePhoto} alt={`Photo de profil de ${email}`} />
+            <strong>{email}</strong>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -765,6 +840,7 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
   const [administrators, setAdministrators] = useState([]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -822,6 +898,7 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
       if (!response.ok) throw new Error(data.message || "Impossible de créer ce compte.");
       setEmail("");
       setPassword("");
+      setIsPasswordVisible(false);
       setNotice(`Le compte ${data.administrator.email} a été créé.`);
       await loadAdministrators();
     } catch (requestError) {
@@ -854,15 +931,30 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
         </label>
         <label>
           <span>Mot de passe (14 caractères minimum)</span>
-          <input
-            type="password"
-            autoComplete="new-password"
-            minLength={14}
-            maxLength={128}
-            required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
+          <span className="admin-password-field">
+            <input
+              id="new-admin-password"
+              type={isPasswordVisible ? "text" : "password"}
+              autoComplete="new-password"
+              minLength={14}
+              maxLength={128}
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+            <button
+              type="button"
+              className="admin-password-toggle"
+              aria-label={isPasswordVisible ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+              aria-controls="new-admin-password"
+              aria-pressed={isPasswordVisible}
+              onClick={() => setIsPasswordVisible((visible) => !visible)}
+            >
+              {isPasswordVisible
+                ? <EyeOff size={17} aria-hidden="true" />
+                : <Eye size={17} aria-hidden="true" />}
+            </button>
+          </span>
         </label>
         <button type="submit" className="admin-primary-button" disabled={submitting}>
           <UserPlus size={16} aria-hidden="true" />
@@ -899,7 +991,7 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
   );
 }
 
-function LoginForm({ onLogin, onBack }) {
+function LoginForm({ onLogin }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -931,16 +1023,6 @@ function LoginForm({ onLogin, onBack }) {
 
   return (
     <main className="admin-login-page">
-      {onBack && (
-        <button
-          type="button"
-          className="admin-return-button admin-login-return"
-          onClick={onBack}
-        >
-          <ChevronLeft size={17} aria-hidden="true" />
-          <span>Retour</span>
-        </button>
-      )}
       <form className="admin-login-card" onSubmit={submit}>
         <span className="admin-kicker">ESPACE SÉCURISÉ</span>
         <h1>Administration EGC</h1>
@@ -972,7 +1054,7 @@ function LoginForm({ onLogin, onBack }) {
   );
 }
 
-export default function AdminDashboard({ onBack }) {
+export default function AdminDashboard() {
   const [session, setSession] = useState(() => readCache(ADMIN_SESSION_KEY));
   const sessionTokenRef = useRef(session?.token ?? null);
   const [isDarkMode, setIsDarkMode] = useState(readAdminThemePreference);
@@ -1754,7 +1836,7 @@ export default function AdminDashboard({ onBack }) {
   };
 
   if (!session) {
-    return <LoginForm onLogin={handleLogin} onBack={onBack} />;
+    return <LoginForm onLogin={handleLogin} />;
   }
 
   const registrationCounts = summary.registrations ?? {};
@@ -2203,16 +2285,6 @@ export default function AdminDashboard({ onBack }) {
       <main className="admin-workspace">
         <header className="admin-topbar">
           <div className="admin-topbar-leading">
-            {onBack && (
-              <button
-                type="button"
-                className="admin-return-button"
-                onClick={onBack}
-              >
-                <ChevronLeft size={17} aria-hidden="true" />
-                <span>Retour</span>
-              </button>
-            )}
             <button
               type="button"
               className="admin-mobile-menu-toggle"

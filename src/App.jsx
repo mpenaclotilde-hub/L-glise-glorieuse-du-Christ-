@@ -491,7 +491,7 @@ function NativeHomeInsightsRow({
   );
 }
 
-function OnlineAdmin({ onBack }) {
+function OnlineAdmin() {
   const { isOnline, isReady } = useNetworkStatus();
 
   if (!AdminDashboard) {
@@ -511,7 +511,7 @@ function OnlineAdmin({ onBack }) {
     );
   }
 
-  return <AdminDashboard onBack={onBack} />;
+  return <AdminDashboard />;
 }
 
 function AnnouncementDetails({ announcement, dark, onClose, onRegister }) {
@@ -2732,7 +2732,7 @@ useEffect(() => {
             path="/admin"
             element={
               isRailwayWeb
-                ? <OnlineAdmin onBack={handleWebBack} />
+                ? <OnlineAdmin />
                 : <Navigate to="/" replace />
             }
           />
