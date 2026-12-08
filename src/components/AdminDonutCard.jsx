@@ -1,3 +1,5 @@
+import AnimatedNumber from "./AnimatedNumber.jsx";
+
 const METRIC_CLASSES = {
   "is-pending": "admin-donut-metric-pending",
   "is-confirmed": "admin-donut-metric-confirmed",
@@ -35,7 +37,7 @@ export default function AdminDonutCard({
           aria-label={`${title} : ${percentage} %, ${safeValue} sur ${safeTotal}`}
         >
           <div className="admin-donut-center">
-            <strong>{percentage}%</strong>
+            <strong><AnimatedNumber value={percentage} />%</strong>
             <span>{centerLabel}</span>
           </div>
         </div>
@@ -44,7 +46,7 @@ export default function AdminDonutCard({
             <li key={metric.label}>
               <span className={`admin-donut-marker ${METRIC_CLASSES[metric.className] || "admin-donut-metric-role"}`} />
               <span>{metric.label}</span>
-              <strong>{metric.value}</strong>
+              <strong><AnimatedNumber value={metric.value} /></strong>
             </li>
           ))}
         </ul>

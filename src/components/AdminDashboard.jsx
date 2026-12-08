@@ -10,6 +10,7 @@ import {
   FileText,
   GraduationCap,
   Heart,
+  LayoutDashboard,
   Mic,
   LogOut,
   Menu,
@@ -23,6 +24,7 @@ import {
 } from "lucide-react";
 import AdminAnnouncements from "./AdminAnnouncements.jsx";
 import AdminDonutCard from "./AdminDonutCard.jsx";
+import AnimatedNumber from "./AnimatedNumber.jsx";
 import adminLogo from "../assets/logoNew-transparent.png";
 import { API_URL } from "../services/apiConfig.js";
 
@@ -548,7 +550,7 @@ function StatusOverviewCard({ eyebrow, title, icon, metrics, maxValue }) {
             <div className="admin-curve-legend-item" key={metric.label}>
               <span className={`admin-curve-legend-mark ${metric.className || "is-role"}`} />
               <span>{metric.label}</span>
-              <strong>{metric.value}</strong>
+              <strong><AnimatedNumber value={metric.value} /></strong>
             </div>
           ))}
         </div>
@@ -633,7 +635,7 @@ function LoginForm({ onLogin, onBack }) {
 export default function AdminDashboard({ onBack }) {
   const [session, setSession] = useState(() => readCache(ADMIN_SESSION_KEY));
   const sessionTokenRef = useRef(session?.token ?? null);
-  const [section, setSection] = useState("registrations");
+  const [section, setSection] = useState("overview");
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [registrations, setRegistrations] = useState([]);
   const [donations, setDonations] = useState([]);
@@ -642,6 +644,7 @@ export default function AdminDashboard({ onBack }) {
   const [prayerSummary, setPrayerSummary] = useState({});
   const [testimonies, setTestimonies] = useState([]);
   const [summary, setSummary] = useState({ registrations: {}, donations: {} });
+  const [overviewStats, setOverviewStats] = useState(null);
   const [registrationPagination, setRegistrationPagination] = useState(null);
   const [donationPagination, setDonationPagination] = useState(null);
   const [registrationPage, setRegistrationPage] = useState(1);
@@ -671,6 +674,7 @@ export default function AdminDashboard({ onBack }) {
     setPrayers([]);
     setPrayerSummary({});
     setTestimonies([]);
+    setOverviewStats(null);
     setSummary({
       registrations: {},
       memberships: {},
@@ -884,6 +888,133 @@ export default function AdminDashboard({ onBack }) {
     }
   }, [expireSession]);
 
+  const loadOverview = useCallback(async (token, signal) => {
+    try {
+      const paths = [
+        "/api/admin/registrations?page=1&limit=1",
+        "/api/admin/prayers?page=1&limit=1",
+        "/api/admin/visit-plans?page=1&limit=1",
+        "/api/admin/testimonies",
+        "/api/admin/annonces",
+      ];
+      const responses = await Promise.all(paths.map((path) => fetch(`${API}${path}`, {
+        signal,
+        headers: { Authorization: `Bearer ${token}` },
+      })));
+
+      if (sessionTokenRef.current !== token) return;
+      if (responses.some((response) => response.status === 401)) {
+        expireSession();
+        return;
+      }
+
+      const payloads = await Promise.all(responses.map(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || "Chargement impossible.");
+        return data;
+      }));
+      if (sessionTokenRef.current !== token) return;
+
+      const [registrationData, prayerData, visitData, testimonyData, announcementData] = payloads;
+      const registrationCounts = registrationData.summary.registrations ?? {};
+      const membershipCounts = registrationData.summary.memberships ?? {};
+      const donationCounts = registrationData.summary.donations ?? {};
+      const trainingCounts = registrationData.summary.training ?? {};
+      const prayerCounts = prayerData.summary ?? {};
+      const testimonies = testimonyData.testimonies ?? [];
+      const announcements = announcementData ?? [];
+      const total = (counts) => Object.values(counts)
+        .reduce((sum, count) => sum + Number(count || 0), 0);
+
+      setSummary(registrationData.summary);
+      setPrayerSummary(prayerCounts);
+      setTestimonies(testimonies);
+      setOverviewStats([
+        {
+          key: "registrations",
+          title: "Inscriptions",
+          value: total(registrationCounts),
+          detail: `${registrationCounts.pending ?? 0} à examiner`,
+          icon: ClipboardList,
+        },
+        {
+          key: "members",
+          title: "Membres",
+          value: total(membershipCounts),
+          detail: `${membershipCounts.confirmed ?? 0} validés`,
+          icon: Users,
+        },
+        {
+          key: "servants",
+          title: "Serviteurs",
+          value: registrationData.summary.servants?.total ?? 0,
+          detail: `${Object.keys(registrationData.summary.servants?.roles ?? {}).length} fonctions`,
+          icon: UserRound,
+        },
+        {
+          key: "training",
+          title: "Formations",
+          value: total(trainingCounts),
+          detail: `${trainingCounts.in_progress ?? 0} en cours`,
+          icon: GraduationCap,
+        },
+        {
+          key: "donations",
+          title: "Dons",
+          value: donationCounts.total ?? total(donationCounts),
+          detail: `${donationCounts.pending_provider ?? 0} en attente`,
+          icon: Wallet,
+        },
+        {
+          key: "visits",
+          title: "Visites prévues",
+          value: visitData.pagination?.total ?? 0,
+          detail: "demandes reçues",
+          icon: CalendarDays,
+        },
+        {
+          key: "prayers",
+          title: "Demandes de prière",
+          value: total(prayerCounts),
+          detail: `${prayerCounts.pending ?? 0} à traiter`,
+          icon: Heart,
+        },
+        {
+          key: "testimonies",
+          title: "Témoignages",
+          value: testimonies.length,
+          detail: `${testimonies.filter((testimony) => !testimony.published).length} à examiner`,
+          icon: Mic,
+        },
+        {
+          key: "announcements",
+          title: "Annonces",
+          value: announcements.length,
+          detail: `${announcements.filter((announcement) => announcement.published).length} publiées`,
+          icon: Megaphone,
+        },
+      ]);
+    } catch (requestError) {
+      if (signal?.aborted || sessionTokenRef.current !== token) return;
+      console.error("Admin overview load failed:", requestError);
+      setError(requestError.message || "Impossible de charger la vue d’ensemble.");
+    } finally {
+      if (!signal?.aborted && sessionTokenRef.current === token) setLoading(false);
+    }
+  }, [expireSession]);
+
+  useEffect(() => {
+    if (!session || section !== "overview") return undefined;
+    const controller = new AbortController();
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) {
+        setLoading(true);
+        loadOverview(session.token, controller.signal);
+      }
+    });
+    return () => controller.abort();
+  }, [session, section, loadOverview]);
+
   const updatePrayerStatus = async (prayer, status) => {
     setError("");
     setNotice("");
@@ -993,7 +1124,7 @@ export default function AdminDashboard({ onBack }) {
   const handleLogin = (token, admin) => {
     setLoading(true);
     setError("");
-    setSection("registrations");
+    setSection("overview");
     setRegistrationPage(1);
     sessionTokenRef.current = token;
     const nextSession = { token, admin };
@@ -1203,7 +1334,10 @@ export default function AdminDashboard({ onBack }) {
     setError("");
     setNotice("");
     if (nextSection === section) {
-      if (REGISTRATION_SECTIONS.includes(nextSection)) {
+      if (nextSection === "overview") {
+        setLoading(true);
+        loadOverview(session.token);
+      } else if (REGISTRATION_SECTIONS.includes(nextSection)) {
         setLoading(true);
         loadData(session.token, nextSection, registrationPage);
       } else if (nextSection === "donations") {
@@ -1223,7 +1357,9 @@ export default function AdminDashboard({ onBack }) {
     }
 
     setSection(nextSection);
-    if (REGISTRATION_SECTIONS.includes(nextSection)) {
+    if (nextSection === "overview") {
+      setLoading(true);
+    } else if (REGISTRATION_SECTIONS.includes(nextSection)) {
       setLoading(true);
       setRegistrationPage(1);
     } else if (nextSection === "donations") {
@@ -1307,6 +1443,7 @@ export default function AdminDashboard({ onBack }) {
     { label: "En cours", value: donationCounts.pending ?? 0, className: "is-role" },
   ];
   const sectionCopy = {
+    overview: ["Vue d’ensemble", "Un aperçu des statistiques et de l’activité de chaque section."],
     registrations: ["Inscriptions", "Consultez et traitez les demandes d’adhésion et de formation."],
     members: ["Membres", "Retrouvez les adhésions et mettez à jour les informations des membres."],
     servants: ["Serviteurs", "Consultez les serviteurs et filtrez-les selon leur fonction."],
@@ -1411,7 +1548,7 @@ export default function AdminDashboard({ onBack }) {
               {baptismMetrics.map((metric) => (
                 <article className={`admin-member-baptism-card ${metric.className}`} key={metric.label}>
                   <span>{metric.label}</span>
-                  <strong>{metric.value}</strong>
+                  <strong><AnimatedNumber value={metric.value} /></strong>
                   <small>
                     {baptismTotal > 0
                       ? `${Math.round((metric.value / baptismTotal) * 100)} % des dossiers`
@@ -1564,6 +1701,14 @@ export default function AdminDashboard({ onBack }) {
 
         <span className="admin-nav-label">GESTION DE L’ÉGLISE</span>
         <nav className="admin-tabs" aria-label="Sections d’administration">
+        <button
+          type="button"
+          className={section === "overview" ? "is-active" : ""}
+          onClick={() => selectSection("overview")}
+        >
+          <LayoutDashboard size={17} aria-hidden="true" />
+          <span>Vue d’ensemble</span>
+        </button>
           <button
             type="button"
             className={section === "registrations" ? "is-active" : ""}
@@ -1571,7 +1716,7 @@ export default function AdminDashboard({ onBack }) {
           >
             <ClipboardList size={17} aria-hidden="true" />
             <span>Inscriptions</span>
-            {pendingCount > 0 && <span className="admin-nav-count">{pendingCount}</span>}
+            {pendingCount > 0 && <span className="admin-nav-count"><AnimatedNumber value={pendingCount} /></span>}
           </button>
           <button
             type="button"
@@ -1620,7 +1765,7 @@ export default function AdminDashboard({ onBack }) {
           >
             <Heart size={17} aria-hidden="true" />
             <span>Demandes de prière</span>
-            {pendingPrayerCount > 0 && <span className="admin-nav-count">{pendingPrayerCount}</span>}
+            {pendingPrayerCount > 0 && <span className="admin-nav-count"><AnimatedNumber value={pendingPrayerCount} /></span>}
           </button>
           <button
             type="button"
@@ -1629,7 +1774,7 @@ export default function AdminDashboard({ onBack }) {
           >
             <Mic size={17} aria-hidden="true" />
             <span>Témoignages</span>
-            {pendingTestimonyCount > 0 && <span className="admin-nav-count">{pendingTestimonyCount}</span>}
+            {pendingTestimonyCount > 0 && <span className="admin-nav-count"><AnimatedNumber value={pendingTestimonyCount} /></span>}
           </button>
           <button
             type="button"
@@ -1703,6 +1848,9 @@ export default function AdminDashboard({ onBack }) {
         </header>
 
         <div className="admin-page">
+          <div className={`admin-loading-bar${loading ? " is-active" : ""}`} aria-hidden="true">
+            <span />
+          </div>
           <header className="admin-header">
             <div>
               <span className="admin-kicker">VOTRE ESPACE DE PILOTAGE</span>
@@ -1712,7 +1860,7 @@ export default function AdminDashboard({ onBack }) {
             {section !== "announcements" && (
               <button
                 type="button"
-                className="admin-refresh"
+                className={`admin-refresh${loading ? " is-loading" : ""}`}
                 onClick={() => {
                   setLoading(true);
                   setError("");
@@ -1722,6 +1870,8 @@ export default function AdminDashboard({ onBack }) {
                     loadVisitPlans(session.token, visitPage);
                   } else if (section === "prayers") {
                     loadPrayers(session.token, prayerPage);
+                  } else if (section === "overview") {
+                    loadOverview(session.token);
                   } else {
                     loadData(
                       session.token,
@@ -1738,23 +1888,63 @@ export default function AdminDashboard({ onBack }) {
             )}
           </header>
 
+          {section === "overview" && (
+            <section className="admin-overview-stat-grid" aria-label="Statistiques de l’administration">
+              {overviewStats
+                ? overviewStats.map((stat, index) => {
+                  const Icon = stat.icon;
+                  return (
+                    <button
+                      type="button"
+                      className="admin-overview-stat"
+                      key={stat.key}
+                      style={{ "--card-index": index }}
+                      onClick={() => selectSection(stat.key)}
+                    >
+                      <span className="admin-overview-stat-icon">
+                        <Icon size={18} aria-hidden="true" />
+                      </span>
+                      <span className="admin-overview-stat-copy">
+                        <span>{stat.title}</span>
+                        <strong><AnimatedNumber value={stat.value} delay={(index % 5) * 70} /></strong>
+                        <small>{stat.detail}</small>
+                      </span>
+                      <ChevronRight className="admin-overview-stat-arrow" size={16} aria-hidden="true" />
+                    </button>
+                  );
+                })
+                : loading
+                  ? Array.from({ length: 9 }, (_, index) => (
+                    <div className="admin-overview-stat is-loading" key={`overview-loading-${index}`} aria-hidden="true">
+                      <span className="admin-overview-stat-icon" />
+                      <span className="admin-overview-stat-copy">
+                        <span />
+                        <strong />
+                        <small />
+                      </span>
+                    </div>
+                  ))
+                  : <p className="admin-empty">Les statistiques ne sont pas disponibles. Actualisez pour réessayer.</p>}
+            </section>
+          )}
+
           {section === "registrations" && (
             <>
               <section className="admin-summary" aria-label="Résumé des inscriptions">
                 <article>
                   <span className="admin-summary-icon"><Users size={17} aria-hidden="true" /></span>
                   <span>Total des inscriptions</span>
-                  <strong>{totalRegistrationCount}</strong>
+                  <strong><AnimatedNumber value={totalRegistrationCount} /></strong>
                 </article>
                 <article>
                   <span className="admin-summary-icon is-pending"><Clock3 size={17} aria-hidden="true" /></span>
                   <span>À examiner</span>
-                  <strong>{pendingCount}</strong>
+                  <strong><AnimatedNumber value={pendingCount} /></strong>
                 </article>
                 <article>
                   <span className="admin-summary-icon is-confirmed"><CheckCircle2 size={17} aria-hidden="true" /></span>
                   <span>Inscriptions validées</span>
-                  <strong>{confirmedCount}</strong>
+                  <strong><AnimatedNumber value={confirmedCount} /></strong>
                 </article>
               </section>
 
@@ -1784,17 +1974,17 @@ export default function AdminDashboard({ onBack }) {
                 <article>
                   <span className="admin-summary-icon"><Users size={17} aria-hidden="true" /></span>
                   <span>Total des adhésions</span>
-                  <strong>{memberCount}</strong>
+                  <strong><AnimatedNumber value={memberCount} /></strong>
                 </article>
                 <article>
                   <span className="admin-summary-icon is-confirmed"><CheckCircle2 size={17} aria-hidden="true" /></span>
                   <span>Membres validés</span>
-                  <strong>{membershipCounts.confirmed ?? 0}</strong>
+                  <strong><AnimatedNumber value={membershipCounts.confirmed ?? 0} /></strong>
                 </article>
                 <article>
                   <span className="admin-summary-icon is-pending"><Clock3 size={17} aria-hidden="true" /></span>
                   <span>En attente</span>
-                  <strong>{membershipCounts.pending ?? 0}</strong>
+                  <strong><AnimatedNumber value={membershipCounts.pending ?? 0} /></strong>
                 </article>
               </section>
               <section className="admin-overview-grid" aria-label="État des adhésions">
@@ -1823,12 +2013,12 @@ export default function AdminDashboard({ onBack }) {
                 <article>
                   <span className="admin-summary-icon"><UserRound size={17} aria-hidden="true" /></span>
                   <span>Serviteurs avec une fonction</span>
-                  <strong>{servantCount}</strong>
+                  <strong><AnimatedNumber value={servantCount} /></strong>
                 </article>
                 <article>
                   <span className="admin-summary-icon is-confirmed"><ShieldCheck size={17} aria-hidden="true" /></span>
                   <span>Fonctions représentées</span>
-                  <strong>{roleMetrics.length}</strong>
+                  <strong><AnimatedNumber value={roleMetrics.length} /></strong>
                 </article>
               </section>
               <section className="admin-overview-grid" aria-label="Répartition par fonction">
@@ -1873,7 +2063,7 @@ export default function AdminDashboard({ onBack }) {
                           : <GraduationCap size={17} aria-hidden="true" />}
                     </span>
                     <span>{metric.label}</span>
-                    <strong>{metric.value}</strong>
+                    <strong><AnimatedNumber value={metric.value} /></strong>
                   </article>
                 ))}
               </section>
@@ -1910,7 +2100,7 @@ export default function AdminDashboard({ onBack }) {
                           : <Wallet size={17} aria-hidden="true" />}
                     </span>
                     <span>{metric.label}</span>
-                    <strong>{metric.value}</strong>
+                    <strong><AnimatedNumber value={metric.value} /></strong>
                   </article>
                 ))}
               </section>
