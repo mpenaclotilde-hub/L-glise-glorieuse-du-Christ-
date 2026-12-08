@@ -18,13 +18,13 @@ import {
   Mic,
   LogOut,
   Menu,
-  MessageCircle,
   Megaphone,
   Moon,
   RefreshCw,
   Settings,
   ShieldCheck,
   Sun,
+  Trash2,
   UserPlus,
   Users,
   UserRound,
@@ -34,7 +34,8 @@ import {
 import AdminAnnouncements from "./AdminAnnouncements.jsx";
 import AdminDonutCard from "./AdminDonutCard.jsx";
 import AnimatedNumber from "./AnimatedNumber.jsx";
-import adminLogo from "../assets/logoNew-transparent.png";
+import adminDarkLogo from "../assets/logoNew-transparent.png";
+import adminLightLogo from "../assets/egc-theme-light-logo.png";
 import { API_URL } from "../services/apiConfig.js";
 
 const API = API_URL;
@@ -81,15 +82,26 @@ function getAdminPermissions(admin) {
     : [];
 }
 
-function getAdminWhatsAppUrl({ email, password, permissions }) {
-  const message = [
-    "Votre compte administrateur EGC a été créé.",
-    `Adresse e-mail : ${email}`,
-    `Mot de passe : ${password}`,
-    `Onglet(s) autorisé(s) : ${permissions.join(", ")}`,
-    `Connexion : ${window.location.origin}/admin`,
-  ].join("\n");
-  return `https://wa.me/?text=${encodeURIComponent(message)}`;
+function generateTemporaryAdminPassword(length = 20) {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%_-+";
+  const byteLimit = Math.floor(256 / alphabet.length) * alphabet.length;
+  let password = "";
+
+  if (!globalThis.crypto?.getRandomValues) {
+    throw new Error("La génération sécurisée n’est pas disponible dans ce navigateur.");
+  }
+
+  while (password.length < length) {
+    const bytes = globalThis.crypto.getRandomValues(
+      new Uint8Array((length - password.length) * 2),
+    );
+    for (const byte of bytes) {
+      if (byte >= byteLimit) continue;
+      password += alphabet[byte % alphabet.length];
+      if (password.length === length) break;
+    }
+  }
+  return password;
 }
 
 function readCache(key, fallback = null) {
@@ -873,14 +885,26 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [newAdminPermissions, setNewAdminPermissions] = useState([]);
-  const [createdAdminInvite, setCreatedAdminInvite] = useState(null);
+  const [createdAdminCredentials, setCreatedAdminCredentials] = useState(null);
   const [permissionDrafts, setPermissionDrafts] = useState({});
   const [savingPermissionsFor, setSavingPermissionsFor] = useState(null);
+  const [deletingAdministratorFor, setDeletingAdministratorFor] = useState(null);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  const generatePassword = () => {
+    setError("");
+    try {
+      setPassword(generateTemporaryAdminPassword());
+      setIsPasswordVisible(true);
+    } catch (generationError) {
+      console.error("Temporary admin password generation failed:", generationError);
+      setError(generationError.message || "Impossible de générer un mot de passe sécurisé.");
+    }
+  };
 
   const loadAdministrators = useCallback(async (signal) => {
     setLoading(true);
@@ -938,12 +962,9 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
       }
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Impossible de créer ce compte.");
-      setCreatedAdminInvite({
+      setCreatedAdminCredentials({
         email: data.administrator.email,
         password,
-        permissions: ADMIN_PERMISSION_OPTIONS
-          .filter(({ key }) => newAdminPermissions.includes(key))
-          .map(({ label }) => label),
       });
       setEmail("");
       setPassword("");
@@ -956,6 +977,43 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
       setError(requestError.message || "Impossible de créer ce compte.");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const deleteAdministrator = async (administrator) => {
+    if (!window.confirm(
+      `Supprimer définitivement le compte de ${administrator.email} ? Cette action est irréversible.`,
+    )) return;
+
+    setDeletingAdministratorFor(administrator.id);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API}/api/admin/administrators/${administrator.id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (response.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Impossible de supprimer ce compte.");
+      setAdministrators((current) => current.filter((item) => item.id !== administrator.id));
+      setCreatedAdminCredentials((current) => (
+        current?.email.toLowerCase() === administrator.email.toLowerCase() ? null : current
+      ));
+      setPermissionDrafts((current) => {
+        const next = { ...current };
+        delete next[administrator.id];
+        return next;
+      });
+      setNotice(`Le compte ${administrator.email} a été supprimé.`);
+    } catch (requestError) {
+      console.error("Admin account deletion failed:", requestError);
+      setError(requestError.message || "Impossible de supprimer ce compte.");
+    } finally {
+      setDeletingAdministratorFor(null);
     }
   };
 
@@ -1026,8 +1084,8 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
             onChange={(event) => setEmail(event.target.value)}
           />
         </label>
-        <label>
-          <span>Mot de passe (14 caractères minimum)</span>
+        <div className="admin-settings-password-control">
+          <label htmlFor="new-admin-password">Mot de passe temporaire (14 caractères minimum)</label>
           <span className="admin-password-field">
             <input
               id="new-admin-password"
@@ -1052,7 +1110,15 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
                 : <Eye size={17} aria-hidden="true" />}
             </button>
           </span>
-        </label>
+          <button
+            type="button"
+            className="admin-password-generate"
+            onClick={generatePassword}
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            Générer un mot de passe sécurisé
+          </button>
+        </div>
         <fieldset className="admin-permission-fieldset">
           <legend>Fonction du compte : onglets autorisés (1 ou 2)</legend>
           <div className="admin-permission-grid">
@@ -1084,6 +1150,22 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
       </p>
       {error && <p className="admin-error" role="alert">{error}</p>}
       {notice && <p className="admin-notice" role="status">{notice}</p>}
+      {createdAdminCredentials && (
+        <div className="admin-generated-password" role="status">
+          <p>
+            Mot de passe temporaire pour <strong>{createdAdminCredentials.email}</strong>.
+            Transmettez-le directement à l’administrateur : il devra le modifier dès sa première connexion.
+          </p>
+          <code>{createdAdminCredentials.password}</code>
+          <button
+            type="button"
+            className="admin-secondary-button"
+            onClick={() => setCreatedAdminCredentials(null)}
+          >
+            Effacer le mot de passe temporaire
+          </button>
+        </div>
+      )}
       <div className="admin-settings-list">
         <h3>Comptes administrateurs</h3>
         <p>Gérez les accès depuis chaque compte : aucun onglet sélectionné désactive l’accès, et réattribuer un ou deux onglets le réactive.</p>
@@ -1107,32 +1189,6 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
                         : `${administrator.permissions.length} onglet(s) attribué(s)`}
                 </small>
               </span>
-              {createdAdminInvite?.email.toLowerCase() === administrator.email.toLowerCase() && (
-                <div className="admin-credential-share">
-                  <p>
-                    Le mot de passe est conservé temporairement dans cette page pour le partage.
-                    Vérifiez le destinataire : le message WhatsApp contiendra le mot de passe en clair.
-                  </p>
-                  <div className="admin-credential-share-actions">
-                    <a
-                      className="admin-secondary-button admin-whatsapp-share"
-                      href={getAdminWhatsAppUrl(createdAdminInvite)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <MessageCircle size={16} aria-hidden="true" />
-                      Partager les identifiants sur WhatsApp
-                    </a>
-                    <button
-                      type="button"
-                      className="admin-secondary-button"
-                      onClick={() => setCreatedAdminInvite(null)}
-                    >
-                      Effacer les identifiants
-                    </button>
-                  </div>
-                </div>
-              )}
               {!administrator.isOwner && (
                 <>
                   <fieldset className="admin-permission-fieldset">
@@ -1163,10 +1219,25 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
                   <button
                     type="button"
                     className="admin-secondary-button admin-permission-save"
-                    disabled={savingPermissionsFor === administrator.id}
+                    disabled={
+                      savingPermissionsFor === administrator.id ||
+                      deletingAdministratorFor === administrator.id
+                    }
                     onClick={() => saveAdministratorPermissions(administrator)}
                   >
                     {savingPermissionsFor === administrator.id ? "Enregistrement…" : "Enregistrer les accès"}
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-secondary-button admin-administrator-delete"
+                    disabled={
+                      deletingAdministratorFor === administrator.id ||
+                      savingPermissionsFor === administrator.id
+                    }
+                    onClick={() => deleteAdministrator(administrator)}
+                  >
+                    <Trash2 size={15} aria-hidden="true" />
+                    {deletingAdministratorFor === administrator.id ? "Suppression…" : "Supprimer le compte"}
                   </button>
                 </>
               )}
@@ -1235,6 +1306,132 @@ function LoginForm({ onLogin }) {
         {error && <p className="admin-error" role="alert">{error}</p>}
         <button className="admin-primary-button" disabled={loading} type="submit">
           {loading ? "Connexion…" : "Se connecter"}
+        </button>
+      </form>
+    </main>
+  );
+}
+
+function AdminPasswordChangeForm({ token, onChanged, onUnauthorized, onLogout }) {
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [isNewPasswordVisible, setIsNewPasswordVisible] = useState(false);
+  const [isConfirmPasswordVisible, setIsConfirmPasswordVisible] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setError("");
+    if (newPassword !== confirmPassword) {
+      setError("Les deux nouveaux mots de passe ne correspondent pas.");
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setError("Choisissez un mot de passe différent du mot de passe temporaire.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const response = await fetch(`${API}/api/admin/auth/change-password`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      if (response.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Impossible de modifier le mot de passe.");
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      onChanged(data.admin);
+    } catch (requestError) {
+      console.error("Required admin password change failed:", requestError);
+      setError(requestError.message || "Impossible de modifier le mot de passe.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <main className="admin-login-page">
+      <form className="admin-login-card" onSubmit={submit}>
+        <span className="admin-kicker">SÉCURISATION DU COMPTE</span>
+        <h1>Changez votre mot de passe</h1>
+        <p>Pour continuer, remplacez le mot de passe temporaire par un mot de passe personnel d’au moins 14 caractères.</p>
+        <label htmlFor="admin-current-password">Mot de passe temporaire</label>
+        <input
+          id="admin-current-password"
+          type="password"
+          autoComplete="current-password"
+          value={currentPassword}
+          onChange={(event) => setCurrentPassword(event.target.value)}
+          required
+        />
+        <label htmlFor="admin-new-password">Nouveau mot de passe</label>
+        <span className="admin-login-password-field">
+          <input
+            id="admin-new-password"
+            type={isNewPasswordVisible ? "text" : "password"}
+            autoComplete="new-password"
+            minLength={14}
+            maxLength={128}
+            value={newPassword}
+            onChange={(event) => setNewPassword(event.target.value)}
+            required
+          />
+          <button
+            type="button"
+            className="admin-login-password-toggle"
+            aria-label={isNewPasswordVisible ? "Masquer le nouveau mot de passe" : "Afficher le nouveau mot de passe"}
+            aria-controls="admin-new-password"
+            aria-pressed={isNewPasswordVisible}
+            onClick={() => setIsNewPasswordVisible((visible) => !visible)}
+          >
+            {isNewPasswordVisible
+              ? <EyeOff size={17} aria-hidden="true" />
+              : <Eye size={17} aria-hidden="true" />}
+          </button>
+        </span>
+        <label htmlFor="admin-confirm-password">Confirmer le nouveau mot de passe</label>
+        <span className="admin-login-password-field">
+          <input
+            id="admin-confirm-password"
+            type={isConfirmPasswordVisible ? "text" : "password"}
+            autoComplete="new-password"
+            minLength={14}
+            maxLength={128}
+            value={confirmPassword}
+            onChange={(event) => setConfirmPassword(event.target.value)}
+            required
+          />
+          <button
+            type="button"
+            className="admin-login-password-toggle"
+            aria-label={isConfirmPasswordVisible ? "Masquer la confirmation" : "Afficher la confirmation"}
+            aria-controls="admin-confirm-password"
+            aria-pressed={isConfirmPasswordVisible}
+            onClick={() => setIsConfirmPasswordVisible((visible) => !visible)}
+          >
+            {isConfirmPasswordVisible
+              ? <EyeOff size={17} aria-hidden="true" />
+              : <Eye size={17} aria-hidden="true" />}
+          </button>
+        </span>
+        {error && <p className="admin-error" role="alert">{error}</p>}
+        <button className="admin-primary-button" disabled={saving} type="submit">
+          {saving ? "Modification…" : "Enregistrer le mot de passe"}
+        </button>
+        <button className="admin-secondary-button" type="button" onClick={onLogout}>
+          Se déconnecter
         </button>
       </form>
     </main>
@@ -1363,7 +1560,7 @@ export default function AdminDashboard() {
           writeCache(ADMIN_SESSION_KEY, nextSession);
           return nextSession;
         });
-        setProfileState("ready");
+        setProfileState(data.admin.mustChangePassword ? "password-change" : "ready");
       } catch (requestError) {
         if (controller.signal.aborted) return;
         console.error("Admin profile refresh failed:", requestError);
@@ -1772,6 +1969,17 @@ export default function AdminDashboard() {
     setSession(nextSession);
   };
 
+  const handleRequiredPasswordChange = (admin) => {
+    setSession((current) => {
+      if (current?.token !== session?.token) return current;
+      const nextSession = { ...current, admin };
+      writeCache(ADMIN_SESSION_KEY, nextSession);
+      return nextSession;
+    });
+    setProfileState("ready");
+    setError("");
+  };
+
   const exportRegistrations = async (format) => {
     setExporting(true);
     setError("");
@@ -2058,6 +2266,17 @@ export default function AdminDashboard() {
           </button>
         </section>
       </main>
+    );
+  }
+
+  if (profileState === "password-change") {
+    return (
+      <AdminPasswordChangeForm
+        token={session.token}
+        onChanged={handleRequiredPasswordChange}
+        onUnauthorized={expireSession}
+        onLogout={clearSession}
+      />
     );
   }
 
@@ -2408,7 +2627,10 @@ export default function AdminDashboard() {
       <aside className={`admin-sidebar${mobileSidebarOpen ? " is-open" : ""}`} id="admin-navigation">
         <div className="admin-brand">
           <span className="admin-brand-mark">
-            <img src={adminLogo} alt="Logo de l’Église Glorieuse du Christ" />
+            <img
+              src={isDarkMode ? adminDarkLogo : adminLightLogo}
+              alt="Logo de l’Église Glorieuse du Christ"
+            />
           </span>
           <span className="admin-brand-copy">
             <strong>EGC</strong>

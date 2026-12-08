@@ -99,6 +99,11 @@ test("legacy administrator accounts start without access until the Super admin a
       .get("legacy@example.org").permissions_json),
     [],
   );
+  assert.equal(
+    db.prepare("SELECT must_change_password FROM admins WHERE email = ?")
+      .get("legacy@example.org").must_change_password,
+    0,
+  );
 });
 
 test("registrations are idempotent, validated duplicates are blocked, and donations stay unpaid", async (t) => {
@@ -200,6 +205,7 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   const { token } = loginData;
   assert.equal(loginData.admin.isOwner, true);
   assert.equal(loginData.admin.role, "super_admin");
+  assert.equal(loginData.admin.mustChangePassword, false);
   assert.deepEqual(loginData.admin.permissions, ADMIN_PERMISSION_KEYS);
   const adminHeaders = { Authorization: `Bearer ${token}` };
 
@@ -209,6 +215,7 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     role: "super_admin",
     isOwner: true,
     permissions: ADMIN_PERMISSION_KEYS,
+    mustChangePassword: false,
   });
   const shortAdminPassword = await jsonRequest(
     "/api/admin/administrators",
@@ -240,10 +247,9 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     adminHeaders,
   );
   assert.equal(createAdmin.status, 201);
-  assert.deepEqual(
-    (await createAdmin.json()).administrator.permissions,
-    ["overview", "prayers"],
-  );
+  const createdAdminData = await createAdmin.json();
+  assert.deepEqual(createdAdminData.administrator.permissions, ["overview", "prayers"]);
+  assert.equal(createdAdminData.administrator.mustChangePassword, true);
   const savedAdmin = db.prepare("SELECT password_hash FROM admins WHERE email = ?")
     .get("helper@example.org");
   assert.ok(savedAdmin.password_hash.startsWith("$2"));
@@ -264,13 +270,61 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   assert.equal(helperLogin.status, 200);
   const helperLoginData = await helperLogin.json();
   assert.equal(helperLoginData.admin.isOwner, false);
-  const helperHeaders = { Authorization: `Bearer ${helperLoginData.token}` };
+  assert.equal(helperLoginData.admin.mustChangePassword, true);
+  let helperHeaders = { Authorization: `Bearer ${helperLoginData.token}` };
+  const helperProfileBeforePasswordChange = await request("/api/admin/auth/me", {
+    headers: helperHeaders,
+  });
+  assert.equal((await helperProfileBeforePasswordChange.json()).admin.mustChangePassword, true);
+  assert.equal((await request("/api/admin/prayers", { headers: helperHeaders })).status, 403);
+  const wrongTemporaryPassword = await jsonRequest(
+    "/api/admin/auth/change-password",
+    "POST",
+    { currentPassword: "wrong-temporary-password", newPassword: "helper-new-password-long-enough" },
+    helperHeaders,
+  );
+  assert.equal(wrongTemporaryPassword.status, 400);
+  const shortNewPassword = await jsonRequest(
+    "/api/admin/auth/change-password",
+    "POST",
+    { currentPassword: "helper-password-long-enough", newPassword: "short" },
+    helperHeaders,
+  );
+  assert.equal(shortNewPassword.status, 400);
+  const changeAdminPassword = await jsonRequest(
+    "/api/admin/auth/change-password",
+    "POST",
+    {
+      currentPassword: "helper-password-long-enough",
+      newPassword: "helper-updated-password-long-enough",
+    },
+    helperHeaders,
+  );
+  assert.equal(changeAdminPassword.status, 200);
+  assert.equal((await changeAdminPassword.json()).admin.mustChangePassword, false);
+  assert.equal(
+    db.prepare("SELECT must_change_password FROM admins WHERE email = ?")
+      .get("helper@example.org").must_change_password,
+    0,
+  );
+  const oldAdminPasswordLogin = await jsonRequest("/api/admin/auth/login", "POST", {
+    email: "helper@example.org",
+    password: "helper-password-long-enough",
+  });
+  assert.equal(oldAdminPasswordLogin.status, 401);
+  const updatedAdminLogin = await jsonRequest("/api/admin/auth/login", "POST", {
+    email: "helper@example.org",
+    password: "helper-updated-password-long-enough",
+  });
+  assert.equal(updatedAdminLogin.status, 200);
+  helperHeaders = { Authorization: `Bearer ${(await updatedAdminLogin.json()).token}` };
   const helperProfile = await request("/api/admin/auth/me", { headers: helperHeaders });
   assert.deepEqual((await helperProfile.json()).admin, {
     email: "helper@example.org",
     role: "admin",
     isOwner: false,
     permissions: ["overview", "prayers"],
+    mustChangePassword: false,
   });
   const helperCannotListAdmins = await request("/api/admin/administrators", {
     headers: helperHeaders,
@@ -330,7 +384,7 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   assert.equal((await request("/api/admin/prayers", { headers: helperHeaders })).status, 401);
   const disabledHelperLogin = await jsonRequest("/api/admin/auth/login", "POST", {
     email: "helper@example.org",
-    password: "helper-password-long-enough",
+    password: "helper-updated-password-long-enough",
   });
   assert.equal(disabledHelperLogin.status, 403);
   const ownerId = listedAdmins.administrators
@@ -349,6 +403,64 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     adminHeaders,
   );
   assert.equal(invalidPermissions.status, 400);
+  const deletableAdminResponse = await jsonRequest(
+    "/api/admin/administrators",
+    "POST",
+    {
+      email: "deletable@example.org",
+      password: "deletable-password-long-enough",
+      permissions: ["overview"],
+    },
+    adminHeaders,
+  );
+  assert.equal(deletableAdminResponse.status, 201);
+  const deletableAdmin = (await deletableAdminResponse.json()).administrator;
+  const deletableAdminLogin = await jsonRequest("/api/admin/auth/login", "POST", {
+    email: deletableAdmin.email,
+    password: "deletable-password-long-enough",
+  });
+  assert.equal(deletableAdminLogin.status, 200);
+  const deletableAdminHeaders = {
+    Authorization: `Bearer ${(await deletableAdminLogin.json()).token}`,
+  };
+  const completeDeletableAdminPasswordChange = await jsonRequest(
+    "/api/admin/auth/change-password",
+    "POST",
+    {
+      currentPassword: "deletable-password-long-enough",
+      newPassword: "deletable-updated-password-long-enough",
+    },
+    deletableAdminHeaders,
+  );
+  assert.equal(completeDeletableAdminPasswordChange.status, 200);
+  const helperCannotDeleteAdministrator = await request(
+    `/api/admin/administrators/${deletableAdmin.id}`,
+    { method: "DELETE", headers: deletableAdminHeaders },
+  );
+  assert.equal(helperCannotDeleteAdministrator.status, 403);
+  const ownerCannotDeleteItself = await request(
+    `/api/admin/administrators/${ownerId}`,
+    { method: "DELETE", headers: adminHeaders },
+  );
+  assert.equal(ownerCannotDeleteItself.status, 400);
+  const deleteAdministrator = await request(
+    `/api/admin/administrators/${deletableAdmin.id}`,
+    { method: "DELETE", headers: adminHeaders },
+  );
+  assert.equal(deleteAdministrator.status, 200);
+  assert.deepEqual((await deleteAdministrator.json()).administrator, {
+    id: deletableAdmin.id,
+    email: deletableAdmin.email,
+  });
+  assert.equal(
+    (await request("/api/admin/auth/me", { headers: deletableAdminHeaders })).status,
+    401,
+  );
+  const deleteMissingAdministrator = await request(
+    `/api/admin/administrators/${deletableAdmin.id}`,
+    { method: "DELETE", headers: adminHeaders },
+  );
+  assert.equal(deleteMissingAdministrator.status, 404);
   const revokePrayerAccess = await jsonRequest(
     `/api/admin/administrators/${helperId}/permissions`,
     "PATCH",

@@ -53,6 +53,10 @@ const loginSchema = z.object({
   email: z.string().trim().email().max(254),
   password: z.string().min(1).max(200),
 }).strict();
+const adminPasswordChangeSchema = z.object({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: z.string().min(14).max(128),
+}).strict();
 const uniqueAdminPermissionsSchema = (minimum) => z.array(z.enum(ADMIN_PERMISSION_KEYS))
   .min(minimum)
   .max(2)
@@ -740,7 +744,7 @@ export function createApp({
       return;
     }
     const storedAdmin = db.prepare(
-      "SELECT id, email, permissions_json FROM admins WHERE id = ?",
+      "SELECT id, email, permissions_json, must_change_password FROM admins WHERE id = ?",
     ).get(adminId);
     if (!storedAdmin) {
       response.status(401).json({ message: "Ce compte administrateur n’existe plus." });
@@ -756,11 +760,24 @@ export function createApp({
       response.status(401).json({ message: "L’accès de ce compte administrateur a été retiré." });
       return;
     }
+    const mustChangePassword = storedAdmin.must_change_password === 1;
+    const requestPath = request.originalUrl.split("?")[0];
+    const isProfileRequest = request.method === "GET"
+      && requestPath === "/api/admin/auth/me";
+    const isPasswordChangeRequest = request.method === "POST"
+      && requestPath === "/api/admin/auth/change-password";
+    if (mustChangePassword && !isProfileRequest && !isPasswordChangeRequest) {
+      response.status(403).json({
+        message: "Modifiez votre mot de passe avant d’accéder au tableau de bord.",
+      });
+      return;
+    }
     request.admin = {
       id: storedAdmin.id,
       email: storedAdmin.email,
       isOwner,
       permissions,
+      mustChangePassword,
     };
     next();
   }
@@ -1067,7 +1084,8 @@ export function createApp({
 
     const email = parsed.data.email.toLowerCase();
     const admin = db.prepare(
-      "SELECT id, email, password_hash, permissions_json FROM admins WHERE email = ?",
+      `SELECT id, email, password_hash, permissions_json, must_change_password
+       FROM admins WHERE email = ?`,
     ).get(email);
     const passwordMatches = await bcrypt.compare(
       parsed.data.password,
@@ -1100,6 +1118,7 @@ export function createApp({
         role: isOwner ? "super_admin" : "admin",
         isOwner,
         permissions,
+        mustChangePassword: admin.must_change_password === 1,
       },
     });
   });
@@ -1445,6 +1464,52 @@ export function createApp({
         role: request.admin.isOwner ? "super_admin" : "admin",
         isOwner: request.admin.isOwner,
         permissions: request.admin.permissions,
+        mustChangePassword: request.admin.mustChangePassword,
+      },
+    });
+  });
+
+  app.post("/api/admin/auth/change-password", async (request, response) => {
+    if (!request.admin.mustChangePassword) {
+      response.status(400).json({ message: "Aucun changement de mot de passe obligatoire." });
+      return;
+    }
+
+    const parsed = adminPasswordChangeSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({
+        message: "Le nouveau mot de passe doit contenir au moins 14 caractères.",
+      });
+      return;
+    }
+
+    const storedAdmin = db.prepare(
+      "SELECT password_hash FROM admins WHERE id = ?",
+    ).get(request.adminId);
+    if (!storedAdmin || !(await bcrypt.compare(parsed.data.currentPassword, storedAdmin.password_hash))) {
+      response.status(400).json({ message: "Le mot de passe temporaire est incorrect." });
+      return;
+    }
+    if (await bcrypt.compare(parsed.data.newPassword, storedAdmin.password_hash)) {
+      response.status(400).json({
+        message: "Choisissez un nouveau mot de passe différent du mot de passe temporaire.",
+      });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(parsed.data.newPassword, 12);
+    db.prepare(`
+      UPDATE admins
+      SET password_hash = ?, must_change_password = 0
+      WHERE id = ?
+    `).run(passwordHash, request.adminId);
+    response.json({
+      admin: {
+        email: request.admin.email,
+        role: request.admin.isOwner ? "super_admin" : "admin",
+        isOwner: request.admin.isOwner,
+        permissions: request.admin.permissions,
+        mustChangePassword: false,
       },
     });
   });
@@ -1456,7 +1521,7 @@ export function createApp({
     }
 
     const administrators = db.prepare(`
-      SELECT id, email, permissions_json, created_at AS createdAt
+      SELECT id, email, permissions_json, must_change_password, created_at AS createdAt
       FROM admins ORDER BY email COLLATE NOCASE
     `).all().map((administrator) => {
       const isOwner = administrator.email.toLowerCase() === ownerEmail;
@@ -1469,6 +1534,7 @@ export function createApp({
         permissions: isOwner
           ? ADMIN_PERMISSION_KEYS
           : parseAdminPermissions(administrator.permissions_json),
+        mustChangePassword: administrator.must_change_password === 1,
       };
     });
     response.json({ administrators });
@@ -1491,8 +1557,10 @@ export function createApp({
     const email = parsed.data.email.toLowerCase();
     const passwordHash = await bcrypt.hash(parsed.data.password, 12);
     const result = db.prepare(`
-      INSERT INTO admins (email, password_hash, role, permissions_json)
-      VALUES (?, ?, 'admin', ?)
+      INSERT INTO admins (
+        email, password_hash, role, permissions_json, must_change_password
+      )
+      VALUES (?, ?, 'admin', ?, 1)
       ON CONFLICT(email) DO NOTHING
     `).run(email, passwordHash, JSON.stringify(parsed.data.permissions));
     if (result.changes === 0) {
@@ -1509,6 +1577,7 @@ export function createApp({
         role: "admin",
         isOwner: false,
         permissions: parsed.data.permissions,
+        mustChangePassword: true,
       },
     });
   });
@@ -1526,7 +1595,9 @@ export function createApp({
       return;
     }
 
-    const administrator = db.prepare("SELECT id, email FROM admins WHERE id = ?").get(id);
+    const administrator = db.prepare(
+      "SELECT id, email, must_change_password FROM admins WHERE id = ?",
+    ).get(id);
     if (!administrator) {
       response.status(404).json({ message: "Administrateur introuvable." });
       return;
@@ -1545,6 +1616,38 @@ export function createApp({
         role: "admin",
         isOwner: false,
         permissions: parsed.data.permissions,
+        mustChangePassword: administrator.must_change_password === 1,
+      },
+    });
+  });
+
+  app.delete("/api/admin/administrators/:id", (request, response) => {
+    if (!request.admin.isOwner) {
+      response.status(403).json({ message: "Seul le Super admin peut gérer les administrateurs." });
+      return;
+    }
+
+    const id = Number(request.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) {
+      response.status(400).json({ message: "L’identifiant administrateur est invalide." });
+      return;
+    }
+
+    const administrator = db.prepare("SELECT id, email FROM admins WHERE id = ?").get(id);
+    if (!administrator) {
+      response.status(404).json({ message: "Administrateur introuvable." });
+      return;
+    }
+    if (administrator.email.toLowerCase() === ownerEmail) {
+      response.status(400).json({ message: "Le compte Super admin ne peut pas être supprimé." });
+      return;
+    }
+
+    db.prepare("DELETE FROM admins WHERE id = ?").run(id);
+    response.json({
+      administrator: {
+        id: administrator.id,
+        email: administrator.email,
       },
     });
   });

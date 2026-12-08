@@ -3272,6 +3272,44 @@ html[data-theme="dark"] .personalized-plan-check input {
   font: inherit;
 }
 
+.admin-login-card .admin-login-password-field {
+  position: relative;
+  display: block;
+}
+
+.admin-login-card .admin-login-password-field input {
+  box-sizing: border-box;
+  width: 100%;
+  padding-right: 48px;
+}
+
+.admin-login-card .admin-login-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--app-muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.admin-login-card .admin-login-password-toggle:hover {
+  background: var(--app-bg);
+  color: var(--app-primary);
+}
+
+.admin-login-card .admin-login-password-toggle:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
+}
+
 .admin-login-card input:focus,
 .admin-filter select:focus {
   outline: 3px solid rgba(201, 168, 76, 0.24);
@@ -8017,6 +8055,33 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
   font: inherit;
 }
 
+.app-web .admin-shell .admin-settings-password-control {
+  display: grid;
+  min-width: 0;
+  align-content: end;
+  gap: 7px;
+  color: var(--app-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.app-web .admin-shell .admin-password-generate {
+  display: inline-flex;
+  min-height: 34px;
+  justify-self: start;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid var(--app-border);
+  border-radius: 9px;
+  background: var(--app-card);
+  color: var(--app-text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .app-web .admin-shell .admin-password-field {
   position: relative;
   display: block;
@@ -8150,10 +8215,10 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
   color: #28ad7a;
 }
 
-.app-web .admin-shell .admin-credential-share {
+.app-web .admin-shell .admin-generated-password {
   display: grid;
   max-width: 720px;
-  gap: 12px;
+  gap: 10px;
   margin: 0 0 24px;
   padding: 14px;
   border: 1px solid var(--app-border);
@@ -8161,36 +8226,54 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
   background: var(--app-bg);
 }
 
-.app-web .admin-shell .admin-credential-share p {
+.app-web .admin-shell .admin-generated-password p {
   margin: 0;
   color: var(--app-muted);
   font-size: 12px;
   line-height: 1.5;
 }
 
-.app-web .admin-shell .admin-credential-share-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+.app-web .admin-shell .admin-generated-password code {
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--app-card);
+  color: var(--app-text);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  user-select: all;
 }
 
-.app-web .admin-shell .admin-whatsapp-share {
+.app-web .admin-shell .admin-generated-password .admin-secondary-button {
+  justify-self: start;
+}
+
+.app-web .admin-shell .admin-administrator-delete {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: #128c7e;
-  color: #fff;
-  text-decoration: none;
+  justify-self: start;
+  border-color: #fecaca;
+  color: #b42318;
 }
 
-.app-web .admin-shell .admin-whatsapp-share:hover {
-  background: #0f766e;
+.app-web .admin-shell .admin-administrator-delete:hover {
+  background: #fef2f2;
 }
 
-.app-web .admin-shell .admin-whatsapp-share:focus-visible {
-  outline: 2px solid #128c7e;
+.app-web .admin-shell .admin-administrator-delete:focus-visible {
+  outline: 2px solid #b42318;
   outline-offset: 2px;
+}
+
+.app-web .admin-shell.is-dark .admin-administrator-delete {
+  border-color: #663b43;
+  color: #ffb4ad;
+}
+
+.app-web .admin-shell.is-dark .admin-administrator-delete:hover {
+  background: #3a242b;
 }
 
 .app-web .admin-shell .admin-settings-list h3 {

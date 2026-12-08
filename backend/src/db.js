@@ -18,6 +18,7 @@ export function openDatabase(databasePath) {
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL CHECK (role = 'admin'),
       permissions_json TEXT NOT NULL DEFAULT '[]',
+      must_change_password INTEGER NOT NULL DEFAULT 0 CHECK (must_change_password IN (0, 1)),
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 
@@ -158,6 +159,13 @@ export function openDatabase(databasePath) {
     db.exec(`
       ALTER TABLE admins
       ADD COLUMN permissions_json TEXT NOT NULL DEFAULT '[]'
+    `);
+  }
+  if (!adminColumns.has("must_change_password")) {
+    db.exec(`
+      ALTER TABLE admins
+      ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0
+        CHECK (must_change_password IN (0, 1))
     `);
   }
 
