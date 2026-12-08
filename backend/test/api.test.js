@@ -153,8 +153,76 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   });
   assert.equal(login.status, 200);
   assert.equal(login.headers.get("cache-control"), "no-store");
-  const { token } = await login.json();
+  const loginData = await login.json();
+  const { token } = loginData;
+  assert.equal(loginData.admin.isOwner, true);
   const adminHeaders = { Authorization: `Bearer ${token}` };
+
+  const ownerProfile = await request("/api/admin/auth/me", { headers: adminHeaders });
+  assert.deepEqual((await ownerProfile.json()).admin, {
+    email: ADMIN_EMAIL,
+    role: "admin",
+    isOwner: true,
+  });
+  const shortAdminPassword = await jsonRequest(
+    "/api/admin/administrators",
+    "POST",
+    { email: "helper@example.org", password: "too-short" },
+    adminHeaders,
+  );
+  assert.equal(shortAdminPassword.status, 400);
+
+  const createAdmin = await jsonRequest(
+    "/api/admin/administrators",
+    "POST",
+    { email: "helper@example.org", password: "helper-password-long-enough" },
+    adminHeaders,
+  );
+  assert.equal(createAdmin.status, 201);
+  assert.deepEqual(Object.keys((await createAdmin.json()).administrator).sort(), [
+    "createdAt",
+    "email",
+    "id",
+  ]);
+  const savedAdmin = db.prepare("SELECT password_hash FROM admins WHERE email = ?")
+    .get("helper@example.org");
+  assert.ok(savedAdmin.password_hash.startsWith("$2"));
+  assert.notEqual(savedAdmin.password_hash, "helper-password-long-enough");
+
+  const duplicateAdmin = await jsonRequest(
+    "/api/admin/administrators",
+    "POST",
+    { email: "HELPER@EXAMPLE.ORG", password: "another-password-long-enough" },
+    adminHeaders,
+  );
+  assert.equal(duplicateAdmin.status, 409);
+
+  const helperLogin = await jsonRequest("/api/admin/auth/login", "POST", {
+    email: "helper@example.org",
+    password: "helper-password-long-enough",
+  });
+  assert.equal(helperLogin.status, 200);
+  const helperLoginData = await helperLogin.json();
+  assert.equal(helperLoginData.admin.isOwner, false);
+  const helperHeaders = { Authorization: `Bearer ${helperLoginData.token}` };
+  const helperProfile = await request("/api/admin/auth/me", { headers: helperHeaders });
+  assert.equal((await helperProfile.json()).admin.isOwner, false);
+  const helperCannotListAdmins = await request("/api/admin/administrators", {
+    headers: helperHeaders,
+  });
+  assert.equal(helperCannotListAdmins.status, 403);
+  const helperCannotCreateAdmins = await jsonRequest(
+    "/api/admin/administrators",
+    "POST",
+    { email: "third@example.org", password: "third-password-long-enough" },
+    helperHeaders,
+  );
+  assert.equal(helperCannotCreateAdmins.status, 403);
+
+  const ownerAdminList = await request("/api/admin/administrators", { headers: adminHeaders });
+  const listedAdmins = await ownerAdminList.json();
+  assert.equal(listedAdmins.administrators.length, 2);
+  assert.equal(JSON.stringify(listedAdmins).includes("password_hash"), false);
 
   const unauthenticatedPrayers = await request("/api/admin/prayers");
   assert.equal(unauthenticatedPrayers.status, 401);

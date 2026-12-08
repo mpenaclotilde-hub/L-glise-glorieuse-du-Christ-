@@ -2,8 +2,10 @@ import { createElement, useCallback, useEffect, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import {
   Activity,
+  Camera,
   CheckCircle2,
   CalendarDays,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
@@ -16,8 +18,12 @@ import {
   LogOut,
   Menu,
   Megaphone,
+  Moon,
   RefreshCw,
+  Settings,
   ShieldCheck,
+  Sun,
+  UserPlus,
   Users,
   UserRound,
   Wallet,
@@ -49,6 +55,9 @@ const PAGE_SIZE = 25;
 const EXPORT_PAGE_SIZE = 100;
 const ADMIN_SESSION_KEY = "egc-admin-session";
 const ADMIN_DATA_KEY = "egc-admin-data";
+const ADMIN_THEME_KEY = "egc-admin-theme";
+const ADMIN_AVATAR_KEY_PREFIX = "egc-admin-avatar:";
+const MAX_ADMIN_AVATAR_SIZE = 5 * 1024 * 1024;
 
 function readCache(key, fallback = null) {
   try {
@@ -65,6 +74,28 @@ function writeCache(key, value) {
     localStorage.setItem(key, JSON.stringify(value));
   } catch (error) {
     console.error("Unable to save offline admin cache:", error);
+  }
+}
+
+function getAdminAvatarKey(email) {
+  return `${ADMIN_AVATAR_KEY_PREFIX}${encodeURIComponent(email.trim().toLowerCase())}`;
+}
+
+function readAdminThemePreference() {
+  try {
+    return localStorage.getItem(ADMIN_THEME_KEY) === "dark";
+  } catch (error) {
+    console.error("Unable to read admin theme preference:", error);
+    return false;
+  }
+}
+
+function readAdminAvatar(key) {
+  try {
+    return localStorage.getItem(key) || "";
+  } catch (error) {
+    console.error("Unable to read admin profile photo:", error);
+    return "";
   }
 }
 
@@ -583,6 +614,291 @@ function StatusOverviewCard({ eyebrow, title, icon, metrics, maxValue, onMetricC
   );
 }
 
+function AdminAccountMenu({ email, onLogout }) {
+  const avatarKey = getAdminAvatarKey(email);
+  const [isOpen, setIsOpen] = useState(false);
+  const [profilePhoto, setProfilePhoto] = useState(() => readAdminAvatar(avatarKey));
+  const [uploadError, setUploadError] = useState("");
+  const menuRef = useRef(null);
+  const triggerRef = useRef(null);
+  const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const closeOnOutsideClick = (event) => {
+      if (!menuRef.current?.contains(event.target)) setIsOpen(false);
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [isOpen]);
+
+  const selectProfilePhoto = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setUploadError("");
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setUploadError("Choisissez une image JPEG, PNG ou WebP.");
+      return;
+    }
+    if (file.size > MAX_ADMIN_AVATAR_SIZE) {
+      setUploadError("La photo doit faire 5 Mo maximum.");
+      return;
+    }
+
+    const imageUrl = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = () => reject(new Error("Le fichier image ne peut pas être lu."));
+        image.src = imageUrl;
+      });
+
+      const cropSize = Math.min(image.naturalWidth, image.naturalHeight);
+      const cropX = (image.naturalWidth - cropSize) / 2;
+      const cropY = (image.naturalHeight - cropSize) / 2;
+      const canvas = document.createElement("canvas");
+      canvas.width = 320;
+      canvas.height = 320;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Impossible de préparer la photo.");
+      context.drawImage(image, cropX, cropY, cropSize, cropSize, 0, 0, 320, 320);
+
+      const compressedPhoto = canvas.toDataURL("image/jpeg", 0.82);
+      localStorage.setItem(avatarKey, compressedPhoto);
+      setProfilePhoto(compressedPhoto);
+    } catch (error) {
+      console.error("Admin profile photo upload failed:", error);
+      setUploadError("La photo n’a pas pu être enregistrée dans ce navigateur.");
+    } finally {
+      URL.revokeObjectURL(imageUrl);
+    }
+  };
+
+  const removeProfilePhoto = () => {
+    try {
+      localStorage.removeItem(avatarKey);
+      setProfilePhoto("");
+      setUploadError("");
+    } catch (error) {
+      console.error("Unable to remove admin profile photo:", error);
+      setUploadError("La photo n’a pas pu être supprimée.");
+    }
+  };
+
+  return (
+    <div className="admin-profile" ref={menuRef}>
+      <button
+        type="button"
+        className="admin-account-trigger"
+        ref={triggerRef}
+        aria-expanded={isOpen}
+        aria-controls="admin-account-popover"
+        aria-label={`Ouvrir le compte de ${email}`}
+        onClick={() => setIsOpen((open) => !open)}
+      >
+        <span className="admin-profile-avatar" aria-hidden="true">
+          {profilePhoto
+            ? <img src={profilePhoto} alt="" />
+            : <UserRound size={18} aria-hidden="true" />}
+        </span>
+        <span className="admin-profile-email">{email}</span>
+        <ChevronDown className="admin-account-chevron" size={15} aria-hidden="true" />
+      </button>
+      {isOpen && (
+        <div className="admin-account-popover" id="admin-account-popover">
+          <span className="admin-account-caption">COMPTE ADMINISTRATEUR</span>
+          <strong className="admin-account-email">{email}</strong>
+          <input
+            ref={fileInputRef}
+            className="admin-profile-file-input"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={selectProfilePhoto}
+            aria-label="Choisir une photo JPEG, PNG ou WebP"
+          />
+          <button
+            type="button"
+            className="admin-account-action"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Camera size={16} aria-hidden="true" />
+            {profilePhoto ? "Modifier la photo" : "Ajouter une photo"}
+          </button>
+          {profilePhoto && (
+            <button type="button" className="admin-account-action is-secondary" onClick={removeProfilePhoto}>
+              Supprimer la photo
+            </button>
+          )}
+          {uploadError && <p className="admin-account-error" role="alert">{uploadError}</p>}
+          <button
+            type="button"
+            className="admin-account-logout"
+            onClick={() => {
+              setIsOpen(false);
+              onLogout();
+            }}
+          >
+            <LogOut size={16} aria-hidden="true" />
+            Se déconnecter
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
+  const [administrators, setAdministrators] = useState([]);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const loadAdministrators = useCallback(async (signal) => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}/api/admin/administrators`, {
+        signal,
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (response.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Impossible de charger les administrateurs.");
+      setAdministrators(data.administrators);
+    } catch (requestError) {
+      if (signal?.aborted) return;
+      console.error("Admin account list load failed:", requestError);
+      setError(requestError.message || "Impossible de charger les administrateurs.");
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, [onUnauthorized, token]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadAdministrators(controller.signal);
+    return () => controller.abort();
+  }, [loadAdministrators]);
+
+  const createAdministrator = async (event) => {
+    event.preventDefault();
+    setSubmitting(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API}/api/admin/administrators`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email, password }),
+      });
+      if (response.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Impossible de créer ce compte.");
+      setEmail("");
+      setPassword("");
+      setNotice(`Le compte ${data.administrator.email} a été créé.`);
+      await loadAdministrators();
+    } catch (requestError) {
+      console.error("Admin account creation failed:", requestError);
+      setError(requestError.message || "Impossible de créer ce compte.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <section className="admin-content admin-settings">
+      <div className="admin-list-heading">
+        <div>
+          <h2>Créer un administrateur</h2>
+          <p>Seul le compte principal peut ajouter des personnes à l’administration.</p>
+        </div>
+      </div>
+      <form className="admin-settings-form" onSubmit={createAdministrator}>
+        <label>
+          <span>Adresse e-mail</span>
+          <input
+            type="email"
+            autoComplete="email"
+            maxLength={254}
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </label>
+        <label>
+          <span>Mot de passe (14 caractères minimum)</span>
+          <input
+            type="password"
+            autoComplete="new-password"
+            minLength={14}
+            maxLength={128}
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </label>
+        <button type="submit" className="admin-primary-button" disabled={submitting}>
+          <UserPlus size={16} aria-hidden="true" />
+          {submitting ? "Création…" : "Créer le compte"}
+        </button>
+      </form>
+      <p className="admin-settings-security">
+        <ShieldCheck size={16} aria-hidden="true" />
+        Les mots de passe sont hachés côté serveur et ne sont jamais affichés dans cette liste.
+      </p>
+      {error && <p className="admin-error" role="alert">{error}</p>}
+      {notice && <p className="admin-notice" role="status">{notice}</p>}
+      <div className="admin-settings-list">
+        <h3>Comptes administrateurs</h3>
+        {loading ? (
+          <p className="admin-empty">Chargement des comptes…</p>
+        ) : administrators.length === 0 ? (
+          <p className="admin-empty">Aucun compte administrateur n’a été trouvé.</p>
+        ) : administrators.map((administrator) => (
+          <div className="admin-settings-admin" key={administrator.id}>
+            <span className="admin-settings-admin-icon"><UserRound size={17} aria-hidden="true" /></span>
+            <span className="admin-settings-admin-details">
+              <strong>{administrator.email}</strong>
+              <small>
+                {administrator.email.toLowerCase() === currentAdminEmail.toLowerCase()
+                  ? "Compte principal"
+                  : "Administrateur"}
+              </small>
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function LoginForm({ onLogin, onBack }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -659,6 +975,7 @@ function LoginForm({ onLogin, onBack }) {
 export default function AdminDashboard({ onBack }) {
   const [session, setSession] = useState(() => readCache(ADMIN_SESSION_KEY));
   const sessionTokenRef = useRef(session?.token ?? null);
+  const [isDarkMode, setIsDarkMode] = useState(readAdminThemePreference);
   const [section, setSection] = useState("overview");
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [registrations, setRegistrations] = useState([]);
@@ -718,6 +1035,38 @@ export default function AdminDashboard({ onBack }) {
     clearSession();
     setError("Votre session a expiré. Veuillez vous reconnecter.");
   }, [clearSession]);
+
+  useEffect(() => {
+    if (!session?.token || session.admin?.isOwner !== undefined) return undefined;
+    const controller = new AbortController();
+    const refreshAdminProfile = async () => {
+      try {
+        const response = await fetch(`${API}/api/admin/auth/me`, {
+          signal: controller.signal,
+          headers: { Authorization: `Bearer ${session.token}` },
+        });
+        if (response.status === 401) {
+          expireSession();
+          return;
+        }
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || "Impossible de vérifier le compte administrateur.");
+        if (controller.signal.aborted) return;
+        setSession((current) => {
+          if (current?.token !== session.token) return current;
+          const nextSession = { ...current, admin: data.admin };
+          writeCache(ADMIN_SESSION_KEY, nextSession);
+          return nextSession;
+        });
+      } catch (requestError) {
+        if (controller.signal.aborted) return;
+        console.error("Admin profile refresh failed:", requestError);
+        setError(requestError.message || "Impossible de vérifier le compte administrateur.");
+      }
+    };
+    refreshAdminProfile();
+    return () => controller.abort();
+  }, [expireSession, session?.admin?.isOwner, session?.token]);
 
   useEffect(() => {
     if (!session) localStorage.removeItem(ADMIN_DATA_KEY);
@@ -1487,7 +1836,19 @@ export default function AdminDashboard({ onBack }) {
     prayers: ["Demandes de prière", "Consultez les demandes reçues dans l’application et suivez leur prise en charge."],
     testimonies: ["Témoignages", "Consultez et gérez les témoignages en privé."],
     announcements: ["Annonces", "Publiez et gérez les événements de la communauté."],
+    settings: ["Paramètres", "Gérez les comptes administrateurs de l’Église."],
   }[section];
+  const toggleAdminTheme = () => {
+    const nextTheme = isDarkMode ? "light" : "dark";
+    setIsDarkMode(nextTheme === "dark");
+    try {
+      localStorage.setItem(ADMIN_THEME_KEY, nextTheme);
+      setError("");
+    } catch (storageError) {
+      console.error("Unable to save admin theme preference:", storageError);
+      setError("Le thème a changé, mais sa préférence n’a pas pu être enregistrée.");
+    }
+  };
   const renderDirectorySection = (directory) => {
     const headings = {
       members: ["Membres", "Gérez les accès des membres, y compris les validations et refus réversibles."],
@@ -1713,7 +2074,7 @@ export default function AdminDashboard({ onBack }) {
   };
 
   return (
-    <div className="admin-shell">
+    <div className={`admin-shell${isDarkMode ? " is-dark" : ""}`}>
       {mobileSidebarOpen && (
         <button
           type="button"
@@ -1818,6 +2179,16 @@ export default function AdminDashboard({ onBack }) {
             <Megaphone size={17} aria-hidden="true" />
             <span>Annonces</span>
           </button>
+          {session.admin?.isOwner === true && (
+            <button
+              type="button"
+              className={section === "settings" ? "is-active" : ""}
+              onClick={() => selectSection("settings")}
+            >
+              <Settings size={17} aria-hidden="true" />
+              <span>Paramètres</span>
+            </button>
+          )}
         </nav>
 
         <div className="admin-sidebar-footer">
@@ -1860,24 +2231,28 @@ export default function AdminDashboard({ onBack }) {
               <strong>Administration</strong>
             </div>
           </div>
-          <div className="admin-profile">
-            <span className="admin-profile-avatar" aria-hidden="true">
-              {session.admin.email?.charAt(0).toUpperCase() || "A"}
-            </span>
-            <span className="admin-profile-email">{session.admin.email}</span>
+          <div className="admin-topbar-actions">
             <button
               type="button"
-              className="admin-logout-button"
-              onClick={() => {
+              className="admin-theme-toggle"
+              onClick={toggleAdminTheme}
+              aria-label={isDarkMode ? "Activer le mode clair" : "Activer le mode sombre"}
+              title={isDarkMode ? "Activer le mode clair" : "Activer le mode sombre"}
+            >
+              {isDarkMode
+                ? <Sun size={17} aria-hidden="true" />
+                : <Moon size={17} aria-hidden="true" />}
+              <span>{isDarkMode ? "Mode clair" : "Mode sombre"}</span>
+            </button>
+            <AdminAccountMenu
+              key={session.admin?.email || "admin"}
+              email={session.admin?.email || "Administrateur"}
+              onLogout={() => {
                 clearSession();
                 setError("");
                 setNotice("");
               }}
-              aria-label="Se déconnecter"
-              title="Se déconnecter"
-            >
-              <LogOut size={17} aria-hidden="true" />
-            </button>
+            />
           </div>
         </header>
 
@@ -1891,7 +2266,7 @@ export default function AdminDashboard({ onBack }) {
               <h1>{sectionCopy[0]}</h1>
               <p>{sectionCopy[1]}</p>
             </div>
-            {section !== "announcements" && (
+            {section !== "announcements" && section !== "settings" && (
               <button
                 type="button"
                 className={`admin-refresh${loading ? " is-loading" : ""}`}
@@ -2216,7 +2591,7 @@ export default function AdminDashboard({ onBack }) {
           {error && <p className="admin-error" role="alert">{error}</p>}
           {notice && <p className="admin-notice" role="status">{notice}</p>}
 
-          {section === "registrations" ? (
+          {section === "overview" ? null : section === "registrations" ? (
         <section className="admin-content">
           <div className="admin-list-heading">
             <div>
@@ -2568,6 +2943,18 @@ export default function AdminDashboard({ onBack }) {
             </div>
           )}
         </section>
+      ) : section === "settings" ? (
+        session.admin?.isOwner === true ? (
+          <AdminSettings
+            token={session.token}
+            currentAdminEmail={session.admin.email}
+            onUnauthorized={expireSession}
+          />
+        ) : (
+          <p className="admin-error" role="alert">
+            Seul le compte principal peut gérer les administrateurs.
+          </p>
+        )
       ) : (
         <AdminAnnouncements
           token={session.token}

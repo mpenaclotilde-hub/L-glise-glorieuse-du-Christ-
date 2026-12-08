@@ -7583,6 +7583,500 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
   }
 }
 
+.app-web .admin-shell.is-dark {
+  --app-bg: #171923;
+  --app-card: #1d202b;
+  --app-card-alt: #26283a;
+  --app-text: #f0f1f8;
+  --app-muted: #a5a9bc;
+  --app-border: #343747;
+  --app-accent: #a69bff;
+  --app-primary: #a69bff;
+  color: var(--app-text);
+  background: #11131a;
+}
+
+.app-web .admin-shell.is-dark .admin-sidebar,
+.app-web .admin-shell.is-dark .admin-topbar {
+  border-color: #2b2e3b;
+  background: #171923;
+}
+
+.app-web .admin-shell.is-dark .admin-workspace {
+  background: #11131a;
+}
+
+.app-web .admin-shell.is-dark .admin-brand-copy span,
+.app-web .admin-shell.is-dark .admin-nav-label,
+.app-web .admin-shell.is-dark .admin-breadcrumb,
+.app-web .admin-shell.is-dark .admin-profile-email {
+  color: #a5a9bc;
+}
+
+.app-web .admin-shell.is-dark .admin-tabs button {
+  color: #b7bbcc;
+}
+
+.app-web .admin-shell.is-dark .admin-tabs button:hover {
+  background: #28283c;
+  color: #c5bcff;
+}
+
+.app-web .admin-shell.is-dark .admin-tabs button.is-active {
+  background: #5146f5;
+  color: #fff;
+}
+
+.app-web .admin-shell.is-dark .admin-sidebar-footer {
+  border-color: #343747;
+  background: #1d202b;
+  color: #c1c5d5;
+}
+
+.app-web .admin-shell.is-dark .admin-sidebar-footer small {
+  color: #a5a9bc;
+}
+
+.app-web .admin-shell.is-dark .admin-return-button,
+.app-web .admin-shell.is-dark .admin-mobile-menu-toggle {
+  border-color: #3a3d4d;
+  background: #20232e;
+  color: #c2bbff;
+}
+
+.app-web .admin-shell .admin-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.app-web .admin-shell .admin-theme-toggle {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 11px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-card);
+  color: var(--app-text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.app-web .admin-shell .admin-profile {
+  position: relative;
+}
+
+.app-web .admin-shell .admin-account-trigger {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 8px 4px 4px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--app-text);
+  cursor: pointer;
+}
+
+.app-web .admin-shell .admin-account-trigger:hover,
+.app-web .admin-shell .admin-account-trigger[aria-expanded="true"] {
+  border-color: var(--app-border);
+  background: var(--app-bg);
+}
+
+.app-web .admin-shell .admin-profile-avatar {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #eaf1ff;
+  color: #5146f5;
+}
+
+.app-web .admin-shell .admin-profile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.app-web .admin-shell .admin-profile-email {
+  max-width: 220px;
+  overflow: hidden;
+  color: #52627a;
+  font-size: 11px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-web .admin-shell .admin-account-chevron {
+  flex: 0 0 auto;
+  color: var(--app-muted);
+}
+
+.app-web .admin-shell.is-dark .admin-profile-avatar {
+  background: #302d4d;
+  color: #c5bcff;
+}
+
+.app-web .admin-shell .admin-account-popover {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 9px);
+  right: 0;
+  display: grid;
+  width: min(290px, calc(100vw - 32px));
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--app-border);
+  border-radius: 15px;
+  background: var(--app-card);
+  color: var(--app-text);
+  box-shadow: 0 16px 40px rgba(20, 24, 40, 0.18);
+}
+
+.app-web .admin-shell .admin-account-caption {
+  color: var(--app-muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.app-web .admin-shell .admin-account-email {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.app-web .admin-shell .admin-profile-file-input {
+  display: none;
+}
+
+.app-web .admin-shell .admin-account-action,
+.app-web .admin-shell .admin-account-logout {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 1px solid var(--app-border);
+  border-radius: 9px;
+  background: var(--app-bg);
+  color: var(--app-text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.app-web .admin-shell .admin-account-action.is-secondary {
+  justify-content: center;
+  color: var(--app-muted);
+  font-weight: 600;
+}
+
+.app-web .admin-shell .admin-account-logout {
+  margin-top: 3px;
+  border-color: #efcaca;
+  background: #fff5f5;
+  color: #a33838;
+}
+
+.app-web .admin-shell.is-dark .admin-account-logout {
+  border-color: #593839;
+  background: #302124;
+  color: #ffb8b8;
+}
+
+.app-web .admin-shell .admin-account-error {
+  margin: 0;
+  color: #b42318;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.app-web .admin-shell.is-dark .admin-account-error {
+  color: #ffaaaa;
+}
+
+.app-web .admin-shell.is-dark .admin-overview-stat,
+.app-web .admin-shell.is-dark .admin-analytics-card,
+.app-web .admin-shell.is-dark .admin-content,
+.app-web .admin-shell.is-dark .admin-summary article,
+.app-web .admin-shell.is-dark .admin-member-baptism-card,
+.app-web .admin-shell.is-dark .admin-announcement-form,
+.app-web .admin-shell.is-dark .admin-countdown-fields {
+  border-color: #303341;
+  background: #1d202b;
+  color: var(--app-text);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+
+.app-web .admin-shell.is-dark .admin-overview-stat:hover {
+  border-color: #5146a4;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.26);
+}
+
+.app-web .admin-shell.is-dark .admin-overview-stat-copy > span,
+.app-web .admin-shell.is-dark .admin-overview-stat-copy small,
+.app-web .admin-shell.is-dark .admin-panel-eyebrow,
+.app-web .admin-shell.is-dark .admin-curve-legend-item,
+.app-web .admin-shell.is-dark .admin-donut-center span {
+  color: #a5a9bc;
+}
+
+.app-web .admin-shell.is-dark .admin-overview-stat-ring-track,
+.app-web .admin-shell.is-dark .admin-donut-track {
+  stroke: #3a3d4c;
+}
+
+.app-web .admin-shell.is-dark .admin-overview-stat-icon-glyph {
+  background: color-mix(in srgb, var(--stat-accent, #a69bff) 24%, #1d202b);
+}
+
+.app-web .admin-shell.is-dark .admin-overview-stat.is-loading .admin-overview-stat-icon,
+.app-web .admin-shell.is-dark .admin-overview-stat.is-loading .admin-overview-stat-copy > span,
+.app-web .admin-shell.is-dark .admin-overview-stat.is-loading .admin-overview-stat-copy strong,
+.app-web .admin-shell.is-dark .admin-overview-stat.is-loading .admin-overview-stat-copy small {
+  background: linear-gradient(90deg, #292c38 25%, #343746 48%, #292c38 70%);
+  background-size: 220% 100%;
+}
+
+.app-web .admin-shell.is-dark .admin-overview-stat.is-loading .admin-overview-stat-icon::after {
+  border-color: #3a3d4c;
+  border-top-color: #a69bff;
+  border-right-color: #a69bff;
+}
+
+.app-web .admin-shell.is-dark .admin-loading-bar.is-active {
+  background: #303341;
+}
+
+.app-web .admin-shell.is-dark .admin-panel-icon {
+  background: #302d4d;
+  color: #c5bcff;
+}
+
+.app-web .admin-shell.is-dark .admin-curve-gridline {
+  stroke: rgba(165, 169, 188, 0.2);
+}
+
+.app-web .admin-shell.is-dark .admin-curve-node {
+  fill: #1d202b;
+}
+
+.app-web .admin-shell.is-dark .admin-donut:not(.is-gauge) .admin-donut-center {
+  background: #1d202b;
+}
+
+.app-web .admin-shell.is-dark .admin-donut.is-gauge .admin-donut-center {
+  background: transparent;
+}
+
+.app-web .admin-shell.is-dark .admin-donut-center strong {
+  color: #f0f1f8;
+}
+
+.app-web .admin-shell.is-dark .admin-summary-icon {
+  background: #302d4d;
+  color: #c5bcff;
+}
+
+.app-web .admin-shell.is-dark .admin-content .admin-filter select,
+.app-web .admin-shell.is-dark .admin-record-fields select,
+.app-web .admin-shell.is-dark .admin-announcement-fields input:not([type="checkbox"]),
+.app-web .admin-shell.is-dark .admin-announcement-fields select,
+.app-web .admin-shell.is-dark .admin-announcement-fields textarea,
+.app-web .admin-shell.is-dark .admin-countdown-schedule input,
+.app-web .admin-shell.is-dark .admin-countdown-schedule select {
+  border-color: #3a3d4c;
+  background: #151720;
+  color: #f0f1f8;
+}
+
+.app-web .admin-shell.is-dark .admin-secondary-button {
+  border-color: #3a3d4c;
+  background: #20232e;
+  color: #d3d5e0;
+}
+
+.app-web .admin-shell.is-dark .admin-record {
+  border-color: #303341;
+  background: #171923;
+}
+
+.app-web .admin-shell.is-dark .admin-member-table-wrap {
+  border-color: #343747;
+}
+
+.app-web .admin-shell.is-dark .admin-member-table th {
+  background: #171923;
+  color: #a5a9bc;
+}
+
+.app-web .admin-shell.is-dark .admin-member-table th,
+.app-web .admin-shell.is-dark .admin-member-table td {
+  border-color: #343747;
+}
+
+.app-web .admin-shell.is-dark .admin-settings-form input {
+  border-color: #3a3d4c;
+  background: #151720;
+  color: #f0f1f8;
+}
+
+.app-web .admin-shell .admin-settings-form {
+  display: grid;
+  max-width: 720px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 14px;
+}
+
+.app-web .admin-shell .admin-settings-form label {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  color: var(--app-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.app-web .admin-shell .admin-settings-form input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-card);
+  color: var(--app-text);
+  font: inherit;
+}
+
+.app-web .admin-shell .admin-settings-form .admin-primary-button {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 10px;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.app-web .admin-shell .admin-settings-form .admin-primary-button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.app-web .admin-shell .admin-settings-security {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 24px;
+  color: var(--app-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.app-web .admin-shell .admin-settings-security svg {
+  flex: 0 0 auto;
+  color: #28ad7a;
+}
+
+.app-web .admin-shell .admin-settings-list h3 {
+  margin: 0 0 12px;
+  color: var(--app-text);
+  font-size: 15px;
+}
+
+.app-web .admin-shell .admin-settings-admin {
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 11px;
+  background: var(--app-bg);
+}
+
+.app-web .admin-shell .admin-settings-admin + .admin-settings-admin {
+  margin-top: 8px;
+}
+
+.app-web .admin-shell .admin-settings-admin-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: #eaf1ff;
+  color: #5146f5;
+}
+
+.app-web .admin-shell.is-dark .admin-settings-admin-icon {
+  background: #302d4d;
+  color: #c5bcff;
+}
+
+.app-web .admin-shell .admin-settings-admin-details {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.app-web .admin-shell .admin-settings-admin-details strong {
+  overflow-wrap: anywhere;
+  color: var(--app-text);
+  font-size: 12px;
+}
+
+.app-web .admin-shell .admin-settings-admin-details small {
+  color: var(--app-muted);
+  font-size: 10px;
+}
+
+@media (max-width: 700px) {
+  .app-web .admin-shell .admin-topbar-actions {
+    gap: 5px;
+  }
+
+  .app-web .admin-shell .admin-theme-toggle {
+    width: 36px;
+    min-width: 36px;
+    padding: 8px;
+  }
+
+  .app-web .admin-shell .admin-theme-toggle span {
+    display: none;
+  }
+
+  .app-web .admin-shell .admin-account-trigger {
+    gap: 5px;
+  }
+
+  .app-web .admin-shell .admin-settings-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .app-native.app-shell-home .app-header {
   display: none !important;
 }

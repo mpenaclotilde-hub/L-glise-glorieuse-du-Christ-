@@ -41,6 +41,10 @@ const loginSchema = z.object({
   email: z.string().trim().email().max(254),
   password: z.string().min(1).max(200),
 }).strict();
+const adminCreationSchema = z.object({
+  email: z.string().trim().email().max(254),
+  password: z.string().min(14).max(128),
+}).strict();
 
 const memberRegisterSchema = z.object({
   firstName: z.string().trim().min(1).max(80),
@@ -495,6 +499,7 @@ export function createApp({
   }
 
   const db = openDatabase(databasePath);
+  const ownerEmail = adminEmail.trim().toLowerCase();
   const uploadDirectory = join(dirname(resolve(databasePath)), "uploads");
   mkdirSync(uploadDirectory, { recursive: true });
   const testimonyAudioDirectory = join(dirname(resolve(databasePath)), "testimony-audio");
@@ -503,10 +508,9 @@ export function createApp({
   if (!existingAdmin) {
     const passwordHash = bcrypt.hashSync(adminPassword, 12);
     db.prepare("INSERT INTO admins (email, password_hash, role) VALUES (?, ?, 'admin')")
-      .run(adminEmail.trim().toLowerCase(), passwordHash);
+      .run(ownerEmail, passwordHash);
   }
 
-  const adminRows = db.prepare("SELECT id, email, password_hash FROM admins").all();
   const dummyPasswordHash = bcrypt.hashSync(randomUUID(), 12);
   const dummyMemberPasswordHash = bcrypt.hashSync(randomUUID(), 12);
   const allowedOrigins = new Set([
@@ -596,17 +600,33 @@ export function createApp({
       return;
     }
 
+    let claims;
     try {
-      const claims = jwt.verify(token, jwtSecret, { algorithms: ["HS256"] });
-      if (claims.role !== "admin" || typeof claims.sub !== "string") {
-        response.status(403).json({ message: "Accès administrateur requis." });
-        return;
-      }
-      request.adminId = Number(claims.sub);
-      next();
+      claims = jwt.verify(token, jwtSecret, { algorithms: ["HS256"] });
     } catch {
       response.status(401).json({ message: "Session invalide ou expirée." });
+      return;
     }
+
+    if (claims.role !== "admin" || typeof claims.sub !== "string") {
+      response.status(403).json({ message: "Accès administrateur requis." });
+      return;
+    }
+
+    const adminId = Number(claims.sub);
+    if (!Number.isSafeInteger(adminId)) {
+      response.status(401).json({ message: "Session invalide ou expirée." });
+      return;
+    }
+    const admin = db.prepare("SELECT id, email FROM admins WHERE id = ?").get(adminId);
+    if (!admin) {
+      response.status(401).json({ message: "Ce compte administrateur n’existe plus." });
+      return;
+    }
+
+    request.adminId = adminId;
+    request.admin = admin;
+    next();
   }
 
   app.get("/api/health", (_request, response) => {
@@ -910,7 +930,9 @@ export function createApp({
     }
 
     const email = parsed.data.email.toLowerCase();
-    const admin = adminRows.find((row) => row.email.toLowerCase() === email);
+    const admin = db.prepare(
+      "SELECT id, email, password_hash FROM admins WHERE email = ?",
+    ).get(email);
     const passwordMatches = await bcrypt.compare(
       parsed.data.password,
       admin?.password_hash ?? dummyPasswordHash,
@@ -929,7 +951,11 @@ export function createApp({
     response.json({
       token,
       expiresIn: 1200,
-      admin: { email: admin.email, role: "admin" },
+      admin: {
+        email: admin.email,
+        role: "admin",
+        isOwner: admin.email.toLowerCase() === ownerEmail,
+      },
     });
   });
 
@@ -1266,6 +1292,61 @@ export function createApp({
   });
 
   app.use("/api/admin", adminLimit, authenticateAdmin);
+
+  app.get("/api/admin/auth/me", (request, response) => {
+    response.json({
+      admin: {
+        email: request.admin.email,
+        role: "admin",
+        isOwner: request.admin.email.toLowerCase() === ownerEmail,
+      },
+    });
+  });
+
+  app.get("/api/admin/administrators", (request, response) => {
+    if (request.admin.email.toLowerCase() !== ownerEmail) {
+      response.status(403).json({ message: "Seul le compte principal peut gérer les administrateurs." });
+      return;
+    }
+
+    const administrators = db.prepare(`
+      SELECT id, email, created_at AS createdAt FROM admins ORDER BY email COLLATE NOCASE
+    `).all();
+    response.json({ administrators });
+  });
+
+  app.post("/api/admin/administrators", async (request, response) => {
+    if (request.admin.email.toLowerCase() !== ownerEmail) {
+      response.status(403).json({ message: "Seul le compte principal peut gérer les administrateurs." });
+      return;
+    }
+
+    const parsed = adminCreationSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({
+        message: "Indiquez un e-mail valide et un mot de passe d’au moins 14 caractères.",
+      });
+      return;
+    }
+
+    const email = parsed.data.email.toLowerCase();
+    const passwordHash = await bcrypt.hash(parsed.data.password, 12);
+    const result = db.prepare(`
+      INSERT INTO admins (email, password_hash, role)
+      VALUES (?, ?, 'admin')
+      ON CONFLICT(email) DO NOTHING
+    `).run(email, passwordHash);
+    if (result.changes === 0) {
+      response.status(409).json({ message: "Un compte administrateur utilise déjà cet e-mail." });
+      return;
+    }
+
+    response.status(201).json({
+      administrator: db.prepare(`
+        SELECT id, email, created_at AS createdAt FROM admins WHERE email = ?
+      `).get(email),
+    });
+  });
 
   app.get("/api/admin/prayers", (request, response) => {
     const pagination = paginationSchema.safeParse(request.query);
