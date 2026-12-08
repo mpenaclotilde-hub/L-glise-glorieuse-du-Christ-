@@ -1,6 +1,7 @@
 import { createElement, useCallback, useEffect, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import {
+  Activity,
   CheckCircle2,
   CalendarDays,
   ChevronLeft,
@@ -484,7 +485,7 @@ function RegistrationStatusActions({ registration, onUpdate }) {
   );
 }
 
-function StatusOverviewCard({ eyebrow, title, icon, metrics, maxValue }) {
+function StatusOverviewCard({ eyebrow, title, icon, metrics, maxValue, onMetricClick }) {
   const chartWidth = 640;
   const baseline = 166;
   const points = metrics.map((metric, index) => {
@@ -516,23 +517,27 @@ function StatusOverviewCard({ eyebrow, title, icon, metrics, maxValue }) {
       </div>
       <div
         className="admin-curve-chart"
-        role="img"
-        aria-label={`${title} : ${metrics.map((metric) => `${metric.label}, ${metric.value}`).join("; ")}`}
       >
-        <svg className="admin-curve-svg" viewBox="0 0 640 190" preserveAspectRatio="none" aria-hidden="true">
+        <svg
+          className="admin-curve-svg"
+          viewBox="0 0 640 190"
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={`${title} : ${metrics.map((metric) => `${metric.label}, ${metric.value}`).join("; ")}`}
+        >
           <defs>
             <linearGradient id="admin-curve-line" x1="0" x2="1">
-              <stop offset="0%" stopColor="#38bdf8" />
-              <stop offset="100%" stopColor="#1d4ed8" />
+              <stop offset="0%" stopColor="#8b7bff" />
+              <stop offset="100%" stopColor="#5146f5" />
             </linearGradient>
             <linearGradient id="admin-curve-area" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="#2563eb" stopOpacity="0.2" />
-              <stop offset="100%" stopColor="#2563eb" stopOpacity="0.01" />
+              <stop offset="0%" stopColor="#6659f5" stopOpacity="0.2" />
+              <stop offset="100%" stopColor="#6659f5" stopOpacity="0.01" />
             </linearGradient>
           </defs>
           <path className="admin-curve-gridline" d="M28 48 H612 M28 106 H612 M28 166 H612" />
           {areaPath && <path className="admin-curve-area" d={areaPath} />}
-          {points.length > 1 && <path className="admin-curve-line" d={linePath} />}
+          {points.length > 1 && <path className="admin-curve-line" d={linePath} pathLength="1" />}
           {points.map((point) => (
             <circle
               className="admin-curve-node"
@@ -546,13 +551,32 @@ function StatusOverviewCard({ eyebrow, title, icon, metrics, maxValue }) {
           ))}
         </svg>
         <div className="admin-curve-legend">
-          {metrics.map((metric) => (
-            <div className="admin-curve-legend-item" key={metric.label}>
-              <span className={`admin-curve-legend-mark ${metric.className || "is-role"}`} />
-              <span>{metric.label}</span>
-              <strong><AnimatedNumber value={metric.value} /></strong>
-            </div>
-          ))}
+          {metrics.map((metric) => {
+            const content = (
+              <>
+                <span className={`admin-curve-legend-mark ${metric.className || "is-role"}`} />
+                <span>{metric.label}</span>
+                <strong><AnimatedNumber value={metric.value} /></strong>
+              </>
+            );
+            const key = metric.key || metric.label;
+
+            return onMetricClick ? (
+              <button
+                type="button"
+                className="admin-curve-legend-item is-interactive"
+                key={key}
+                onClick={() => onMetricClick(metric.key)}
+                aria-label={`Afficher la section ${metric.label}`}
+              >
+                {content}
+              </button>
+            ) : (
+              <div className="admin-curve-legend-item" key={key}>
+                {content}
+              </div>
+            );
+          })}
         </div>
       </div>
     </article>
@@ -645,6 +669,7 @@ export default function AdminDashboard({ onBack }) {
   const [testimonies, setTestimonies] = useState([]);
   const [summary, setSummary] = useState({ registrations: {}, donations: {} });
   const [overviewStats, setOverviewStats] = useState(null);
+  const [overviewAnimationKey, setOverviewAnimationKey] = useState(0);
   const [registrationPagination, setRegistrationPagination] = useState(null);
   const [donationPagination, setDonationPagination] = useState(null);
   const [registrationPage, setRegistrationPage] = useState(1);
@@ -889,6 +914,7 @@ export default function AdminDashboard({ onBack }) {
   }, [expireSession]);
 
   const loadOverview = useCallback(async (token, signal) => {
+    setOverviewAnimationKey((current) => current + 1);
     try {
       const paths = [
         "/api/admin/registrations?page=1&limit=1",
@@ -1442,6 +1468,14 @@ export default function AdminDashboard({ onBack }) {
     { label: "Échoués", value: donationCounts.failed ?? 0, className: "is-rejected" },
     { label: "En cours", value: donationCounts.pending ?? 0, className: "is-role" },
   ];
+  const primaryOverviewKeys = ["registrations", "members", "donations"];
+  const primaryOverviewStats = primaryOverviewKeys
+    .map((key) => overviewStats?.find((stat) => stat.key === key))
+    .filter(Boolean);
+  const activityOverviewStats = overviewStats
+    ?.filter((stat) => !primaryOverviewKeys.includes(stat.key))
+    .map((stat) => ({ key: stat.key, label: stat.title, value: stat.value })) ?? [];
+  const maxActivityOverviewValue = Math.max(...activityOverviewStats.map((metric) => metric.value), 1);
   const sectionCopy = {
     overview: ["Vue d’ensemble", "Un aperçu des statistiques et de l’activité de chaque section."],
     registrations: ["Inscriptions", "Consultez et traitez les demandes d’adhésion et de formation."],
@@ -1889,43 +1923,93 @@ export default function AdminDashboard({ onBack }) {
           </header>
 
           {section === "overview" && (
-            <section className="admin-overview-stat-grid" aria-label="Statistiques de l’administration">
-              {overviewStats
-                ? overviewStats.map((stat, index) => {
-                  const Icon = stat.icon;
-                  return (
-                    <button
-                      type="button"
-                      className="admin-overview-stat"
-                      key={stat.key}
-                      style={{ "--card-index": index }}
-                      onClick={() => selectSection(stat.key)}
-                    >
-                      <span className="admin-overview-stat-icon">
-                        <Icon size={18} aria-hidden="true" />
-                      </span>
-                      <span className="admin-overview-stat-copy">
-                        <span>{stat.title}</span>
-                        <strong><AnimatedNumber value={stat.value} delay={(index % 5) * 70} /></strong>
-                        <small>{stat.detail}</small>
-                      </span>
-                      <ChevronRight className="admin-overview-stat-arrow" size={16} aria-hidden="true" />
-                    </button>
-                  );
-                })
-                : loading
-                  ? Array.from({ length: 9 }, (_, index) => (
-                    <div className="admin-overview-stat is-loading" key={`overview-loading-${index}`} aria-hidden="true">
-                      <span className="admin-overview-stat-icon" />
-                      <span className="admin-overview-stat-copy">
-                        <span />
-                        <strong />
-                        <small />
-                      </span>
-                    </div>
-                  ))
-                  : <p className="admin-empty">Les statistiques ne sont pas disponibles. Actualisez pour réessayer.</p>}
-            </section>
+            <>
+              <section className="admin-overview-stat-grid" aria-label="Statistiques principales">
+                {overviewStats
+                  ? primaryOverviewStats.map((stat, index) => {
+                    const Icon = stat.icon;
+                    return (
+                      <button
+                        type="button"
+                        className="admin-overview-stat"
+                        key={`${stat.key}-${overviewAnimationKey}`}
+                        style={{
+                          "--card-index": index,
+                          "--stat-accent": ["#5146f5", "#28ad7a", "#7868f4"][index],
+                        }}
+                        onClick={() => selectSection(stat.key)}
+                      >
+                        <span className="admin-overview-stat-icon">
+                          <svg className="admin-overview-stat-ring" viewBox="0 0 52 52" aria-hidden="true">
+                            <circle className="admin-overview-stat-ring-track" cx="26" cy="26" r="22" />
+                            <circle
+                              className="admin-overview-stat-ring-progress"
+                              cx="26"
+                              cy="26"
+                              r="22"
+                              strokeDasharray="138.23"
+                              strokeDashoffset="138.23"
+                              style={{ animationDelay: `${index * 100}ms` }}
+                            />
+                          </svg>
+                          <span className="admin-overview-stat-icon-glyph">
+                            <Icon size={18} aria-hidden="true" />
+                          </span>
+                        </span>
+                        <span className="admin-overview-stat-copy">
+                          <span>{stat.title}</span>
+                          <strong><AnimatedNumber value={stat.value} delay={index * 70} /></strong>
+                          <small>{stat.detail}</small>
+                        </span>
+                        <ChevronRight className="admin-overview-stat-arrow" size={16} aria-hidden="true" />
+                      </button>
+                    );
+                  })
+                  : loading
+                    ? Array.from({ length: 3 }, (_, index) => (
+                      <div className="admin-overview-stat is-loading" key={`overview-loading-${index}`} aria-hidden="true">
+                        <span className="admin-overview-stat-icon" />
+                        <span className="admin-overview-stat-copy">
+                          <span />
+                          <strong />
+                          <small />
+                        </span>
+                      </div>
+                    ))
+                    : <p className="admin-empty">Les statistiques ne sont pas disponibles. Actualisez pour réessayer.</p>}
+              </section>
+
+              {overviewStats && (
+                <section className="admin-overview-grid" aria-label="Activité de l’Église">
+                  <StatusOverviewCard
+                    key={`overview-activity-${overviewAnimationKey}`}
+                    eyebrow="VUE D’ENSEMBLE"
+                    title="Activité de l’Église"
+                    icon={Activity}
+                    metrics={activityOverviewStats}
+                    maxValue={maxActivityOverviewValue}
+                    onMetricClick={(key) => selectSection(key)}
+                  />
+                  <AdminDonutCard
+                    eyebrow="SUIVI DES MEMBRES"
+                    title="Adhésions validées"
+                    value={confirmedMemberCount}
+                    total={memberCount}
+                    centerLabel="validées"
+                    variant="gauge"
+                    animationKey={overviewAnimationKey}
+                    metrics={[
+                      { label: "Membres validés", value: confirmedMemberCount, className: "is-confirmed" },
+                      {
+                        label: "En attente ou refusés",
+                        value: Math.max(memberCount - confirmedMemberCount, 0),
+                        className: "is-pending",
+                      },
+                    ]}
+                  />
+                </section>
+              )}
+            </>
           )}
 
           {section === "registrations" && (
