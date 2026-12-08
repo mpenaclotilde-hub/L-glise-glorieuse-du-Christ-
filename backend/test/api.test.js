@@ -13,6 +13,18 @@ import { openDatabase } from "../src/db.js";
 const ADMIN_EMAIL = "admin@example.org";
 const ADMIN_PASSWORD = "test-password-that-is-long-enough";
 const JWT_SECRET = "unit-test-jwt-secret-with-at-least-32-characters";
+const ADMIN_PERMISSION_KEYS = [
+  "overview",
+  "registrations",
+  "members",
+  "servants",
+  "training",
+  "donations",
+  "visits",
+  "prayers",
+  "testimonies",
+  "announcements",
+];
 const key = (lastDigit) => `d5a4e5f0-1200-4000-8000-00000000000${lastDigit}`;
 
 test("donation provider migration keeps existing records and accepts card methods", async (t) => {
@@ -56,6 +68,37 @@ test("donation provider migration keeps existing records and accepts card method
   for (const operator of ["Visa / Mastercard", "PayPal"]) {
     assert.doesNotThrow(() => insertDonation.run("Aline Mabiala", "061234567", "061234567", 5000, operator));
   }
+});
+
+test("legacy administrator accounts start without access until the Super admin assigns sections", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "egc-admin-permission-migration-"));
+  const databasePath = path.join(directory, "legacy.sqlite");
+  const legacyDb = new DatabaseSync(databasePath);
+  legacyDb.exec(`
+    CREATE TABLE admins (
+      id INTEGER PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL CHECK (role = 'admin'),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    INSERT INTO admins (email, password_hash, role)
+    VALUES ('legacy@example.org', 'hashed-password', 'admin');
+  `);
+  legacyDb.close();
+
+  let db;
+  t.after(async () => {
+    db?.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  db = openDatabase(databasePath);
+  assert.deepEqual(
+    JSON.parse(db.prepare("SELECT permissions_json FROM admins WHERE email = ?")
+      .get("legacy@example.org").permissions_json),
+    [],
+  );
 });
 
 test("registrations are idempotent, validated duplicates are blocked, and donations stay unpaid", async (t) => {
@@ -156,13 +199,16 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   const loginData = await login.json();
   const { token } = loginData;
   assert.equal(loginData.admin.isOwner, true);
+  assert.equal(loginData.admin.role, "super_admin");
+  assert.deepEqual(loginData.admin.permissions, ADMIN_PERMISSION_KEYS);
   const adminHeaders = { Authorization: `Bearer ${token}` };
 
   const ownerProfile = await request("/api/admin/auth/me", { headers: adminHeaders });
   assert.deepEqual((await ownerProfile.json()).admin, {
     email: ADMIN_EMAIL,
-    role: "admin",
+    role: "super_admin",
     isOwner: true,
+    permissions: ADMIN_PERMISSION_KEYS,
   });
   const shortAdminPassword = await jsonRequest(
     "/api/admin/administrators",
@@ -171,19 +217,33 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     adminHeaders,
   );
   assert.equal(shortAdminPassword.status, 400);
+  const tooManyAdminPermissions = await jsonRequest(
+    "/api/admin/administrators",
+    "POST",
+    {
+      email: "overprivileged@example.org",
+      password: "another-password-long-enough",
+      permissions: ["overview", "prayers", "visits"],
+    },
+    adminHeaders,
+  );
+  assert.equal(tooManyAdminPermissions.status, 400);
 
   const createAdmin = await jsonRequest(
     "/api/admin/administrators",
     "POST",
-    { email: "helper@example.org", password: "helper-password-long-enough" },
+    {
+      email: "helper@example.org",
+      password: "helper-password-long-enough",
+      permissions: ["overview", "prayers"],
+    },
     adminHeaders,
   );
   assert.equal(createAdmin.status, 201);
-  assert.deepEqual(Object.keys((await createAdmin.json()).administrator).sort(), [
-    "createdAt",
-    "email",
-    "id",
-  ]);
+  assert.deepEqual(
+    (await createAdmin.json()).administrator.permissions,
+    ["overview", "prayers"],
+  );
   const savedAdmin = db.prepare("SELECT password_hash FROM admins WHERE email = ?")
     .get("helper@example.org");
   assert.ok(savedAdmin.password_hash.startsWith("$2"));
@@ -206,7 +266,12 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   assert.equal(helperLoginData.admin.isOwner, false);
   const helperHeaders = { Authorization: `Bearer ${helperLoginData.token}` };
   const helperProfile = await request("/api/admin/auth/me", { headers: helperHeaders });
-  assert.equal((await helperProfile.json()).admin.isOwner, false);
+  assert.deepEqual((await helperProfile.json()).admin, {
+    email: "helper@example.org",
+    role: "admin",
+    isOwner: false,
+    permissions: ["overview", "prayers"],
+  });
   const helperCannotListAdmins = await request("/api/admin/administrators", {
     headers: helperHeaders,
   });
@@ -218,11 +283,65 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     helperHeaders,
   );
   assert.equal(helperCannotCreateAdmins.status, 403);
+  assert.equal((await request("/api/admin/prayers", { headers: helperHeaders })).status, 200);
+  assert.equal((await request("/api/admin/annonces", { headers: helperHeaders })).status, 403);
+  assert.equal((await request("/api/admin/registrations", { headers: helperHeaders })).status, 403);
+  const helperOverview = await request("/api/admin/overview", { headers: helperHeaders });
+  assert.equal(helperOverview.status, 200);
+  assert.deepEqual((await helperOverview.json()).stats.map(({ key: statKey }) => statKey), [
+    "prayers",
+  ]);
+  const helperCannotEditPermissions = await jsonRequest(
+    `/api/admin/administrators/${db.prepare("SELECT id FROM admins WHERE email = ?").get("helper@example.org").id}/permissions`,
+    "PATCH",
+    { permissions: ["announcements"] },
+    helperHeaders,
+  );
+  assert.equal(helperCannotEditPermissions.status, 403);
 
   const ownerAdminList = await request("/api/admin/administrators", { headers: adminHeaders });
   const listedAdmins = await ownerAdminList.json();
   assert.equal(listedAdmins.administrators.length, 2);
   assert.equal(JSON.stringify(listedAdmins).includes("password_hash"), false);
+  assert.equal(
+    listedAdmins.administrators.find((administrator) => administrator.email === ADMIN_EMAIL).role,
+    "super_admin",
+  );
+  const helperId = listedAdmins.administrators
+    .find((administrator) => administrator.email === "helper@example.org").id;
+  const removeAllHelperAccess = await jsonRequest(
+    `/api/admin/administrators/${helperId}/permissions`,
+    "PATCH",
+    { permissions: [] },
+    adminHeaders,
+  );
+  assert.equal(removeAllHelperAccess.status, 400);
+  const ownerId = listedAdmins.administrators
+    .find((administrator) => administrator.email === ADMIN_EMAIL).id;
+  const restrictSuperAdmin = await jsonRequest(
+    `/api/admin/administrators/${ownerId}/permissions`,
+    "PATCH",
+    { permissions: ["overview"] },
+    adminHeaders,
+  );
+  assert.equal(restrictSuperAdmin.status, 400);
+  const invalidPermissions = await jsonRequest(
+    `/api/admin/administrators/${helperId}/permissions`,
+    "PATCH",
+    { permissions: ["overview", "unknown-tab"] },
+    adminHeaders,
+  );
+  assert.equal(invalidPermissions.status, 400);
+  const revokePrayerAccess = await jsonRequest(
+    `/api/admin/administrators/${helperId}/permissions`,
+    "PATCH",
+    { permissions: ["announcements"] },
+    adminHeaders,
+  );
+  assert.equal(revokePrayerAccess.status, 200);
+  assert.equal((await request("/api/admin/prayers", { headers: helperHeaders })).status, 403);
+  assert.equal((await request("/api/admin/annonces", { headers: helperHeaders })).status, 200);
+  assert.equal((await request("/api/admin/overview", { headers: helperHeaders })).status, 403);
 
   const unauthenticatedPrayers = await request("/api/admin/prayers");
   assert.equal(unauthenticatedPrayers.status, 401);
@@ -436,6 +555,43 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     services: "Chantre",
   }, { "Idempotency-Key": "d5a4e5f0-1200-4000-8000-000000000010" });
   assert.equal(memberDetails.status, 201);
+
+  const assignMemberAccess = await jsonRequest(
+    `/api/admin/administrators/${helperId}/permissions`,
+    "PATCH",
+    { permissions: ["members"] },
+    adminHeaders,
+  );
+  assert.equal(assignMemberAccess.status, 200);
+  assert.equal((await request("/api/admin/annonces", { headers: helperHeaders })).status, 403);
+  const helperMemberList = await request(
+    "/api/admin/registrations?registrationKind=membership&baptism=baptized",
+    { headers: helperHeaders },
+  );
+  assert.equal(helperMemberList.status, 200);
+  const helperMemberData = await helperMemberList.json();
+  assert.deepEqual(Object.keys(helperMemberData.summary).sort(), [
+    "membershipBaptism",
+    "memberships",
+  ]);
+  assert.equal(helperMemberData.registrations.length, 1);
+  const helperCannotReadOtherRegistrationKinds = await request(
+    "/api/admin/registrations?registrationKind=formation",
+    { headers: helperHeaders },
+  );
+  assert.equal(helperCannotReadOtherRegistrationKinds.status, 403);
+  const helperCannotReadServantDirectory = await request(
+    "/api/admin/registrations?registrationKind=membership&hasRole=true",
+    { headers: helperHeaders },
+  );
+  assert.equal(helperCannotReadServantDirectory.status, 403);
+  const helperCanUpdateMember = await jsonRequest(
+    `/api/admin/registrations/${helperMemberData.registrations[0].id}`,
+    "PATCH",
+    { churchStatus: "Assistant(e)" },
+    helperHeaders,
+  );
+  assert.equal(helperCanUpdateMember.status, 200);
 
   const baptizedMembersResponse = await request(
     "/api/admin/registrations?registrationKind=membership&baptism=baptized",

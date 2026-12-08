@@ -59,6 +59,26 @@ const ADMIN_DATA_KEY = "egc-admin-data";
 const ADMIN_THEME_KEY = "egc-admin-theme";
 const ADMIN_AVATAR_KEY_PREFIX = "egc-admin-avatar:";
 const MAX_ADMIN_AVATAR_SIZE = 5 * 1024 * 1024;
+const ADMIN_PERMISSION_OPTIONS = [
+  { key: "overview", label: "Vue d’ensemble", Icon: LayoutDashboard },
+  { key: "registrations", label: "Inscriptions", Icon: ClipboardList },
+  { key: "members", label: "Membres", Icon: Users },
+  { key: "servants", label: "Serviteurs", Icon: UserRound },
+  { key: "training", label: "Formations", Icon: GraduationCap },
+  { key: "donations", label: "Dons", Icon: Wallet },
+  { key: "visits", label: "Visites prévues", Icon: CalendarDays },
+  { key: "prayers", label: "Demandes de prière", Icon: Heart },
+  { key: "testimonies", label: "Témoignages", Icon: Mic },
+  { key: "announcements", label: "Annonces", Icon: Megaphone },
+];
+const ADMIN_PERMISSION_KEYS = ADMIN_PERMISSION_OPTIONS.map(({ key }) => key);
+
+function getAdminPermissions(admin) {
+  if (admin?.isOwner) return ADMIN_PERMISSION_KEYS;
+  return Array.isArray(admin?.permissions)
+    ? ADMIN_PERMISSION_KEYS.filter((permission) => admin.permissions.includes(permission))
+    : [];
+}
 
 function readCache(key, fallback = null) {
   try {
@@ -840,6 +860,9 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
   const [administrators, setAdministrators] = useState([]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [newAdminPermissions, setNewAdminPermissions] = useState([]);
+  const [permissionDrafts, setPermissionDrafts] = useState({});
+  const [savingPermissionsFor, setSavingPermissionsFor] = useState(null);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -861,6 +884,12 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Impossible de charger les administrateurs.");
       setAdministrators(data.administrators);
+      setPermissionDrafts(Object.fromEntries(
+        data.administrators.map((administrator) => [
+          administrator.id,
+          getAdminPermissions(administrator),
+        ]),
+      ));
     } catch (requestError) {
       if (signal?.aborted) return;
       console.error("Admin account list load failed:", requestError);
@@ -888,7 +917,7 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, permissions: newAdminPermissions }),
       });
       if (response.status === 401) {
         onUnauthorized();
@@ -898,6 +927,7 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
       if (!response.ok) throw new Error(data.message || "Impossible de créer ce compte.");
       setEmail("");
       setPassword("");
+      setNewAdminPermissions([]);
       setIsPasswordVisible(false);
       setNotice(`Le compte ${data.administrator.email} a été créé.`);
       await loadAdministrators();
@@ -909,12 +939,57 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
     }
   };
 
+  const saveAdministratorPermissions = async (administrator) => {
+    setSavingPermissionsFor(administrator.id);
+    setError("");
+    setNotice("");
+    try {
+      const permissions = permissionDrafts[administrator.id] ?? [];
+      const response = await fetch(
+        `${API}/api/admin/administrators/${administrator.id}/permissions`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ permissions }),
+        },
+      );
+      if (response.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Impossible d’enregistrer les accès.");
+      setAdministrators((current) => current.map((item) => (
+        item.id === administrator.id ? data.administrator : item
+      )));
+      setPermissionDrafts((current) => ({
+        ...current,
+        [administrator.id]: data.administrator.permissions,
+      }));
+      setNotice(`Les accès de ${administrator.email} ont été mis à jour.`);
+    } catch (requestError) {
+      console.error("Admin permissions update failed:", requestError);
+      setError(requestError.message || "Impossible d’enregistrer les accès.");
+    } finally {
+      setSavingPermissionsFor(null);
+    }
+  };
+
+  const togglePermission = (permissions, permission) => (
+    permissions.includes(permission)
+      ? permissions.filter((item) => item !== permission)
+      : [...permissions, permission]
+  );
+
   return (
     <section className="admin-content admin-settings">
       <div className="admin-list-heading">
         <div>
           <h2>Créer un administrateur</h2>
-          <p>Seul le compte principal peut ajouter des personnes à l’administration.</p>
+          <p>Seul le Super admin peut créer des comptes et leur attribuer un ou deux onglets selon leur fonction.</p>
         </div>
       </div>
       <form className="admin-settings-form" onSubmit={createAdministrator}>
@@ -956,7 +1031,27 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
             </button>
           </span>
         </label>
-        <button type="submit" className="admin-primary-button" disabled={submitting}>
+        <fieldset className="admin-permission-fieldset">
+          <legend>Fonction du compte : onglets autorisés (1 ou 2)</legend>
+          <div className="admin-permission-grid">
+            {ADMIN_PERMISSION_OPTIONS.map(({ key, label }) => (
+              <label className="admin-permission-option" key={key}>
+                <input
+                  type="checkbox"
+                  checked={newAdminPermissions.includes(key)}
+                  disabled={newAdminPermissions.length >= 2 && !newAdminPermissions.includes(key)}
+                  onChange={() => setNewAdminPermissions((current) => togglePermission(current, key))}
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <button
+          type="submit"
+          className="admin-primary-button"
+          disabled={submitting || newAdminPermissions.length === 0}
+        >
           <UserPlus size={16} aria-hidden="true" />
           {submitting ? "Création…" : "Créer le compte"}
         </button>
@@ -976,14 +1071,58 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
         ) : administrators.map((administrator) => (
           <div className="admin-settings-admin" key={administrator.id}>
             <span className="admin-settings-admin-icon"><UserRound size={17} aria-hidden="true" /></span>
-            <span className="admin-settings-admin-details">
-              <strong>{administrator.email}</strong>
-              <small>
-                {administrator.email.toLowerCase() === currentAdminEmail.toLowerCase()
-                  ? "Compte principal"
-                  : "Administrateur"}
-              </small>
-            </span>
+            <div className="admin-settings-admin-body">
+              <span className="admin-settings-admin-details">
+                <strong>{administrator.email}</strong>
+                <small>
+                  {administrator.isOwner
+                    ? "Super admin"
+                    : administrator.email.toLowerCase() === currentAdminEmail.toLowerCase()
+                      ? `Administrateur actuel · ${(permissionDrafts[administrator.id] ?? []).length} onglet(s)`
+                      : `${(permissionDrafts[administrator.id] ?? []).length} onglet(s) attribué(s)`}
+                </small>
+              </span>
+              {!administrator.isOwner && (
+                <>
+                  <fieldset className="admin-permission-fieldset">
+                    <legend>Fonction : onglets autorisés (1 ou 2)</legend>
+                    <div className="admin-permission-grid">
+                      {ADMIN_PERMISSION_OPTIONS.map(({ key, label }) => (
+                        <label className="admin-permission-option" key={key}>
+                          <input
+                            type="checkbox"
+                            checked={(permissionDrafts[administrator.id] ?? []).includes(key)}
+                            disabled={
+                              (permissionDrafts[administrator.id] ?? []).length >= 2 &&
+                              !(permissionDrafts[administrator.id] ?? []).includes(key)
+                            }
+                            onChange={() => setPermissionDrafts((current) => ({
+                              ...current,
+                              [administrator.id]: togglePermission(
+                                current[administrator.id] ?? [],
+                                key,
+                              ),
+                            }))}
+                          />
+                          <span>{label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <button
+                    type="button"
+                    className="admin-secondary-button admin-permission-save"
+                    disabled={
+                      savingPermissionsFor === administrator.id ||
+                      (permissionDrafts[administrator.id] ?? []).length === 0
+                    }
+                    onClick={() => saveAdministratorPermissions(administrator)}
+                  >
+                    {savingPermissionsFor === administrator.id ? "Enregistrement…" : "Enregistrer les accès"}
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         ))}
       </div>
@@ -1057,6 +1196,9 @@ function LoginForm({ onLogin }) {
 export default function AdminDashboard() {
   const [session, setSession] = useState(() => readCache(ADMIN_SESSION_KEY));
   const sessionTokenRef = useRef(session?.token ?? null);
+  const [profileState, setProfileState] = useState(() => (session?.token ? "loading" : "ready"));
+  const [profileError, setProfileError] = useState("");
+  const [profileRefreshKey, setProfileRefreshKey] = useState(0);
   const [isDarkMode, setIsDarkMode] = useState(readAdminThemePreference);
   const [section, setSection] = useState("overview");
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -1086,10 +1228,13 @@ export default function AdminDashboard() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [exporting, setExporting] = useState(false);
+  const adminPermissions = getAdminPermissions(session?.admin);
 
   const clearSession = useCallback(() => {
     sessionTokenRef.current = null;
     setSession(null);
+    setProfileState("ready");
+    setProfileError("");
     localStorage.removeItem(ADMIN_SESSION_KEY);
     localStorage.removeItem(ADMIN_DATA_KEY);
     setRegistrations([]);
@@ -1118,9 +1263,30 @@ export default function AdminDashboard() {
     setError("Votre session a expiré. Veuillez vous reconnecter.");
   }, [clearSession]);
 
+  const refreshAfterPermissionChange = useCallback(() => {
+    localStorage.removeItem(ADMIN_DATA_KEY);
+    setRegistrations([]);
+    setDonations([]);
+    setVisitPlans([]);
+    setPrayers([]);
+    setPrayerSummary({});
+    setTestimonies([]);
+    setOverviewStats(null);
+    setSummary({});
+    setProfileState("loading");
+    setProfileError("");
+    setProfileRefreshKey((current) => current + 1);
+  }, []);
+
   useEffect(() => {
-    if (!session?.token || session.admin?.isOwner !== undefined) return undefined;
+    if (!session?.token) {
+      setProfileState("ready");
+      return undefined;
+    }
     const controller = new AbortController();
+    setProfileState("loading");
+    setProfileError("");
+    localStorage.removeItem(ADMIN_DATA_KEY);
     const refreshAdminProfile = async () => {
       try {
         const response = await fetch(`${API}/api/admin/auth/me`, {
@@ -1129,26 +1295,37 @@ export default function AdminDashboard() {
         });
         if (response.status === 401) {
           expireSession();
+          setProfileState("ready");
           return;
         }
         const data = await response.json();
         if (!response.ok) throw new Error(data.message || "Impossible de vérifier le compte administrateur.");
         if (controller.signal.aborted) return;
+        const permissions = getAdminPermissions(data.admin);
+        setSection((current) => (
+          current === "settings" && data.admin.isOwner
+            ? current
+            : permissions.includes(current)
+              ? current
+              : permissions[0] ?? "no-access"
+        ));
         setSession((current) => {
           if (current?.token !== session.token) return current;
           const nextSession = { ...current, admin: data.admin };
           writeCache(ADMIN_SESSION_KEY, nextSession);
           return nextSession;
         });
+        setProfileState("ready");
       } catch (requestError) {
         if (controller.signal.aborted) return;
         console.error("Admin profile refresh failed:", requestError);
-        setError(requestError.message || "Impossible de vérifier le compte administrateur.");
+        setProfileError(requestError.message || "Impossible de vérifier les accès administrateur.");
+        setProfileState("error");
       }
     };
     refreshAdminProfile();
     return () => controller.abort();
-  }, [expireSession, session?.admin?.isOwner, session?.token]);
+  }, [expireSession, profileRefreshKey, session?.token]);
 
   useEffect(() => {
     if (!session) localStorage.removeItem(ADMIN_DATA_KEY);
@@ -1202,9 +1379,15 @@ export default function AdminDashboard() {
         expireSession();
         return;
       }
+      if (response.status === 403) {
+        refreshAfterPermissionChange();
+        return;
+      }
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.message || "Chargement impossible.");
+        const requestError = new Error(data.message || "Chargement impossible.");
+        requestError.status = response.status;
+        throw requestError;
       }
       setSummary(data.summary);
       writeCache(ADMIN_DATA_KEY, {
@@ -1223,6 +1406,10 @@ export default function AdminDashboard() {
     } catch (requestError) {
       if (signal?.aborted || sessionTokenRef.current !== token) return;
       console.error(`Admin ${selectedSection} load failed:`, requestError);
+      if (requestError.status === 403) {
+        refreshAfterPermissionChange();
+        return;
+      }
       const cached = readCache(ADMIN_DATA_KEY);
       const expectedCachedFilters = {
         statusFilter: selectedSection === "registrations" ? statusFilter : "all",
@@ -1270,6 +1457,7 @@ export default function AdminDashboard() {
     trainingStatusFilter,
     baptismFilter,
     expireSession,
+    refreshAfterPermissionChange,
   ]);
 
   const loadTestimonies = useCallback(async (token, signal) => {
@@ -1283,6 +1471,10 @@ export default function AdminDashboard() {
         expireSession();
         return;
       }
+      if (response.status === 403) {
+        refreshAfterPermissionChange();
+        return;
+      }
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Chargement impossible.");
       setTestimonies(data.testimonies);
@@ -1293,7 +1485,7 @@ export default function AdminDashboard() {
     } finally {
       if (!signal?.aborted && sessionTokenRef.current === token) setLoading(false);
     }
-  }, [expireSession]);
+  }, [expireSession, refreshAfterPermissionChange]);
 
   const loadVisitPlans = useCallback(async (token, page = 1, signal) => {
     try {
@@ -1304,6 +1496,10 @@ export default function AdminDashboard() {
       if (sessionTokenRef.current !== token) return;
       if (response.status === 401) {
         expireSession();
+        return;
+      }
+      if (response.status === 403) {
+        refreshAfterPermissionChange();
         return;
       }
       const data = await response.json();
@@ -1317,7 +1513,7 @@ export default function AdminDashboard() {
     } finally {
       if (!signal?.aborted && sessionTokenRef.current === token) setLoading(false);
     }
-  }, [expireSession]);
+  }, [expireSession, refreshAfterPermissionChange]);
 
   const loadPrayers = useCallback(async (token, page = 1, signal) => {
     try {
@@ -1328,6 +1524,10 @@ export default function AdminDashboard() {
       if (sessionTokenRef.current !== token) return;
       if (response.status === 401) {
         expireSession();
+        return;
+      }
+      if (response.status === 403) {
+        refreshAfterPermissionChange();
         return;
       }
       const data = await response.json();
@@ -1342,115 +1542,44 @@ export default function AdminDashboard() {
     } finally {
       if (!signal?.aborted && sessionTokenRef.current === token) setLoading(false);
     }
-  }, [expireSession]);
+  }, [expireSession, refreshAfterPermissionChange]);
 
   const loadOverview = useCallback(async (token, signal) => {
     setOverviewAnimationKey((current) => current + 1);
     try {
-      const paths = [
-        "/api/admin/registrations?page=1&limit=1",
-        "/api/admin/prayers?page=1&limit=1",
-        "/api/admin/visit-plans?page=1&limit=1",
-        "/api/admin/testimonies",
-        "/api/admin/annonces",
-      ];
-      const responses = await Promise.all(paths.map((path) => fetch(`${API}${path}`, {
+      const response = await fetch(`${API}/api/admin/overview`, {
         signal,
         headers: { Authorization: `Bearer ${token}` },
-      })));
-
+      });
       if (sessionTokenRef.current !== token) return;
-      if (responses.some((response) => response.status === 401)) {
+      if (response.status === 401) {
         expireSession();
         return;
       }
-
-      const payloads = await Promise.all(responses.map(async (response) => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.message || "Chargement impossible.");
-        return data;
-      }));
+      if (response.status === 403) {
+        refreshAfterPermissionChange();
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Chargement impossible.");
       if (sessionTokenRef.current !== token) return;
-
-      const [registrationData, prayerData, visitData, testimonyData, announcementData] = payloads;
-      const registrationCounts = registrationData.summary.registrations ?? {};
-      const membershipCounts = registrationData.summary.memberships ?? {};
-      const donationCounts = registrationData.summary.donations ?? {};
-      const trainingCounts = registrationData.summary.training ?? {};
-      const prayerCounts = prayerData.summary ?? {};
-      const testimonies = testimonyData.testimonies ?? [];
-      const announcements = announcementData ?? [];
-      const total = (counts) => Object.values(counts)
-        .reduce((sum, count) => sum + Number(count || 0), 0);
-
-      setSummary(registrationData.summary);
-      setPrayerSummary(prayerCounts);
-      setTestimonies(testimonies);
-      setOverviewStats([
-        {
-          key: "registrations",
-          title: "Inscriptions",
-          value: total(registrationCounts),
-          detail: `${registrationCounts.pending ?? 0} à examiner`,
-          icon: ClipboardList,
-        },
-        {
-          key: "members",
-          title: "Membres",
-          value: total(membershipCounts),
-          detail: `${membershipCounts.confirmed ?? 0} validés`,
-          icon: Users,
-        },
-        {
-          key: "servants",
-          title: "Serviteurs",
-          value: registrationData.summary.servants?.total ?? 0,
-          detail: `${Object.keys(registrationData.summary.servants?.roles ?? {}).length} fonctions`,
-          icon: UserRound,
-        },
-        {
-          key: "training",
-          title: "Formations",
-          value: total(trainingCounts),
-          detail: `${trainingCounts.in_progress ?? 0} en cours`,
-          icon: GraduationCap,
-        },
-        {
-          key: "donations",
-          title: "Dons",
-          value: donationCounts.total ?? total(donationCounts),
-          detail: `${donationCounts.pending_provider ?? 0} en attente`,
-          icon: Wallet,
-        },
-        {
-          key: "visits",
-          title: "Visites prévues",
-          value: visitData.pagination?.total ?? 0,
-          detail: "demandes reçues",
-          icon: CalendarDays,
-        },
-        {
-          key: "prayers",
-          title: "Demandes de prière",
-          value: total(prayerCounts),
-          detail: `${prayerCounts.pending ?? 0} à traiter`,
-          icon: Heart,
-        },
-        {
-          key: "testimonies",
-          title: "Témoignages",
-          value: testimonies.length,
-          detail: `${testimonies.filter((testimony) => !testimony.published).length} à examiner`,
-          icon: Mic,
-        },
-        {
-          key: "announcements",
-          title: "Annonces",
-          value: announcements.length,
-          detail: `${announcements.filter((announcement) => announcement.published).length} publiées`,
-          icon: Megaphone,
-        },
-      ]);
+      const statsByKey = new Map(ADMIN_PERMISSION_OPTIONS.map((option) => [option.key, option]));
+      setSummary(data.summary);
+      setOverviewStats(data.stats.map((stat) => {
+        const option = statsByKey.get(stat.key);
+        const detail = stat.detail
+          ?? (stat.key === "visits"
+            ? "demandes reçues"
+            : `${stat.pending} ${stat.key === "prayers" || stat.key === "testimonies"
+              ? "à traiter"
+              : "en attente"}`);
+        return {
+          ...stat,
+          title: option?.label ?? stat.key,
+          icon: option?.Icon ?? Activity,
+          detail,
+        };
+      }));
     } catch (requestError) {
       if (signal?.aborted || sessionTokenRef.current !== token) return;
       console.error("Admin overview load failed:", requestError);
@@ -1458,10 +1587,10 @@ export default function AdminDashboard() {
     } finally {
       if (!signal?.aborted && sessionTokenRef.current === token) setLoading(false);
     }
-  }, [expireSession]);
+  }, [expireSession, refreshAfterPermissionChange]);
 
   useEffect(() => {
-    if (!session || section !== "overview") return undefined;
+    if (!session || profileState !== "ready" || section !== "overview") return undefined;
     const controller = new AbortController();
     queueMicrotask(() => {
       if (!controller.signal.aborted) {
@@ -1470,7 +1599,7 @@ export default function AdminDashboard() {
       }
     });
     return () => controller.abort();
-  }, [session, section, loadOverview]);
+  }, [session, profileState, section, loadOverview]);
 
   const updatePrayerStatus = async (prayer, status) => {
     setError("");
@@ -1531,7 +1660,11 @@ export default function AdminDashboard() {
   };
 
   useEffect(() => {
-    if (!session || (!REGISTRATION_SECTIONS.includes(section) && section !== "donations")) return;
+    if (
+      !session ||
+      profileState !== "ready" ||
+      (!REGISTRATION_SECTIONS.includes(section) && section !== "donations")
+    ) return;
     const page = REGISTRATION_SECTIONS.includes(section) ? registrationPage : donationPage;
     const controller = new AbortController();
     queueMicrotask(() => {
@@ -1540,10 +1673,10 @@ export default function AdminDashboard() {
       }
     });
     return () => controller.abort();
-  }, [session, section, registrationPage, donationPage, loadData]);
+  }, [session, profileState, section, registrationPage, donationPage, loadData]);
 
   useEffect(() => {
-    if (!session || section !== "testimonies") return undefined;
+    if (!session || profileState !== "ready" || section !== "testimonies") return undefined;
     const controller = new AbortController();
     queueMicrotask(() => {
       if (!controller.signal.aborted) {
@@ -1552,10 +1685,10 @@ export default function AdminDashboard() {
       }
     });
     return () => controller.abort();
-  }, [session, section, loadTestimonies]);
+  }, [session, profileState, section, loadTestimonies]);
 
   useEffect(() => {
-    if (!session || section !== "visits") return undefined;
+    if (!session || profileState !== "ready" || section !== "visits") return undefined;
     const controller = new AbortController();
     queueMicrotask(() => {
       if (!controller.signal.aborted) {
@@ -1564,10 +1697,10 @@ export default function AdminDashboard() {
       }
     });
     return () => controller.abort();
-  }, [session, section, visitPage, loadVisitPlans]);
+  }, [session, profileState, section, visitPage, loadVisitPlans]);
 
   useEffect(() => {
-    if (!session || section !== "prayers") return undefined;
+    if (!session || profileState !== "ready" || section !== "prayers") return undefined;
     const controller = new AbortController();
     queueMicrotask(() => {
       if (!controller.signal.aborted) {
@@ -1576,11 +1709,13 @@ export default function AdminDashboard() {
       }
     });
     return () => controller.abort();
-  }, [session, section, prayerPage, loadPrayers]);
+  }, [session, profileState, section, prayerPage, loadPrayers]);
 
   const handleLogin = (token, admin) => {
     setLoading(true);
     setError("");
+    setProfileError("");
+    setProfileState("loading");
     setSection("overview");
     setRegistrationPage(1);
     sessionTokenRef.current = token;
@@ -1787,6 +1922,11 @@ export default function AdminDashboard() {
     }
   };
   const selectSection = (nextSection) => {
+    if (
+      nextSection !== "settings" &&
+      !adminPermissions.includes(nextSection)
+    ) return;
+    if (nextSection === "settings" && !session.admin?.isOwner) return;
     setMobileSidebarOpen(false);
     setError("");
     setNotice("");
@@ -1839,12 +1979,63 @@ export default function AdminDashboard() {
     return <LoginForm onLogin={handleLogin} />;
   }
 
+  if (profileState === "loading") {
+    return (
+      <main className="admin-login-page">
+        <section className="admin-login-card" aria-live="polite">
+          <span className="admin-kicker">ESPACE SÉCURISÉ</span>
+          <h1>Vérification des accès</h1>
+          <p>Nous vérifions les autorisations de ce compte.</p>
+        </section>
+      </main>
+    );
+  }
+
+  if (profileState === "error") {
+    return (
+      <main className="admin-login-page">
+        <section className="admin-login-card">
+          <span className="admin-kicker">ESPACE SÉCURISÉ</span>
+          <h1>Accès non vérifiés</h1>
+          <p className="admin-error" role="alert">{profileError}</p>
+          <button
+            type="button"
+            className="admin-primary-button"
+            onClick={() => setProfileRefreshKey((current) => current + 1)}
+          >
+            Réessayer
+          </button>
+          <button type="button" className="admin-secondary-button" onClick={clearSession}>
+            Se déconnecter
+          </button>
+        </section>
+      </main>
+    );
+  }
+
+  if (adminPermissions.length === 0) {
+    return (
+      <main className="admin-login-page">
+        <section className="admin-login-card">
+          <span className="admin-kicker">ESPACE SÉCURISÉ</span>
+          <h1>Aucun onglet autorisé</h1>
+          <p>Contactez le Super admin pour configurer les accès de votre compte.</p>
+          <button type="button" className="admin-primary-button" onClick={clearSession}>
+            Se déconnecter
+          </button>
+        </section>
+      </main>
+    );
+  }
+
   const registrationCounts = summary.registrations ?? {};
   const donationCounts = summary.donations ?? {};
   const pendingCount = registrationCounts.pending ?? 0;
   const pendingDonationCount = donationCounts.pending_provider ?? 0;
-  const pendingTestimonyCount = testimonies.filter((testimony) => !testimony.published).length;
-  const pendingPrayerCount = prayerSummary.pending ?? 0;
+  const pendingTestimonyCount = overviewStats?.find((stat) => stat.key === "testimonies")?.pending
+    ?? testimonies.filter((testimony) => !testimony.published).length;
+  const pendingPrayerCount = overviewStats?.find((stat) => stat.key === "prayers")?.pending
+    ?? prayerSummary.pending ?? 0;
   const totalRegistrationCount = Object.values(registrationCounts)
     .reduce((total, count) => total + Number(count || 0), 0);
   const confirmedCount = registrationCounts.confirmed ?? 0;
@@ -1852,7 +2043,8 @@ export default function AdminDashboard() {
   const membershipCounts = summary.memberships ?? {};
   const memberCount = Object.values(membershipCounts)
     .reduce((total, count) => total + Number(count || 0), 0);
-  const confirmedMemberCount = membershipCounts.confirmed ?? 0;
+  const confirmedMemberCount = membershipCounts.confirmed
+    ?? summary.servants?.confirmedMembers ?? 0;
   const membershipBaptism = summary.membershipBaptism ?? {};
   const baptismTotal = (membershipBaptism.baptized ?? 0)
     + (membershipBaptism.notBaptized ?? 0)
@@ -2178,89 +2370,31 @@ export default function AdminDashboard() {
 
         <span className="admin-nav-label">GESTION DE L’ÉGLISE</span>
         <nav className="admin-tabs" aria-label="Sections d’administration">
-        <button
-          type="button"
-          className={section === "overview" ? "is-active" : ""}
-          onClick={() => selectSection("overview")}
-        >
-          <LayoutDashboard size={17} aria-hidden="true" />
-          <span>Vue d’ensemble</span>
-        </button>
-          <button
-            type="button"
-            className={section === "registrations" ? "is-active" : ""}
-            onClick={() => selectSection("registrations")}
-          >
-            <ClipboardList size={17} aria-hidden="true" />
-            <span>Inscriptions</span>
-            {pendingCount > 0 && <span className="admin-nav-count"><AnimatedNumber value={pendingCount} /></span>}
-          </button>
-          <button
-            type="button"
-            className={section === "members" ? "is-active" : ""}
-            onClick={() => selectSection("members")}
-          >
-            <Users size={17} aria-hidden="true" />
-            <span>Membres</span>
-          </button>
-          <button
-            type="button"
-            className={section === "servants" ? "is-active" : ""}
-            onClick={() => selectSection("servants")}
-          >
-            <UserRound size={17} aria-hidden="true" />
-            <span>Serviteurs</span>
-          </button>
-          <button
-            type="button"
-            className={section === "training" ? "is-active" : ""}
-            onClick={() => selectSection("training")}
-          >
-            <GraduationCap size={17} aria-hidden="true" />
-            <span>Formations</span>
-          </button>
-          <button
-            type="button"
-            className={section === "donations" ? "is-active" : ""}
-            onClick={() => selectSection("donations")}
-          >
-            <Wallet size={17} aria-hidden="true" />
-            <span>Dons</span>
-          </button>
-          <button
-            type="button"
-            className={section === "visits" ? "is-active" : ""}
-            onClick={() => selectSection("visits")}
-          >
-            <CalendarDays size={17} aria-hidden="true" />
-            <span>Visites prévues</span>
-          </button>
-          <button
-            type="button"
-            className={section === "prayers" ? "is-active" : ""}
-            onClick={() => selectSection("prayers")}
-          >
-            <Heart size={17} aria-hidden="true" />
-            <span>Demandes de prière</span>
-            {pendingPrayerCount > 0 && <span className="admin-nav-count"><AnimatedNumber value={pendingPrayerCount} /></span>}
-          </button>
-          <button
-            type="button"
-            className={section === "testimonies" ? "is-active" : ""}
-            onClick={() => selectSection("testimonies")}
-          >
-            <Mic size={17} aria-hidden="true" />
-            <span>Témoignages</span>
-            {pendingTestimonyCount > 0 && <span className="admin-nav-count"><AnimatedNumber value={pendingTestimonyCount} /></span>}
-          </button>
-          <button
-            type="button"
-            className={section === "announcements" ? "is-active" : ""}
-            onClick={() => selectSection("announcements")}
-          >
-            <Megaphone size={17} aria-hidden="true" />
-            <span>Annonces</span>
-          </button>
+          {ADMIN_PERMISSION_OPTIONS
+            .filter(({ key }) => adminPermissions.includes(key))
+            .map((option) => {
+              const navCounts = {
+                registrations: pendingCount,
+                donations: pendingDonationCount,
+                prayers: pendingPrayerCount,
+                testimonies: pendingTestimonyCount,
+              };
+              const count = navCounts[option.key] ?? 0;
+              return (
+                <button
+                  type="button"
+                  className={section === option.key ? "is-active" : ""}
+                  onClick={() => selectSection(option.key)}
+                  key={option.key}
+                >
+                  <option.Icon size={17} aria-hidden="true" />
+                  <span>{option.label}</span>
+                  {count > 0 && (
+                    <span className="admin-nav-count"><AnimatedNumber value={count} /></span>
+                  )}
+                </button>
+              );
+            })}
           {session.admin?.isOwner === true && (
             <button
               type="button"
@@ -2371,7 +2505,8 @@ export default function AdminDashboard() {
 
           {section === "overview" && (
             <>
-              <section className="admin-overview-stat-grid" aria-label="Statistiques principales">
+              {(overviewStats === null || primaryOverviewStats.length > 0) && (
+                <section className="admin-overview-stat-grid" aria-label="Statistiques principales">
                 {overviewStats
                   ? primaryOverviewStats.map((stat, index) => {
                     const Icon = stat.icon;
@@ -2424,42 +2559,52 @@ export default function AdminDashboard() {
                       </div>
                     ))
                     : <p className="admin-empty">Les statistiques ne sont pas disponibles. Actualisez pour réessayer.</p>}
-              </section>
+                </section>
+              )}
 
               {overviewStats && (
                 <section className="admin-overview-grid" aria-label="Activité de l’Église">
-                  <StatusOverviewCard
-                    key={`overview-activity-${overviewAnimationKey}`}
-                    eyebrow="VUE D’ENSEMBLE"
-                    title="Activité de l’Église"
-                    icon={Activity}
-                    metrics={activityOverviewStats}
-                    maxValue={maxActivityOverviewValue}
-                    onMetricClick={(key) => selectSection(key)}
-                  />
-                  <AdminDonutCard
-                    eyebrow="SUIVI DES MEMBRES"
-                    title="Adhésions validées"
-                    value={confirmedMemberCount}
-                    total={memberCount}
-                    centerLabel="validées"
-                    variant="gauge"
-                    animationKey={overviewAnimationKey}
-                    metrics={[
-                      { label: "Membres validés", value: confirmedMemberCount, className: "is-confirmed" },
-                      {
-                        label: "En attente ou refusés",
-                        value: Math.max(memberCount - confirmedMemberCount, 0),
-                        className: "is-pending",
-                      },
-                    ]}
-                  />
+                  {activityOverviewStats.length > 0 && (
+                    <StatusOverviewCard
+                      key={`overview-activity-${overviewAnimationKey}`}
+                      eyebrow="VUE D’ENSEMBLE"
+                      title="Activité de l’Église"
+                      icon={Activity}
+                      metrics={activityOverviewStats}
+                      maxValue={maxActivityOverviewValue}
+                      onMetricClick={(key) => selectSection(key)}
+                    />
+                  )}
+                  {adminPermissions.includes("members") && (
+                    <AdminDonutCard
+                      eyebrow="SUIVI DES MEMBRES"
+                      title="Adhésions validées"
+                      value={confirmedMemberCount}
+                      total={memberCount}
+                      centerLabel="validées"
+                      variant="gauge"
+                      animationKey={overviewAnimationKey}
+                      metrics={[
+                        { label: "Membres validés", value: confirmedMemberCount, className: "is-confirmed" },
+                        {
+                          label: "En attente ou refusés",
+                          value: Math.max(memberCount - confirmedMemberCount, 0),
+                          className: "is-pending",
+                        },
+                      ]}
+                    />
+                  )}
                 </section>
               )}
             </>
           )}
 
-          {section === "registrations" && (
+          {section === "overview" && overviewStats?.length === 0 && (
+            <p className="admin-empty">Aucune statistique n’est disponible pour les onglets autorisés.</p>
+          )}
+
+          {(section === "registrations" ||
+            (section === "overview" && adminPermissions.includes("registrations"))) && (
             <>
               <section className="admin-summary" aria-label="Résumé des inscriptions">
                 <article>
@@ -2499,7 +2644,8 @@ export default function AdminDashboard() {
             </>
           )}
 
-          {section === "members" && (
+          {(section === "members" ||
+            (section === "overview" && adminPermissions.includes("members"))) && (
             <>
               <section className="admin-summary" aria-label="Résumé des membres">
                 <article>
@@ -2538,7 +2684,8 @@ export default function AdminDashboard() {
             </>
           )}
 
-          {section === "servants" && (
+          {(section === "servants" ||
+            (section === "overview" && adminPermissions.includes("servants"))) && (
             <>
               <section className="admin-summary" aria-label="Résumé des serviteurs">
                 <article>
@@ -2581,7 +2728,8 @@ export default function AdminDashboard() {
             </>
           )}
 
-          {section === "training" && (
+          {(section === "training" ||
+            (section === "overview" && adminPermissions.includes("training"))) && (
             <>
               <section className="admin-summary" aria-label="Résumé des formations">
                 {trainingStatusMetrics.map((metric) => (
@@ -2618,7 +2766,8 @@ export default function AdminDashboard() {
             </>
           )}
 
-          {section === "donations" && (
+          {(section === "donations" ||
+            (section === "overview" && adminPermissions.includes("donations"))) && (
             <>
               <section className="admin-summary" aria-label="Résumé des dons">
                 {donationStatusMetrics.map((metric) => (

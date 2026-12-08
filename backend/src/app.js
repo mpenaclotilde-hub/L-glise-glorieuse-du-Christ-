@@ -24,6 +24,18 @@ const FALLBACK_VIDEO_IDS = ["-L5muQwfe28", "5e6qmOq2spA", "_SN_Nf5rjBg", "MHBnX5
 const MAX_CAROUSEL_ANNOUNCEMENTS = 7;
 const MAX_TESTIMONY_AUDIO_BYTES = 12 * 1024 * 1024;
 const MEMBER_APP_ACTIVITY_KEY = "membership:egc-mobile";
+const ADMIN_PERMISSION_KEYS = [
+  "overview",
+  "registrations",
+  "members",
+  "servants",
+  "training",
+  "donations",
+  "visits",
+  "prayers",
+  "testimonies",
+  "announcements",
+];
 const TESTIMONY_AUDIO_TYPES = new Map([
   ["audio/webm", { extension: "webm", contentType: "audio/webm" }],
   ["audio/ogg", { extension: "ogg", contentType: "audio/ogg" }],
@@ -41,9 +53,17 @@ const loginSchema = z.object({
   email: z.string().trim().email().max(254),
   password: z.string().min(1).max(200),
 }).strict();
+const adminPermissionsSchema = z.array(z.enum(ADMIN_PERMISSION_KEYS))
+  .min(1)
+  .max(2)
+  .refine((permissions) => new Set(permissions).size === permissions.length);
 const adminCreationSchema = z.object({
   email: z.string().trim().email().max(254),
   password: z.string().min(14).max(128),
+  permissions: adminPermissionsSchema.default([]),
+}).strict();
+const adminPermissionsUpdateSchema = z.object({
+  permissions: adminPermissionsSchema,
 }).strict();
 
 const memberRegisterSchema = z.object({
@@ -148,6 +168,20 @@ const UUID_PATTERN =
 
 function hashRequest(value) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+}
+
+function parseAdminPermissions(value) {
+  try {
+    const permissions = JSON.parse(value);
+    if (!Array.isArray(permissions) || permissions.length < 1 || permissions.length > 2) {
+      console.error("Stored administrator permissions are outside the allowed limit.");
+      return [];
+    }
+    return ADMIN_PERMISSION_KEYS.filter((permission) => permissions.includes(permission));
+  } catch (error) {
+    console.error("Unable to read stored administrator permissions:", error.message);
+    return [];
+  }
 }
 
 function hasValidAudioSignature(buffer, contentType) {
@@ -455,6 +489,10 @@ function getAdminSummary(db) {
     WHERE registration_kind = 'membership' AND status = 'confirmed' AND church_role <> ''
     GROUP BY church_role
   `).all();
+  const confirmedMemberships = db.prepare(`
+    SELECT COUNT(*) AS total FROM registrations
+    WHERE registration_kind = 'membership' AND status = 'confirmed'
+  `).get().total;
 
   return {
     registrations,
@@ -468,12 +506,27 @@ function getAdminSummary(db) {
     servants: {
       total: servantRows.reduce((total, row) => total + row.total, 0),
       roles: Object.fromEntries(servantRows.map((row) => [row.church_role, row.total])),
+      confirmedMembers: confirmedMemberships,
     },
     training: {
       in_progress: training.in_progress ?? 0,
       passed: training.passed ?? 0,
       failed: training.failed ?? 0,
     },
+  };
+}
+
+function getVisibleAdminSummary(db, permissions) {
+  const summary = getAdminSummary(db);
+  return {
+    ...(permissions.has("registrations") ? { registrations: summary.registrations } : {}),
+    ...(permissions.has("members") ? {
+      memberships: summary.memberships,
+      membershipBaptism: summary.membershipBaptism,
+    } : {}),
+    ...(permissions.has("servants") ? { servants: summary.servants } : {}),
+    ...(permissions.has("training") ? { training: summary.training } : {}),
+    ...(permissions.has("donations") ? { donations: summary.donations } : {}),
   };
 }
 
@@ -573,6 +626,73 @@ export function createApp({
     limits: { fileSize: MAX_TESTIMONY_AUDIO_BYTES, files: 1, fields: 8, parts: 10 },
   }).single("audio");
 
+  const hasAdminPermission = (admin, permission) =>
+    admin.isOwner || admin.permissions.includes(permission);
+  const requireAdminPermission = (permission) => (request, response, next) => {
+    if (hasAdminPermission(request.admin, permission)) {
+      next();
+      return;
+    }
+    response.status(403).json({ message: "Vous n’avez pas accès à cette section." });
+  };
+  const authorizeRegistrationRead = (request, response, next) => {
+    const permission = request.query.registrationKind === "formation"
+      ? "training"
+      : request.query.registrationKind === "membership"
+        ? request.query.hasRole === "true" ? "servants" : "members"
+        : "registrations";
+    requireAdminPermission(permission)(request, response, next);
+  };
+  const authorizeRegistrationUpdate = (request, response, next) => {
+    const id = Number(request.params.id);
+    const parsed = churchProfileSchema.safeParse(request.body);
+    if (!Number.isSafeInteger(id) || id < 1 || !parsed.success) {
+      next();
+      return;
+    }
+    const current = db.prepare(
+      "SELECT registration_kind FROM registrations WHERE id = ?",
+    ).get(id);
+    if (!current) {
+      next();
+      return;
+    }
+    if (
+      request.admin.isOwner ||
+      hasAdminPermission(request.admin, "registrations")
+    ) {
+      next();
+      return;
+    }
+
+    const changes = parsed.data;
+    const allowed = (
+      changes.trainingStatus === undefined ||
+      (current.registration_kind === "formation" && hasAdminPermission(request.admin, "training"))
+    ) && (
+      changes.churchRole === undefined ||
+      (
+        current.registration_kind === "membership" &&
+        (
+          hasAdminPermission(request.admin, "members") ||
+          hasAdminPermission(request.admin, "servants")
+        )
+      )
+    ) && (
+      (changes.status === undefined && changes.churchStatus === undefined) ||
+      (
+        current.registration_kind === "membership"
+          ? hasAdminPermission(request.admin, "members")
+          : hasAdminPermission(request.admin, "registrations")
+      )
+    );
+    if (allowed) {
+      next();
+      return;
+    }
+    response.status(403).json({ message: "Vous n’avez pas accès à ces données." });
+  };
+
   function parseTestimonyAudio(request, response, next) {
     testimonyAudioUpload(request, response, (error) => {
       if (!error) {
@@ -618,14 +738,24 @@ export function createApp({
       response.status(401).json({ message: "Session invalide ou expirée." });
       return;
     }
-    const admin = db.prepare("SELECT id, email FROM admins WHERE id = ?").get(adminId);
-    if (!admin) {
+    const storedAdmin = db.prepare(
+      "SELECT id, email, permissions_json FROM admins WHERE id = ?",
+    ).get(adminId);
+    if (!storedAdmin) {
       response.status(401).json({ message: "Ce compte administrateur n’existe plus." });
       return;
     }
 
     request.adminId = adminId;
-    request.admin = admin;
+    const isOwner = storedAdmin.email.toLowerCase() === ownerEmail;
+    request.admin = {
+      id: storedAdmin.id,
+      email: storedAdmin.email,
+      isOwner,
+      permissions: isOwner
+        ? ADMIN_PERMISSION_KEYS
+        : parseAdminPermissions(storedAdmin.permissions_json),
+    };
     next();
   }
 
@@ -931,7 +1061,7 @@ export function createApp({
 
     const email = parsed.data.email.toLowerCase();
     const admin = db.prepare(
-      "SELECT id, email, password_hash FROM admins WHERE email = ?",
+      "SELECT id, email, password_hash, permissions_json FROM admins WHERE email = ?",
     ).get(email);
     const passwordMatches = await bcrypt.compare(
       parsed.data.password,
@@ -943,6 +1073,10 @@ export function createApp({
       return;
     }
 
+    const isOwner = admin.email.toLowerCase() === ownerEmail;
+    const permissions = isOwner
+      ? ADMIN_PERMISSION_KEYS
+      : parseAdminPermissions(admin.permissions_json);
     const token = jwt.sign(
       { role: "admin" },
       jwtSecret,
@@ -953,8 +1087,9 @@ export function createApp({
       expiresIn: 1200,
       admin: {
         email: admin.email,
-        role: "admin",
-        isOwner: admin.email.toLowerCase() === ownerEmail,
+        role: isOwner ? "super_admin" : "admin",
+        isOwner,
+        permissions,
       },
     });
   });
@@ -1297,34 +1432,48 @@ export function createApp({
     response.json({
       admin: {
         email: request.admin.email,
-        role: "admin",
-        isOwner: request.admin.email.toLowerCase() === ownerEmail,
+        role: request.admin.isOwner ? "super_admin" : "admin",
+        isOwner: request.admin.isOwner,
+        permissions: request.admin.permissions,
       },
     });
   });
 
   app.get("/api/admin/administrators", (request, response) => {
-    if (request.admin.email.toLowerCase() !== ownerEmail) {
-      response.status(403).json({ message: "Seul le compte principal peut gérer les administrateurs." });
+    if (!request.admin.isOwner) {
+      response.status(403).json({ message: "Seul le Super admin peut gérer les administrateurs." });
       return;
     }
 
     const administrators = db.prepare(`
-      SELECT id, email, created_at AS createdAt FROM admins ORDER BY email COLLATE NOCASE
-    `).all();
+      SELECT id, email, permissions_json, created_at AS createdAt
+      FROM admins ORDER BY email COLLATE NOCASE
+    `).all().map((administrator) => {
+      const isOwner = administrator.email.toLowerCase() === ownerEmail;
+      return {
+        id: administrator.id,
+        email: administrator.email,
+        createdAt: administrator.createdAt,
+        role: isOwner ? "super_admin" : "admin",
+        isOwner,
+        permissions: isOwner
+          ? ADMIN_PERMISSION_KEYS
+          : parseAdminPermissions(administrator.permissions_json),
+      };
+    });
     response.json({ administrators });
   });
 
   app.post("/api/admin/administrators", async (request, response) => {
-    if (request.admin.email.toLowerCase() !== ownerEmail) {
-      response.status(403).json({ message: "Seul le compte principal peut gérer les administrateurs." });
+    if (!request.admin.isOwner) {
+      response.status(403).json({ message: "Seul le Super admin peut gérer les administrateurs." });
       return;
     }
 
     const parsed = adminCreationSchema.safeParse(request.body);
     if (!parsed.success) {
       response.status(400).json({
-        message: "Indiquez un e-mail valide et un mot de passe d’au moins 14 caractères.",
+        message: "Indiquez un e-mail valide, un mot de passe d’au moins 14 caractères et un ou deux onglets.",
       });
       return;
     }
@@ -1332,23 +1481,155 @@ export function createApp({
     const email = parsed.data.email.toLowerCase();
     const passwordHash = await bcrypt.hash(parsed.data.password, 12);
     const result = db.prepare(`
-      INSERT INTO admins (email, password_hash, role)
-      VALUES (?, ?, 'admin')
+      INSERT INTO admins (email, password_hash, role, permissions_json)
+      VALUES (?, ?, 'admin', ?)
       ON CONFLICT(email) DO NOTHING
-    `).run(email, passwordHash);
+    `).run(email, passwordHash, JSON.stringify(parsed.data.permissions));
     if (result.changes === 0) {
       response.status(409).json({ message: "Un compte administrateur utilise déjà cet e-mail." });
       return;
     }
 
+    const administrator = db.prepare(`
+      SELECT id, email, created_at AS createdAt FROM admins WHERE email = ?
+    `).get(email);
     response.status(201).json({
-      administrator: db.prepare(`
-        SELECT id, email, created_at AS createdAt FROM admins WHERE email = ?
-      `).get(email),
+      administrator: {
+        ...administrator,
+        role: "admin",
+        isOwner: false,
+        permissions: parsed.data.permissions,
+      },
     });
   });
 
-  app.get("/api/admin/prayers", (request, response) => {
+  app.patch("/api/admin/administrators/:id/permissions", (request, response) => {
+    if (!request.admin.isOwner) {
+      response.status(403).json({ message: "Seul le Super admin peut gérer les administrateurs." });
+      return;
+    }
+
+    const id = Number(request.params.id);
+    const parsed = adminPermissionsUpdateSchema.safeParse(request.body);
+    if (!Number.isSafeInteger(id) || id < 1 || !parsed.success) {
+      response.status(400).json({ message: "La configuration des accès est invalide." });
+      return;
+    }
+
+    const administrator = db.prepare("SELECT id, email FROM admins WHERE id = ?").get(id);
+    if (!administrator) {
+      response.status(404).json({ message: "Administrateur introuvable." });
+      return;
+    }
+    if (administrator.email.toLowerCase() === ownerEmail) {
+      response.status(400).json({ message: "Les accès du Super admin ne peuvent pas être limités." });
+      return;
+    }
+
+    db.prepare("UPDATE admins SET permissions_json = ? WHERE id = ?")
+      .run(JSON.stringify(parsed.data.permissions), id);
+    response.json({
+      administrator: {
+        id: administrator.id,
+        email: administrator.email,
+        role: "admin",
+        isOwner: false,
+        permissions: parsed.data.permissions,
+      },
+    });
+  });
+
+  app.get("/api/admin/overview", requireAdminPermission("overview"), (request, response) => {
+    const permissions = new Set(request.admin.permissions);
+    const summary = getVisibleAdminSummary(db, permissions);
+    const stats = [];
+    const total = (counts) => Object.values(counts)
+      .reduce((sum, count) => sum + Number(count || 0), 0);
+
+    if (permissions.has("registrations")) {
+      stats.push({
+        key: "registrations",
+        value: total(summary.registrations),
+        pending: summary.registrations.pending ?? 0,
+      });
+    }
+    if (permissions.has("members")) {
+      stats.push({
+        key: "members",
+        value: total(summary.memberships),
+        pending: summary.memberships.pending ?? 0,
+      });
+    }
+    if (permissions.has("servants")) {
+      stats.push({
+        key: "servants",
+        value: summary.servants.total,
+        pending: 0,
+        detail: `${Object.keys(summary.servants.roles).length} fonctions`,
+      });
+    }
+    if (permissions.has("training")) {
+      stats.push({
+        key: "training",
+        value: total(summary.training),
+        pending: summary.training.in_progress ?? 0,
+      });
+    }
+    if (permissions.has("donations")) {
+      stats.push({
+        key: "donations",
+        value: summary.donations.total,
+        pending: summary.donations.pending_provider,
+      });
+    }
+    if (permissions.has("visits")) {
+      const visitCounts = Object.fromEntries(db.prepare(`
+        SELECT status, COUNT(*) AS total FROM visit_plans GROUP BY status
+      `).all().map((row) => [row.status, row.total]));
+      stats.push({
+        key: "visits",
+        value: total(visitCounts),
+        pending: visitCounts.pending ?? 0,
+      });
+    }
+    if (permissions.has("prayers")) {
+      const prayerCounts = Object.fromEntries(db.prepare(`
+        SELECT status, COUNT(*) AS total FROM prayer_requests GROUP BY status
+      `).all().map((row) => [row.status, row.total]));
+      stats.push({
+        key: "prayers",
+        value: total(prayerCounts),
+        pending: prayerCounts.pending ?? 0,
+      });
+    }
+    if (permissions.has("testimonies")) {
+      const testimonyCounts = db.prepare(`
+        SELECT COUNT(*) AS total, SUM(CASE WHEN published = 0 THEN 1 ELSE 0 END) AS pending
+        FROM testimonies
+      `).get();
+      stats.push({
+        key: "testimonies",
+        value: testimonyCounts.total,
+        pending: testimonyCounts.pending ?? 0,
+      });
+    }
+    if (permissions.has("announcements")) {
+      const announcementCounts = db.prepare(`
+        SELECT COUNT(*) AS total, SUM(CASE WHEN published = 1 THEN 1 ELSE 0 END) AS published
+        FROM announcements
+      `).get();
+      stats.push({
+        key: "announcements",
+        value: announcementCounts.total,
+        pending: 0,
+        detail: `${announcementCounts.published ?? 0} publiées`,
+      });
+    }
+
+    response.json({ stats, summary });
+  });
+
+  app.get("/api/admin/prayers", requireAdminPermission("prayers"), (request, response) => {
     const pagination = paginationSchema.safeParse(request.query);
     if (!pagination.success) {
       response.status(400).json({ message: "Paramètres de pagination invalides." });
@@ -1384,7 +1665,7 @@ export function createApp({
     });
   });
 
-  app.patch("/api/admin/prayers/:id", (request, response) => {
+  app.patch("/api/admin/prayers/:id", requireAdminPermission("prayers"), (request, response) => {
     const id = Number(request.params.id);
     const parsed = prayerRequestStatusSchema.safeParse(request.body);
     if (!Number.isSafeInteger(id) || id < 1 || !parsed.success) {
@@ -1403,7 +1684,7 @@ export function createApp({
     response.json({ success: true, id, status: parsed.data.status });
   });
 
-  app.get("/api/admin/visit-plans", (request, response) => {
+  app.get("/api/admin/visit-plans", requireAdminPermission("visits"), (request, response) => {
     const pagination = paginationSchema.safeParse(request.query);
     if (!pagination.success) {
       response.status(400).json({ message: "Paramètres de pagination invalides." });
@@ -1431,7 +1712,7 @@ export function createApp({
     });
   });
 
-  app.patch("/api/admin/visit-plans/:id", (request, response) => {
+  app.patch("/api/admin/visit-plans/:id", requireAdminPermission("visits"), (request, response) => {
     const id = Number(request.params.id);
     const parsed = z.object({ status: z.enum(["pending", "contacted"]) }).strict()
       .safeParse(request.body);
@@ -1451,7 +1732,7 @@ export function createApp({
     response.json({ success: true, id, status: parsed.data.status });
   });
 
-  app.get("/api/admin/testimonies", (_request, response) => {
+  app.get("/api/admin/testimonies", requireAdminPermission("testimonies"), (_request, response) => {
     const testimonies = db.prepare(`
       SELECT id, name, title, message, anonymous, published,
              audio_filename <> '' AS hasAudio, created_at AS createdAt
@@ -1466,7 +1747,7 @@ export function createApp({
     response.json({ testimonies });
   });
 
-  app.patch("/api/admin/testimonies/:id", (request, response) => {
+  app.patch("/api/admin/testimonies/:id", requireAdminPermission("testimonies"), (request, response) => {
     const id = Number(request.params.id);
     const parsed = testimonyPublicationSchema.safeParse(request.body);
     if (!Number.isSafeInteger(id) || id < 1 || !parsed.success) {
@@ -1485,7 +1766,10 @@ export function createApp({
     response.json({ id, published: parsed.data.published });
   });
 
-  app.get("/api/admin/testimonies/:id/audio", (request, response, next) => {
+  app.get(
+    "/api/admin/testimonies/:id/audio",
+    requireAdminPermission("testimonies"),
+    (request, response, next) => {
     const id = Number(request.params.id);
     if (!Number.isSafeInteger(id) || id < 1) {
       response.status(404).json({ message: "Fichier audio introuvable." });
@@ -1497,9 +1781,10 @@ export function createApp({
       return;
     }
     sendTestimonyAudio(testimony.audio_filename, response, next);
-  });
+    },
+  );
 
-  app.get("/api/admin/annonces", (_request, response) => {
+  app.get("/api/admin/annonces", requireAdminPermission("announcements"), (_request, response) => {
     const announcements = db.prepare(`
       SELECT id, title, type, date, lieu, orateur,
              orateur_image AS orateurImage, freq, contenu, image, published,
@@ -1520,6 +1805,7 @@ export function createApp({
 
   app.post(
     "/api/admin/uploads",
+    requireAdminPermission("announcements"),
     express.raw({ type: () => true, limit: "5mb" }),
     async (request, response, next) => {
       try {
@@ -1562,7 +1848,7 @@ export function createApp({
     },
   );
 
-  app.post("/api/admin/annonces", (request, response) => {
+  app.post("/api/admin/annonces", requireAdminPermission("announcements"), (request, response) => {
     const parsed = announcementSchema.safeParse(request.body);
     if (!parsed.success) {
       response.status(400).json({ message: "Les informations de l’annonce sont invalides." });
@@ -1599,7 +1885,7 @@ export function createApp({
     response.status(201).json({ id: result.lastInsertRowid, ...announcement });
   });
 
-  app.patch("/api/admin/annonces/:id", (request, response) => {
+  app.patch("/api/admin/annonces/:id", requireAdminPermission("announcements"), (request, response) => {
     const id = Number(request.params.id);
     const parsed = announcementSchema.safeParse(request.body);
     if (!Number.isSafeInteger(id) || id < 1 || !parsed.success) {
@@ -1644,7 +1930,7 @@ export function createApp({
     response.json({ id, ...announcement });
   });
 
-  app.delete("/api/admin/annonces/:id", (request, response) => {
+  app.delete("/api/admin/annonces/:id", requireAdminPermission("announcements"), (request, response) => {
     const id = Number(request.params.id);
     if (!Number.isSafeInteger(id) || id < 1) {
       response.status(400).json({ message: "Identifiant d’annonce invalide." });
@@ -1658,7 +1944,7 @@ export function createApp({
     response.status(204).end();
   });
 
-  app.get("/api/admin/registrations", (request, response) => {
+  app.get("/api/admin/registrations", authorizeRegistrationRead, (request, response) => {
     const status = request.query.status;
     if (status && !["pending", "confirmed", "rejected"].includes(status)) {
       response.status(400).json({ message: "Filtre de statut invalide." });
@@ -1767,12 +2053,12 @@ export function createApp({
       `).all(...values, limit, offset);
     response.json({
       registrations: query,
-      summary: getAdminSummary(db),
+      summary: getVisibleAdminSummary(db, new Set(request.admin.permissions)),
       pagination: { page, limit, total, totalPages },
     });
   });
 
-  app.patch("/api/admin/registrations/:id", (request, response) => {
+  app.patch("/api/admin/registrations/:id", authorizeRegistrationUpdate, (request, response) => {
     const id = Number(request.params.id);
     const parsed = churchProfileSchema.safeParse(request.body);
     if (!Number.isSafeInteger(id) || id < 1 || !parsed.success) {
@@ -1861,7 +2147,7 @@ export function createApp({
     response.json({ success: true, id, ...parsed.data });
   });
 
-  app.get("/api/admin/donations", (request, response) => {
+  app.get("/api/admin/donations", requireAdminPermission("donations"), (request, response) => {
     const pagination = paginationSchema.safeParse(request.query);
     if (!pagination.success) {
       response.status(400).json({ message: "Paramètres de pagination invalides." });
@@ -1878,7 +2164,7 @@ export function createApp({
     `).all(pagination.data.limit, offset);
     response.json({
       donations,
-      summary: getAdminSummary(db),
+      summary: getVisibleAdminSummary(db, new Set(request.admin.permissions)),
       pagination: {
         page,
         limit: pagination.data.limit,

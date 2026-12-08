@@ -17,6 +17,7 @@ export function openDatabase(databasePath) {
       email TEXT NOT NULL UNIQUE COLLATE NOCASE,
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL CHECK (role = 'admin'),
+      permissions_json TEXT NOT NULL DEFAULT '[]',
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 
@@ -149,6 +150,16 @@ export function openDatabase(databasePath) {
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
   `);
+
+  const adminColumns = new Set(
+    db.prepare("PRAGMA table_info(admins)").all().map((column) => column.name),
+  );
+  if (!adminColumns.has("permissions_json")) {
+    db.exec(`
+      ALTER TABLE admins
+      ADD COLUMN permissions_json TEXT NOT NULL DEFAULT '[]'
+    `);
+  }
 
   const donationTableSql = db.prepare(`
     SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'donation_intents'
