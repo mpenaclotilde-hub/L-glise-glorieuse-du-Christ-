@@ -18,6 +18,7 @@ import {
   Mic,
   LogOut,
   Menu,
+  MessageCircle,
   Megaphone,
   Moon,
   RefreshCw,
@@ -78,6 +79,17 @@ function getAdminPermissions(admin) {
   return Array.isArray(admin?.permissions)
     ? ADMIN_PERMISSION_KEYS.filter((permission) => admin.permissions.includes(permission))
     : [];
+}
+
+function getAdminWhatsAppUrl({ email, password, permissions }) {
+  const message = [
+    "Votre compte administrateur EGC a été créé.",
+    `Adresse e-mail : ${email}`,
+    `Mot de passe : ${password}`,
+    `Onglet(s) autorisé(s) : ${permissions.join(", ")}`,
+    `Connexion : ${window.location.origin}/admin`,
+  ].join("\n");
+  return `https://wa.me/?text=${encodeURIComponent(message)}`;
 }
 
 function readCache(key, fallback = null) {
@@ -861,6 +873,7 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [newAdminPermissions, setNewAdminPermissions] = useState([]);
+  const [createdAdminInvite, setCreatedAdminInvite] = useState(null);
   const [permissionDrafts, setPermissionDrafts] = useState({});
   const [savingPermissionsFor, setSavingPermissionsFor] = useState(null);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
@@ -925,6 +938,13 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
       }
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Impossible de créer ce compte.");
+      setCreatedAdminInvite({
+        email: data.administrator.email,
+        password,
+        permissions: ADMIN_PERMISSION_OPTIONS
+          .filter(({ key }) => newAdminPermissions.includes(key))
+          .map(({ label }) => label),
+      });
       setEmail("");
       setPassword("");
       setNewAdminPermissions([]);
@@ -969,7 +989,9 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
         ...current,
         [administrator.id]: data.administrator.permissions,
       }));
-      setNotice(`Les accès de ${administrator.email} ont été mis à jour.`);
+      setNotice(permissions.length === 0
+        ? `L’accès de ${administrator.email} a été retiré.`
+        : `Les accès de ${administrator.email} ont été mis à jour.`);
     } catch (requestError) {
       console.error("Admin permissions update failed:", requestError);
       setError(requestError.message || "Impossible d’enregistrer les accès.");
@@ -1064,6 +1086,7 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
       {notice && <p className="admin-notice" role="status">{notice}</p>}
       <div className="admin-settings-list">
         <h3>Comptes administrateurs</h3>
+        <p>Gérez les accès depuis chaque compte : aucun onglet sélectionné désactive l’accès, et réattribuer un ou deux onglets le réactive.</p>
         {loading ? (
           <p className="admin-empty">Chargement des comptes…</p>
         ) : administrators.length === 0 ? (
@@ -1079,13 +1102,41 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
                     ? "Super admin"
                     : administrator.email.toLowerCase() === currentAdminEmail.toLowerCase()
                       ? `Administrateur actuel · ${(permissionDrafts[administrator.id] ?? []).length} onglet(s)`
-                      : `${(permissionDrafts[administrator.id] ?? []).length} onglet(s) attribué(s)`}
+                      : administrator.permissions.length === 0
+                        ? "Accès désactivé"
+                        : `${administrator.permissions.length} onglet(s) attribué(s)`}
                 </small>
               </span>
+              {createdAdminInvite?.email.toLowerCase() === administrator.email.toLowerCase() && (
+                <div className="admin-credential-share">
+                  <p>
+                    Le mot de passe est conservé temporairement dans cette page pour le partage.
+                    Vérifiez le destinataire : le message WhatsApp contiendra le mot de passe en clair.
+                  </p>
+                  <div className="admin-credential-share-actions">
+                    <a
+                      className="admin-secondary-button admin-whatsapp-share"
+                      href={getAdminWhatsAppUrl(createdAdminInvite)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <MessageCircle size={16} aria-hidden="true" />
+                      Partager les identifiants sur WhatsApp
+                    </a>
+                    <button
+                      type="button"
+                      className="admin-secondary-button"
+                      onClick={() => setCreatedAdminInvite(null)}
+                    >
+                      Effacer les identifiants
+                    </button>
+                  </div>
+                </div>
+              )}
               {!administrator.isOwner && (
                 <>
                   <fieldset className="admin-permission-fieldset">
-                    <legend>Fonction : onglets autorisés (1 ou 2)</legend>
+                    <legend>Onglets autorisés (1 ou 2, ou aucun pour désactiver)</legend>
                     <div className="admin-permission-grid">
                       {ADMIN_PERMISSION_OPTIONS.map(({ key, label }) => (
                         <label className="admin-permission-option" key={key}>
@@ -1112,10 +1163,7 @@ function AdminSettings({ token, currentAdminEmail, onUnauthorized }) {
                   <button
                     type="button"
                     className="admin-secondary-button admin-permission-save"
-                    disabled={
-                      savingPermissionsFor === administrator.id ||
-                      (permissionDrafts[administrator.id] ?? []).length === 0
-                    }
+                    disabled={savingPermissionsFor === administrator.id}
                     onClick={() => saveAdministratorPermissions(administrator)}
                   >
                     {savingPermissionsFor === administrator.id ? "Enregistrement…" : "Enregistrer les accès"}

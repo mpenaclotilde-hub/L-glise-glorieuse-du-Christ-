@@ -8150,10 +8150,60 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
   color: #28ad7a;
 }
 
+.app-web .admin-shell .admin-credential-share {
+  display: grid;
+  max-width: 720px;
+  gap: 12px;
+  margin: 0 0 24px;
+  padding: 14px;
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  background: var(--app-bg);
+}
+
+.app-web .admin-shell .admin-credential-share p {
+  margin: 0;
+  color: var(--app-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.app-web .admin-shell .admin-credential-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-web .admin-shell .admin-whatsapp-share {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #128c7e;
+  color: #fff;
+  text-decoration: none;
+}
+
+.app-web .admin-shell .admin-whatsapp-share:hover {
+  background: #0f766e;
+}
+
+.app-web .admin-shell .admin-whatsapp-share:focus-visible {
+  outline: 2px solid #128c7e;
+  outline-offset: 2px;
+}
+
 .app-web .admin-shell .admin-settings-list h3 {
   margin: 0 0 12px;
   color: var(--app-text);
   font-size: 15px;
+}
+
+.app-web .admin-shell .admin-settings-list > p {
+  margin: -4px 0 12px;
+  color: var(--app-muted);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .app-web .admin-shell .admin-settings-admin {

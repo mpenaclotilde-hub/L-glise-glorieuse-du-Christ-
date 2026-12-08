@@ -53,17 +53,18 @@ const loginSchema = z.object({
   email: z.string().trim().email().max(254),
   password: z.string().min(1).max(200),
 }).strict();
-const adminPermissionsSchema = z.array(z.enum(ADMIN_PERMISSION_KEYS))
-  .min(1)
+const uniqueAdminPermissionsSchema = (minimum) => z.array(z.enum(ADMIN_PERMISSION_KEYS))
+  .min(minimum)
   .max(2)
   .refine((permissions) => new Set(permissions).size === permissions.length);
+const adminPermissionsSchema = uniqueAdminPermissionsSchema(1);
 const adminCreationSchema = z.object({
   email: z.string().trim().email().max(254),
   password: z.string().min(14).max(128),
   permissions: adminPermissionsSchema.default([]),
 }).strict();
 const adminPermissionsUpdateSchema = z.object({
-  permissions: adminPermissionsSchema,
+  permissions: uniqueAdminPermissionsSchema(0),
 }).strict();
 
 const memberRegisterSchema = z.object({
@@ -173,7 +174,7 @@ function hashRequest(value) {
 function parseAdminPermissions(value) {
   try {
     const permissions = JSON.parse(value);
-    if (!Array.isArray(permissions) || permissions.length < 1 || permissions.length > 2) {
+    if (!Array.isArray(permissions) || permissions.length > 2) {
       console.error("Stored administrator permissions are outside the allowed limit.");
       return [];
     }
@@ -748,13 +749,18 @@ export function createApp({
 
     request.adminId = adminId;
     const isOwner = storedAdmin.email.toLowerCase() === ownerEmail;
+    const permissions = isOwner
+      ? ADMIN_PERMISSION_KEYS
+      : parseAdminPermissions(storedAdmin.permissions_json);
+    if (!isOwner && permissions.length === 0) {
+      response.status(401).json({ message: "L’accès de ce compte administrateur a été retiré." });
+      return;
+    }
     request.admin = {
       id: storedAdmin.id,
       email: storedAdmin.email,
       isOwner,
-      permissions: isOwner
-        ? ADMIN_PERMISSION_KEYS
-        : parseAdminPermissions(storedAdmin.permissions_json),
+      permissions,
     };
     next();
   }
@@ -1077,6 +1083,10 @@ export function createApp({
     const permissions = isOwner
       ? ADMIN_PERMISSION_KEYS
       : parseAdminPermissions(admin.permissions_json);
+    if (!isOwner && permissions.length === 0) {
+      response.status(403).json({ message: "Ce compte administrateur est désactivé. Contactez le Super admin." });
+      return;
+    }
     const token = jwt.sign(
       { role: "admin" },
       jwtSecret,

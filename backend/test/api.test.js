@@ -315,7 +315,24 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     { permissions: [] },
     adminHeaders,
   );
-  assert.equal(removeAllHelperAccess.status, 400);
+  assert.equal(removeAllHelperAccess.status, 200);
+  assert.deepEqual((await removeAllHelperAccess.json()).administrator.permissions, []);
+  const disabledAdminList = await request("/api/admin/administrators", {
+    headers: adminHeaders,
+  });
+  const disabledAdmin = (await disabledAdminList.json()).administrators
+    .find((administrator) => administrator.id === helperId);
+  assert.deepEqual(disabledAdmin.permissions, []);
+  const disabledHelperProfile = await request("/api/admin/auth/me", {
+    headers: helperHeaders,
+  });
+  assert.equal(disabledHelperProfile.status, 401);
+  assert.equal((await request("/api/admin/prayers", { headers: helperHeaders })).status, 401);
+  const disabledHelperLogin = await jsonRequest("/api/admin/auth/login", "POST", {
+    email: "helper@example.org",
+    password: "helper-password-long-enough",
+  });
+  assert.equal(disabledHelperLogin.status, 403);
   const ownerId = listedAdmins.administrators
     .find((administrator) => administrator.email === ADMIN_EMAIL).id;
   const restrictSuperAdmin = await jsonRequest(
