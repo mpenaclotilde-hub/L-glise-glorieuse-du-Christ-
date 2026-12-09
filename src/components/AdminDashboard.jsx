@@ -311,24 +311,36 @@ function safeSpreadsheetValue(value) {
   return typeof value === "string" && /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
 }
 
-function printRegistrations(records, printWindow) {
-  const rows = records.map((registration) => `
-    <tr>
-      <td>${escapeHtml(`${registration.first_name} ${registration.last_name}`)}</td>
-      <td>${escapeHtml(registration.activity_name)}</td>
-      <td>${escapeHtml(registration.phone)}</td>
-      <td>${escapeHtml(registration.email)}</td>
-      <td>${escapeHtml(registration.address)}</td>
-      <td>${escapeHtml(registration.district)}</td>
-      <td>${escapeHtml(registration.city)}</td>
-      <td>${escapeHtml(LABELS[registration.status] ?? registration.status)}</td>
-    </tr>
+function registrationExportRows(records) {
+  return records.map((registration) => ({
+    "Nom complet": `${registration.first_name} ${registration.last_name}`,
+    Type: registration.registration_kind === "formation" ? "Formation" : "Inscription",
+    Activité: registration.activity_name || "",
+    Téléphone: registration.phone || "",
+    "E-mail": registration.email || "",
+    Adresse: registration.address || "",
+    Quartier: registration.district || "",
+    Ville: registration.city || "",
+    "Statut de la demande": LABELS[registration.status] ?? registration.status,
+    "Résultat de formation": registration.registration_kind === "formation"
+      ? TRAINING_STATUS_LABELS[registration.training_status] ?? "En formation"
+      : "",
+    "Statut dans l’église": registration.church_status || "",
+    Fonction: registration.church_role || "",
+    "Date d’inscription": formatDate(registration.created_at),
+  }));
+}
+
+function printExportRows(rows, printWindow, title, itemLabel) {
+  const headers = Object.keys(rows[0] ?? {});
+  const tableRows = rows.map((row) => `
+    <tr>${headers.map((header) => `<td>${escapeHtml(row[header])}</td>`).join("")}</tr>
   `).join("");
   printWindow.document.write(`<!doctype html>
     <html lang="fr">
       <head>
         <meta charset="utf-8">
-        <title>Liste des inscriptions EGC</title>
+        <title>${escapeHtml(title)}</title>
         <style>
           body { color: #111; font: 10pt Arial, sans-serif; padding: 12mm; }
           h1 { font-size: 18pt; }
@@ -341,14 +353,11 @@ function printRegistrations(records, printWindow) {
         </style>
       </head>
       <body>
-        <h1>Liste des inscriptions EGC</h1>
-        <p>Généré le ${escapeHtml(new Date().toLocaleDateString("fr-FR"))} · ${records.length} inscriptions</p>
+        <h1>${escapeHtml(title)}</h1>
+        <p>Généré le ${escapeHtml(new Date().toLocaleDateString("fr-FR"))} · ${rows.length} ${escapeHtml(itemLabel)}</p>
         <table>
-          <thead><tr>
-            <th>Nom</th><th>Activité</th><th>Téléphone</th><th>E-mail</th>
-            <th>Adresse</th><th>Quartier</th><th>Ville</th><th>Statut</th>
-          </tr></thead>
-          <tbody>${rows}</tbody>
+          <thead><tr>${headers.map((header) => `<th>${escapeHtml(header)}</th>`).join("")}</tr></thead>
+          <tbody>${tableRows}</tbody>
         </table>
       </body>
     </html>`);
@@ -356,6 +365,60 @@ function printRegistrations(records, printWindow) {
   printWindow.focus();
   printWindow.print();
   printWindow.close();
+}
+
+function downloadWordExport(rows, title, filePrefix, itemLabel) {
+  const headers = Object.keys(rows[0] ?? {});
+  const tableRows = rows.map((row) => `
+    <tr>${headers.map((header) => `<td>${escapeHtml(row[header])}</td>`).join("")}</tr>
+  `).join("");
+  const documentHtml = `<!doctype html>
+    <html lang="fr">
+      <head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head>
+      <body>
+        <h1>${escapeHtml(title)}</h1>
+        <p>Généré le ${escapeHtml(new Date().toLocaleDateString("fr-FR"))} · ${rows.length} ${escapeHtml(itemLabel)}</p>
+        <table border="1" cellspacing="0" cellpadding="4">
+          <thead><tr>${headers.map((header) => `<th>${escapeHtml(header)}</th>`).join("")}</tr></thead>
+          <tbody>${tableRows}</tbody>
+        </table>
+      </body>
+    </html>`;
+  const file = new Blob(["\ufeff", documentHtml], {
+    type: "application/msword;charset=utf-8",
+  });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${filePrefix}-egc-${new Date().toISOString().slice(0, 10)}.doc`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadExcelExport(rows, sheetName, filePrefix) {
+  const safeRows = rows.map((row) => Object.fromEntries(
+    Object.entries(row).map(([key, value]) => [key, safeSpreadsheetValue(value)]),
+  ));
+  const worksheet = XLSX.utils.json_to_sheet(safeRows);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+  XLSX.writeFile(
+    workbook,
+    `${filePrefix}-egc-${new Date().toISOString().slice(0, 10)}.xlsx`,
+  );
+}
+
+function downloadRegistrationExport(records, format, printWindow, options) {
+  const rows = registrationExportRows(records);
+  if (format === "pdf") {
+    printExportRows(rows, printWindow, options.title, options.itemLabel);
+  } else if (format === "word") {
+    downloadWordExport(rows, options.title, options.filePrefix, options.itemLabel);
+  } else {
+    downloadExcelExport(rows, options.sheetName, options.filePrefix);
+  }
 }
 
 function memberExportRows(records) {
@@ -418,6 +481,33 @@ function printMemberDirectory(rows, printWindow) {
   printWindow.close();
 }
 
+function RegistrationExportButtons({ onExport, disabled = false, scope = "single" }) {
+  const formats = [
+    ["word", "Word"],
+    ["xlsx", "Excel"],
+    ["pdf", "PDF"],
+  ];
+
+  return (
+    <div className="admin-export-actions">
+      {formats.map(([format, label]) => (
+        <button
+          key={format}
+          type="button"
+          className="admin-secondary-button"
+          aria-label={scope === "all"
+            ? `Exporter tous les dossiers en ${label}`
+            : `Exporter ce dossier en ${label}`}
+          onClick={() => onExport(format)}
+          disabled={disabled}
+        >
+          {scope === "all" ? `Tout en ${label}` : label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 const CHURCH_STATUSES = ["Assistant(e)", "En service", "En formation"];
 const CHURCH_ROLES = [
   "Accueil", "Chantre", "Sonorisation", "Sécurité",
@@ -443,6 +533,7 @@ async function fetchAllRegistrations(
   churchRoleFilter,
   registrationKind = "all",
   baptismFilter = "all",
+  extraFilters = {},
 ) {
   const registrations = [];
   let totalPages = 1;
@@ -456,6 +547,10 @@ async function fetchAllRegistrations(
     if (churchRoleFilter !== "all") params.set("churchRole", churchRoleFilter);
     if (registrationKind !== "all") params.set("registrationKind", registrationKind);
     if (baptismFilter !== "all") params.set("baptism", baptismFilter);
+    if (extraFilters.hasRole) params.set("hasRole", "true");
+    if (extraFilters.trainingStatus && extraFilters.trainingStatus !== "all") {
+      params.set("trainingStatus", extraFilters.trainingStatus);
+    }
     const response = await fetch(`${API}/api/admin/registrations?${params}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -614,6 +709,8 @@ function RegistrationRecord({
   churchRoles = CHURCH_ROLES,
   showTrainingStatus = false,
   showRoleRequestActions = false,
+  onExport,
+  exporting = false,
 }) {
   const isTraining = registration.registration_kind === "formation";
   const canChangeStatus = isTraining ? registration.status === "pending" : true;
@@ -738,6 +835,12 @@ function RegistrationRecord({
           </p>
         )}
         <time>{formatDate(registration.created_at)}</time>
+        {onExport && (
+          <RegistrationExportButtons
+            onExport={onExport}
+            disabled={exporting}
+          />
+        )}
       </div>
       {canChangeStatus && (
         <RegistrationStatusActions registration={registration} onUpdate={onUpdate} />
@@ -2335,7 +2438,7 @@ export default function AdminDashboard() {
     setError("");
   };
 
-  const exportRegistrations = async (format) => {
+  const exportRegistrations = async (format, selectedRecords = null) => {
     setExporting(true);
     setError("");
     let printWindow = null;
@@ -2346,42 +2449,19 @@ export default function AdminDashboard() {
           throw new Error("Autorisez les fenêtres contextuelles pour préparer le PDF.");
         }
       }
-      const records = await fetchAllRegistrations(
+      const records = selectedRecords ?? await fetchAllRegistrations(
         session.token,
         statusFilter,
         churchStatusFilter,
         churchRoleFilter,
       );
-      if (format === "pdf") {
-        printRegistrations(records, printWindow);
-        return;
-      }
-
-      const rows = records.map((registration) => ({
-        Nom: `${registration.first_name} ${registration.last_name}`,
-        Type: registration.registration_kind === "formation" ? "Formation" : "Inscription",
-        Activité: registration.activity_name,
-        Téléphone: registration.phone,
-        "E-mail": registration.email || "",
-        Adresse: registration.address || "",
-        Ville: registration.city || "",
-        Quartier: registration.district || "",
-        "Statut de traitement": LABELS[registration.status] ?? registration.status,
-        "Statut dans l’église": registration.church_status || "",
-        Fonction: registration.church_role || "",
-        "Date d’inscription": formatDate(registration.created_at),
-      }));
-      const safeRows = rows.map((row) => Object.fromEntries(
-        Object.entries(row).map(([key, value]) => [key, safeSpreadsheetValue(value)]),
-      ));
-      const worksheet = XLSX.utils.json_to_sheet(safeRows);
-      worksheet["!cols"] = [
-        { wch: 25 }, { wch: 16 }, { wch: 28 }, { wch: 18 }, { wch: 28 },
-        { wch: 34 }, { wch: 20 }, { wch: 24 }, { wch: 18 }, { wch: 24 },
-      ];
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, "Inscriptions");
-      XLSX.writeFile(workbook, `inscriptions-egc-${new Date().toISOString().slice(0, 10)}.xlsx`);
+      if (records.length === 0) throw new Error("Aucun dossier à exporter.");
+      downloadRegistrationExport(records, format, printWindow, {
+        title: "Liste des inscriptions EGC",
+        itemLabel: "inscriptions",
+        filePrefix: "inscriptions",
+        sheetName: "Inscriptions",
+      });
     } catch (requestError) {
       console.error("Registration export failed:", requestError);
       printWindow?.close();
@@ -2395,7 +2475,11 @@ export default function AdminDashboard() {
     }
   };
 
-  const exportMembers = async (format) => {
+  const exportDirectoryRecords = async (
+    directory,
+    format,
+    selectedRecords = null,
+  ) => {
     setExporting(true);
     setError("");
     let printWindow = null;
@@ -2406,7 +2490,64 @@ export default function AdminDashboard() {
           throw new Error("Autorisez les fenêtres contextuelles pour préparer le PDF.");
         }
       }
-      const records = await fetchAllRegistrations(
+
+      const isServants = directory === "servants";
+      const records = selectedRecords ?? await fetchAllRegistrations(
+        session.token,
+        "all",
+        "all",
+        isServants ? churchRoleFilter : "all",
+        isServants ? "membership" : "formation",
+        "all",
+        isServants
+          ? { hasRole: true }
+          : { trainingStatus: trainingStatusFilter },
+      );
+      if (records.length === 0) {
+        throw new Error(
+          isServants ? "Aucun serviteur à exporter." : "Aucune inscription en formation à exporter.",
+        );
+      }
+
+      const options = isServants
+        ? {
+          title: "Liste des serviteurs EGC",
+          itemLabel: "serviteurs",
+          filePrefix: "serviteurs",
+          sheetName: "Serviteurs",
+        }
+        : {
+          title: "Inscriptions aux formations EGC",
+          itemLabel: "inscriptions",
+          filePrefix: "inscriptions-formations",
+          sheetName: "Formations",
+        };
+      downloadRegistrationExport(records, format, printWindow, options);
+    } catch (requestError) {
+      console.error("Directory export failed:", requestError);
+      printWindow?.close();
+      if (requestError.status === 401) {
+        expireSession();
+      } else {
+        setError(requestError.message || "Impossible d’exporter les dossiers.");
+      }
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const exportMembers = async (format, selectedRecords = null) => {
+    setExporting(true);
+    setError("");
+    let printWindow = null;
+    try {
+      if (format === "pdf") {
+        printWindow = window.open("", "_blank");
+        if (!printWindow) {
+          throw new Error("Autorisez les fenêtres contextuelles pour préparer le PDF.");
+        }
+      }
+      const records = selectedRecords ?? await fetchAllRegistrations(
         session.token,
         "all",
         "all",
@@ -2804,38 +2945,52 @@ export default function AdminDashboard() {
             </div>
           )}
           {directory === "servants" && (
-            <label className="admin-filter">
-              <span>Fonction</span>
-              <select
-                value={churchRoleFilter}
-                onChange={(event) => {
-                  setLoading(true);
-                  setChurchRoleFilter(event.target.value);
-                  setRegistrationPage(1);
-                }}
-              >
-                <option value="all">Toutes</option>
-                {servantRoles.map((role) => <option key={role} value={role}>{role}</option>)}
-              </select>
-            </label>
+            <div className="admin-member-controls">
+              <label className="admin-filter">
+                <span>Fonction</span>
+                <select
+                  value={churchRoleFilter}
+                  onChange={(event) => {
+                    setLoading(true);
+                    setChurchRoleFilter(event.target.value);
+                    setRegistrationPage(1);
+                  }}
+                >
+                  <option value="all">Toutes</option>
+                  {servantRoles.map((role) => <option key={role} value={role}>{role}</option>)}
+                </select>
+              </label>
+              <RegistrationExportButtons
+                scope="all"
+                disabled={exporting}
+                onExport={(format) => exportDirectoryRecords("servants", format)}
+              />
+            </div>
           )}
           {directory === "training" && (
-            <label className="admin-filter">
-              <span>Résultat</span>
-              <select
-                value={trainingStatusFilter}
-                onChange={(event) => {
-                  setLoading(true);
-                  setTrainingStatusFilter(event.target.value);
-                  setRegistrationPage(1);
-                }}
-              >
-                <option value="all">Tous les résultats</option>
-                {TRAINING_STATUSES.map((status) => (
-                  <option key={status} value={status}>{TRAINING_STATUS_LABELS[status]}</option>
-                ))}
-              </select>
-            </label>
+            <div className="admin-member-controls">
+              <label className="admin-filter">
+                <span>Résultat</span>
+                <select
+                  value={trainingStatusFilter}
+                  onChange={(event) => {
+                    setLoading(true);
+                    setTrainingStatusFilter(event.target.value);
+                    setRegistrationPage(1);
+                  }}
+                >
+                  <option value="all">Tous les résultats</option>
+                  {TRAINING_STATUSES.map((status) => (
+                    <option key={status} value={status}>{TRAINING_STATUS_LABELS[status]}</option>
+                  ))}
+                </select>
+              </label>
+              <RegistrationExportButtons
+                scope="all"
+                disabled={exporting}
+                onExport={(format) => exportDirectoryRecords("training", format)}
+              />
+            </div>
           )}
         </div>
         {directory === "members" && (
@@ -2993,6 +3148,13 @@ export default function AdminDashboard() {
                           registration={registration}
                           onUpdate={updateRegistrationProfile}
                         />
+                        <RegistrationExportButtons
+                          onExport={(format) => exportMembers(
+                            format,
+                            [registration],
+                          )}
+                          disabled={exporting}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -3015,6 +3177,15 @@ export default function AdminDashboard() {
                   )}
                   showTrainingStatus={directory === "training"}
                   showRoleRequestActions={directory === "servants"}
+                  onExport={directory === "servants" &&
+                    registration.church_role_status === "pending"
+                    ? undefined
+                    : (format) => exportDirectoryRecords(
+                      directory,
+                      format,
+                      [registration],
+                    )}
+                  exporting={exporting}
                 />
               ))}
             </div>
@@ -3556,6 +3727,14 @@ export default function AdminDashboard() {
             <button
               type="button"
               className="admin-secondary-button"
+              onClick={() => exportRegistrations("word")}
+              disabled={exporting}
+            >
+              {exporting ? "Préparation…" : "Exporter Word"}
+            </button>
+            <button
+              type="button"
+              className="admin-secondary-button"
               onClick={() => exportRegistrations("xlsx")}
               disabled={exporting}
             >
@@ -3637,6 +3816,13 @@ export default function AdminDashboard() {
                       <p>Nom de compte : <strong>{registration.member_username}</strong></p>
                     )}
                     <time>{formatDate(registration.created_at)}</time>
+                    <RegistrationExportButtons
+                      onExport={(format) => exportRegistrations(
+                        format,
+                        [registration],
+                      )}
+                      disabled={exporting}
+                    />
                   </div>
                   <RegistrationStatusActions
                     registration={registration}
