@@ -1548,6 +1548,101 @@ void main() {
     );
     expect(find.text('Ajouter une photo de profil *'), findsOneWidget);
     expect(find.text('Confirmer le mot de passe'), findsOneWidget);
+    final passwordField = find.byKey(const ValueKey('member-account-password'));
+    final confirmPasswordField = find.byKey(
+      const ValueKey('member-account-password-confirm'),
+    );
+    expect(tester.widget<TextField>(passwordField).obscureText, isTrue);
+    expect(tester.widget<TextField>(confirmPasswordField).obscureText, isTrue);
+
+    final passwordVisibility = find.byKey(
+      const ValueKey('member-account-password-visibility'),
+    );
+    await tester.ensureVisible(passwordVisibility);
+    await tester.tap(passwordVisibility);
+    await tester.pump();
+    expect(tester.widget<TextField>(passwordField).obscureText, isFalse);
+    expect(tester.widget<TextField>(confirmPasswordField).obscureText, isTrue);
+
+    final confirmPasswordVisibility = find.byKey(
+      const ValueKey('member-account-password-confirm-visibility'),
+    );
+    await tester.ensureVisible(confirmPasswordVisibility);
+    await tester.tap(confirmPasswordVisibility);
+    await tester.pump();
+    expect(tester.widget<TextField>(confirmPasswordField).obscureText, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('first access requests and can reveal the new member password', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MemberLoginScreen(
+          apiRequest: (path, {body}) async {
+            expect(path, '/api/members/claim/start');
+            expect(body, {'username': 'EGC-0123456789abcdef01234567'});
+            return {
+              'requiresActivation': true,
+              'member': {'firstName': 'Awa', 'lastName': 'Mabiala'},
+            };
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final oneClickButton = find.byKey(const ValueKey('member-login-one-click'));
+    await tester.ensureVisible(oneClickButton);
+    await tester.tap(oneClickButton);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('member-login-phone')),
+      'EGC-0123456789abcdef01234567',
+    );
+    final continueButton = find.byKey(const ValueKey('member-login-continue'));
+    await tester.ensureVisible(continueButton);
+    await tester.tap(continueButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Activer mon compte'), findsWidgets);
+    expect(
+      find.text('Créer un mot de passe (8 caractères minimum)'),
+      findsOneWidget,
+    );
+    expect(find.text('Confirmer le mot de passe'), findsOneWidget);
+    expect(find.text('Ajouter une photo de profil *'), findsOneWidget);
+
+    final passwordField = find.byKey(const ValueKey('member-account-password'));
+    final confirmPasswordField = find.byKey(
+      const ValueKey('member-account-password-confirm'),
+    );
+    expect(tester.widget<TextField>(passwordField).obscureText, isTrue);
+    expect(tester.widget<TextField>(confirmPasswordField).obscureText, isTrue);
+
+    final passwordVisibility = find.byKey(
+      const ValueKey('member-account-password-visibility'),
+    );
+    await tester.ensureVisible(passwordVisibility);
+    await tester.tap(passwordVisibility);
+    await tester.pump();
+    expect(tester.widget<TextField>(passwordField).obscureText, isFalse);
+    expect(tester.widget<TextField>(confirmPasswordField).obscureText, isTrue);
+
+    final confirmPasswordVisibility = find.byKey(
+      const ValueKey('member-account-password-confirm-visibility'),
+    );
+    await tester.ensureVisible(confirmPasswordVisibility);
+    await tester.tap(confirmPasswordVisibility);
+    await tester.pump();
+    expect(tester.widget<TextField>(confirmPasswordField).obscureText, isFalse);
     expect(tester.takeException(), isNull);
   });
 

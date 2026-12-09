@@ -15521,7 +15521,9 @@ class VisitorJourneyScreen extends StatelessWidget {
 }
 
 class MemberLoginScreen extends StatefulWidget {
-  const MemberLoginScreen({super.key});
+  const MemberLoginScreen({super.key, this.apiRequest});
+
+  final Future<dynamic> Function(String path, {Object? body})? apiRequest;
 
   @override
   State<MemberLoginScreen> createState() => _MemberLoginScreenState();
@@ -15532,6 +15534,8 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
   bool _firstAccessMode = false;
   bool _claimMode = false;
   bool _busy = false;
+  bool _passwordVisible = false;
+  bool _confirmPasswordVisible = false;
   final identifier = TextEditingController();
   final password = TextEditingController();
   final confirmPassword = TextEditingController();
@@ -15561,6 +15565,13 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
         RegExp(r'\d').hasMatch(value);
   }
 
+  Future<dynamic> _request(String path, {Object? body}) {
+    final apiRequest = widget.apiRequest;
+    return apiRequest == null
+        ? _apiRequest(path, body: body)
+        : apiRequest(path, body: body);
+  }
+
   Future<void> _login() async {
     if (identifier.text.trim().isEmpty) {
       setState(() => feedback = 'Saisissez votre identifiant.');
@@ -15575,7 +15586,7 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
       feedback = '';
     });
     try {
-      final data = await _apiRequest(
+      final data = await _request(
         '/api/members/login',
         body: {'identifier': identifier.text.trim(), 'password': password.text},
       );
@@ -15604,7 +15615,7 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
       feedback = '';
     });
     try {
-      final data = await _apiRequest(
+      final data = await _request(
         '/api/members/claim/start',
         body: {'username': identifier.text.trim()},
       );
@@ -15620,6 +15631,8 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
             : '';
         password.clear();
         confirmPassword.clear();
+        _passwordVisible = false;
+        _confirmPasswordVisible = false;
         _profilePhoto = null;
       });
     } catch (error) {
@@ -15929,6 +15942,8 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                                     _claimName = '';
                                     password.clear();
                                     confirmPassword.clear();
+                                    _passwordVisible = false;
+                                    _confirmPasswordVisible = false;
                                     _profilePhoto = null;
                                     feedback = '';
                                   }),
@@ -15948,6 +15963,8 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                                       _firstAccessMode = false;
                                       password.clear();
                                       confirmPassword.clear();
+                                      _passwordVisible = false;
+                                      _confirmPasswordVisible = false;
                                       _profilePhoto = null;
                                       feedback = '';
                                     }),
@@ -15973,6 +15990,8 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                                       _firstAccessMode = false;
                                       password.clear();
                                       confirmPassword.clear();
+                                      _passwordVisible = false;
+                                      _confirmPasswordVisible = false;
                                       _profilePhoto = null;
                                       feedback = '';
                                     }),
@@ -16051,25 +16070,60 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                         ),
                       ),
                     ],
-                    if (!_firstAccessMode) ...[
+                    if (!_firstAccessMode || _claimMode) ...[
                       const SizedBox(height: 10),
                       TextField(
+                        key: const ValueKey('member-account-password'),
                         controller: password,
-                        obscureText: true,
+                        obscureText: !_passwordVisible,
                         decoration: InputDecoration(
                           hintText: _registerMode || _claimMode
                               ? 'Créer un mot de passe (8 caractères minimum)'
                               : 'Mot de passe (8 caractères minimum)',
+                          suffixIcon: IconButton(
+                            key: const ValueKey(
+                              'member-account-password-visibility',
+                            ),
+                            tooltip: _passwordVisible
+                                ? 'Masquer le mot de passe'
+                                : 'Afficher le mot de passe',
+                            onPressed: () => setState(
+                              () => _passwordVisible = !_passwordVisible,
+                            ),
+                            icon: Icon(
+                              _passwordVisible
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
+                            ),
+                          ),
                         ),
                       ),
                     ],
                     if (_registerMode || _claimMode) ...[
                       const SizedBox(height: 10),
                       TextField(
+                        key: const ValueKey('member-account-password-confirm'),
                         controller: confirmPassword,
-                        obscureText: true,
-                        decoration: const InputDecoration(
+                        obscureText: !_confirmPasswordVisible,
+                        decoration: InputDecoration(
                           hintText: 'Confirmer le mot de passe',
+                          suffixIcon: IconButton(
+                            key: const ValueKey(
+                              'member-account-password-confirm-visibility',
+                            ),
+                            tooltip: _confirmPasswordVisible
+                                ? 'Masquer le mot de passe'
+                                : 'Afficher le mot de passe',
+                            onPressed: () => setState(
+                              () => _confirmPasswordVisible =
+                                  !_confirmPasswordVisible,
+                            ),
+                            icon: Icon(
+                              _confirmPasswordVisible
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -16120,6 +16174,9 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                                 _firstAccessMode = true;
                                 identifier.clear();
                                 password.clear();
+                                confirmPassword.clear();
+                                _passwordVisible = false;
+                                _confirmPasswordVisible = false;
                                 feedback = '';
                               }),
                         child: const Text('Se connecter en un clic'),
