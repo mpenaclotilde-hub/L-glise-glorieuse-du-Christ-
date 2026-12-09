@@ -781,6 +781,63 @@ export function createApp({
       if (error.code !== "ENOENT") throw error;
     }
   };
+  const sendProfilePhoto = (filename, response, next) => {
+    if (!filename || !/^[0-9a-f-]+\.(jpg|png|webp)$/i.test(filename)) {
+      response.status(404).json({ message: "Photo de profil introuvable." });
+      return;
+    }
+    const extension = filename.split(".").pop().toLowerCase();
+    const type = PROFILE_PHOTO_TYPES.get(
+      `image/${extension === "jpg" ? "jpeg" : extension}`,
+    );
+    if (!type) {
+      response.status(404).json({ message: "Photo de profil introuvable." });
+      return;
+    }
+    response.set("Cache-Control", "private, no-store");
+    response.type(type.contentType);
+    response.sendFile(join(profilePhotoDirectory, filename), (error) => {
+      if (!error) return;
+      if (error.code === "ENOENT" && !response.headersSent) {
+        response.status(404).json({ message: "Photo de profil introuvable." });
+        return;
+      }
+      if (!response.headersSent) next(error);
+    });
+  };
+  const authenticateMember = (request, response, next) => {
+    response.set("Cache-Control", "no-store");
+    const authorization = request.get("Authorization") ?? "";
+    const [scheme, token] = authorization.split(" ");
+    if (scheme !== "Bearer" || !token) {
+      response.status(401).json({ message: "Authentification requise." });
+      return;
+    }
+
+    let claims;
+    try {
+      claims = jwt.verify(token, jwtSecret, { algorithms: ["HS256"] });
+    } catch {
+      response.status(401).json({ message: "Session invalide ou expirée." });
+      return;
+    }
+    const memberId = Number(claims.sub);
+    if (claims.role !== "member" || !Number.isSafeInteger(memberId) || memberId < 1) {
+      response.status(403).json({ message: "Accès membre requis." });
+      return;
+    }
+    const member = db.prepare(`
+      SELECT id, first_name, last_name, phone, email, status, profile_photo_filename
+      FROM registrations
+      WHERE id = ? AND activity_key = ?
+    `).get(memberId, MEMBER_APP_ACTIVITY_KEY);
+    if (!member) {
+      response.status(404).json({ message: "Compte membre introuvable." });
+      return;
+    }
+    request.member = member;
+    next();
+  };
 
   const hasAdminPermission = (admin, permission) =>
     admin.isOwner || admin.permissions.includes(permission);
@@ -1627,39 +1684,8 @@ export function createApp({
     });
   });
 
-  app.get("/api/members/session", (request, response) => {
-    response.set("Cache-Control", "no-store");
-    const authorization = request.get("Authorization") ?? "";
-    const [scheme, token] = authorization.split(" ");
-    if (scheme !== "Bearer" || !token) {
-      response.status(401).json({ message: "Authentification requise." });
-      return;
-    }
-
-    let claims;
-    try {
-      claims = jwt.verify(token, jwtSecret, { algorithms: ["HS256"] });
-    } catch {
-      response.status(401).json({ message: "Session invalide ou expirée." });
-      return;
-    }
-
-    const memberId = Number(claims.sub);
-    if (claims.role !== "member" || !Number.isSafeInteger(memberId) || memberId < 1) {
-      response.status(403).json({ message: "Accès membre requis." });
-      return;
-    }
-
-    const member = db.prepare(`
-      SELECT id, first_name, last_name, phone, email, status
-      FROM registrations
-      WHERE id = ? AND activity_key = ?
-    `).get(memberId, MEMBER_APP_ACTIVITY_KEY);
-    if (!member) {
-      response.status(404).json({ message: "Compte membre introuvable." });
-      return;
-    }
-
+  app.get("/api/members/session", authenticateMember, (request, response) => {
+    const member = request.member;
     response.json({
       status: member.status,
       member: {
@@ -1671,6 +1697,46 @@ export function createApp({
       },
     });
   });
+
+  app.get("/api/members/profile/photo", authenticateMember, (request, response, next) => {
+    sendProfilePhoto(request.member.profile_photo_filename, response, next);
+  });
+
+  app.post(
+    "/api/members/profile/photo",
+    authenticateMember,
+    parseProfilePhoto,
+    async (request, response) => {
+      if (!request.file) {
+        response.status(400).json({ message: "Une photo de profil est obligatoire." });
+        return;
+      }
+      const profilePhotoFilename = await storeProfilePhoto(request.file);
+      if (!profilePhotoFilename) {
+        response.status(400).json({
+          message: "La photo doit être une image JPG, PNG ou WEBP valide.",
+        });
+        return;
+      }
+      let updated;
+      try {
+        updated = db.prepare(`
+          UPDATE registrations
+          SET profile_photo_filename = ?, updated_at = CURRENT_TIMESTAMP
+          WHERE id = ? AND activity_key = ?
+        `).run(profilePhotoFilename, request.member.id, MEMBER_APP_ACTIVITY_KEY);
+      } catch (error) {
+        await removeProfilePhoto(profilePhotoFilename);
+        throw error;
+      }
+      if (updated.changes !== 1) {
+        await removeProfilePhoto(profilePhotoFilename);
+        response.status(404).json({ message: "Compte membre introuvable." });
+        return;
+      }
+      response.json({ success: true });
+    },
+  );
 
   app.post("/api/formations", publicWriteLimit, parseProfilePhoto, async (request, response) => {
     const parsed = parseRegistration(request.body, "formation");
@@ -2825,21 +2891,7 @@ export function createApp({
       response.status(404).json({ message: "Photo de profil introuvable." });
       return;
     }
-    if (!/^[0-9a-f-]+\.(jpg|png|webp)$/i.test(registration.profile_photo_filename)) {
-      response.status(404).json({ message: "Photo de profil introuvable." });
-      return;
-    }
-    const extension = registration.profile_photo_filename.split(".").pop().toLowerCase();
-    response.set("Cache-Control", "private, no-store");
-    response.type(PROFILE_PHOTO_TYPES.get(`image/${extension === "jpg" ? "jpeg" : extension}`).contentType);
-    response.sendFile(join(profilePhotoDirectory, registration.profile_photo_filename), (error) => {
-      if (!error) return;
-      if (error.code === "ENOENT" && !response.headersSent) {
-        response.status(404).json({ message: "Photo de profil introuvable." });
-        return;
-      }
-      if (!response.headersSent) next(error);
-    });
+    sendProfilePhoto(registration.profile_photo_filename, response, next);
   });
 
   app.patch("/api/admin/registrations/:id", authorizeRegistrationUpdate, (request, response) => {

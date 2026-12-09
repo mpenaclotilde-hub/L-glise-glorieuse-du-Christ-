@@ -6710,6 +6710,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _identifier = TextEditingController();
   final _password = TextEditingController();
   bool _busy = false;
+  bool _photoLoading = false;
+  bool _photoSaving = false;
+  Uint8List? _memberPhotoBytes;
   String _feedback = '';
 
   static const items = [
@@ -6724,6 +6727,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     _restoreIdentifier();
+    if (widget.isMemberConnected) unawaited(_loadMemberPhoto());
+  }
+
+  @override
+  void didUpdateWidget(covariant ProfileScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isMemberConnected && widget.isMemberConnected) {
+      unawaited(_loadMemberPhoto());
+    }
   }
 
   Future<void> _restoreIdentifier() async {
@@ -6784,6 +6796,108 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _loadMemberPhoto() async {
+    if (!widget.isMemberConnected) return;
+    setState(() => _photoLoading = true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString(_memberSessionPrefsKey);
+      if (token == null || token.isEmpty) {
+        throw Exception('Session membre introuvable. Reconnectez-vous.');
+      }
+      final response = await http
+          .get(
+            Uri.parse('$apiUrl/api/members/profile/photo'),
+            headers: {'Authorization': 'Bearer $token'},
+          )
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode == 404) {
+        if (mounted) setState(() => _memberPhotoBytes = null);
+        return;
+      }
+      if (response.statusCode == 401) {
+        throw Exception('Votre session a expiré. Reconnectez-vous.');
+      }
+      if (response.statusCode != 200) {
+        throw Exception(
+          'Impossible de charger la photo (${response.statusCode}).',
+        );
+      }
+      if (mounted) {
+        setState(() {
+          _memberPhotoBytes = response.bodyBytes;
+          _feedback = '';
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _feedback = error.toString().replaceFirst('Exception: ', ''),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _photoLoading = false);
+    }
+  }
+
+  Future<void> _changeMemberPhoto() async {
+    XFile? photo;
+    try {
+      photo = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+        maxWidth: 1200,
+      );
+    } on PlatformException catch (error) {
+      if (mounted) {
+        setState(
+          () => _feedback =
+              'Impossible d’ouvrir la galerie : ${error.message ?? 'erreur inconnue'}',
+        );
+      }
+      return;
+    }
+    if (photo == null) return;
+
+    setState(() {
+      _photoSaving = true;
+      _feedback = '';
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString(_memberSessionPrefsKey);
+      if (token == null || token.isEmpty) {
+        throw Exception('Session membre introuvable. Reconnectez-vous.');
+      }
+      final photoBytes = await photo.readAsBytes();
+      final data = await _apiMultipartRequest(
+        '/api/members/profile/photo',
+        fields: const {},
+        profilePhoto: photo,
+        headers: {'Authorization': 'Bearer $token'},
+      );
+      if (data is! Map || data['success'] != true) {
+        throw const FormatException(
+          'La réponse de mise à jour de la photo est invalide.',
+        );
+      }
+      if (mounted) {
+        setState(() {
+          _memberPhotoBytes = photoBytes;
+          _feedback = 'Photo de profil mise à jour.';
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _feedback = error.toString().replaceFirst('Exception: ', ''),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _photoSaving = false);
     }
   }
 
@@ -6864,6 +6978,76 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ? Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            Center(
+                              child: Column(
+                                children: [
+                                  SizedBox(
+                                    width: 116,
+                                    height: 116,
+                                    child: _photoLoading
+                                        ? const Center(
+                                            child: CircularProgressIndicator(),
+                                          )
+                                        : _memberPhotoBytes == null
+                                        ? CircleAvatar(
+                                            backgroundColor:
+                                                colors.surfaceContainerHigh,
+                                            child: Icon(
+                                              Icons.person_outline,
+                                              size: 52,
+                                              color: colors.onSurfaceVariant,
+                                            ),
+                                          )
+                                        : ClipOval(
+                                            child: Image.memory(
+                                              _memberPhotoBytes!,
+                                              key: ValueKey(
+                                                _memberPhotoBytes.hashCode,
+                                              ),
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, _, _) =>
+                                                  const Icon(
+                                                    Icons.broken_image_outlined,
+                                                    size: 52,
+                                                  ),
+                                            ),
+                                          ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  OutlinedButton.icon(
+                                    key: const ValueKey(
+                                      'profile-change-member-photo',
+                                    ),
+                                    onPressed: _photoSaving || _photoLoading
+                                        ? null
+                                        : _changeMemberPhoto,
+                                    icon: const Icon(
+                                      Icons.photo_camera_outlined,
+                                    ),
+                                    label: Text(
+                                      _photoSaving
+                                          ? 'Mise à jour…'
+                                          : _memberPhotoBytes == null
+                                          ? 'Ajouter ma photo'
+                                          : 'Modifier ma photo',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (_feedback.isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                _feedback,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: _memberPhotoBytes == null
+                                      ? colors.error
+                                      : colors.primary,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 14),
                             Text(
                               'Votre compte est connecté.',
                               style: TextStyle(
@@ -15345,6 +15529,7 @@ class MemberLoginScreen extends StatefulWidget {
 
 class _MemberLoginScreenState extends State<MemberLoginScreen> {
   bool _registerMode = false;
+  bool _firstAccessMode = false;
   bool _claimMode = false;
   bool _busy = false;
   final identifier = TextEditingController();
@@ -15408,6 +15593,12 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
   }
 
   Future<void> _startMemberClaim() async {
+    if (identifier.text.trim().isEmpty) {
+      setState(
+        () => feedback = 'Veuillez saisir le code envoyé par l’administration.',
+      );
+      return;
+    }
     setState(() {
       _busy = true;
       feedback = '';
@@ -15684,6 +15875,8 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                     Text(
                       _claimMode
                           ? 'Activer mon compte'
+                          : _firstAccessMode
+                          ? 'Premier accès membre'
                           : _registerMode
                           ? 'Créer mon compte'
                           : 'Se connecter',
@@ -15697,6 +15890,8 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                     Text(
                       _claimMode
                           ? 'Créez un mot de passe et ajoutez votre photo de profil.'
+                          : _firstAccessMode
+                          ? 'Veuillez copier le code envoyé par l’administration.'
                           : _registerMode
                           ? 'Votre demande sera examinée par l’administration.'
                           : 'Utilisez votre numéro ou e-mail. Pour un premier accès, saisissez uniquement le nom de compte remis par l’administration.',
@@ -15741,7 +15936,7 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                           ),
                         ],
                       )
-                    else
+                    else if (!_firstAccessMode)
                       Row(
                         children: [
                           Expanded(
@@ -15750,6 +15945,7 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                                   ? null
                                   : () => setState(() {
                                       _registerMode = false;
+                                      _firstAccessMode = false;
                                       password.clear();
                                       confirmPassword.clear();
                                       _profilePhoto = null;
@@ -15774,6 +15970,7 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                                   ? null
                                   : () => setState(() {
                                       _registerMode = true;
+                                      _firstAccessMode = false;
                                       password.clear();
                                       confirmPassword.clear();
                                       _profilePhoto = null;
@@ -15821,6 +16018,8 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                         decoration: InputDecoration(
                           hintText: _registerMode
                               ? 'Numéro avec indicatif : +242...'
+                              : _firstAccessMode
+                              ? 'Code EGC envoyé par l’administration'
                               : 'Téléphone, e-mail ou nom de compte',
                           filled: true,
                           fillColor: Theme.of(context).colorScheme.surface,
@@ -15852,16 +16051,18 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: password,
-                      obscureText: true,
-                      decoration: InputDecoration(
-                        hintText: _registerMode || _claimMode
-                            ? 'Créer un mot de passe (8 caractères minimum)'
-                            : 'Mot de passe (8 caractères minimum)',
+                    if (!_firstAccessMode) ...[
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: password,
+                        obscureText: true,
+                        decoration: InputDecoration(
+                          hintText: _registerMode || _claimMode
+                              ? 'Créer un mot de passe (8 caractères minimum)'
+                              : 'Mot de passe (8 caractères minimum)',
+                        ),
                       ),
-                    ),
+                    ],
                     if (_registerMode || _claimMode) ...[
                       const SizedBox(height: 10),
                       TextField(
@@ -15884,6 +16085,8 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                           ? null
                           : () => _claimMode
                                 ? _activateMemberAccount()
+                                : _firstAccessMode
+                                ? _startMemberClaim()
                                 : _registerMode
                                 ? _register()
                                 : _login(),
@@ -15900,11 +16103,40 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                             ? 'Veuillez patienter…'
                             : _claimMode
                             ? 'Activer mon compte'
+                            : _firstAccessMode
+                            ? 'Vérifier le code'
                             : _registerMode
                             ? 'Envoyer ma demande'
                             : 'Continuer',
                       ),
                     ),
+                    if (!_registerMode && !_claimMode && !_firstAccessMode) ...[
+                      const SizedBox(height: 8),
+                      OutlinedButton(
+                        key: const ValueKey('member-login-one-click'),
+                        onPressed: _busy
+                            ? null
+                            : () => setState(() {
+                                _firstAccessMode = true;
+                                identifier.clear();
+                                password.clear();
+                                feedback = '';
+                              }),
+                        child: const Text('Se connecter en un clic'),
+                      ),
+                    ],
+                    if (_firstAccessMode && !_claimMode)
+                      TextButton(
+                        key: const ValueKey('member-login-first-access-back'),
+                        onPressed: _busy
+                            ? null
+                            : () => setState(() {
+                                _firstAccessMode = false;
+                                identifier.clear();
+                                feedback = '';
+                              }),
+                        child: const Text('Retour à la connexion'),
+                      ),
                     TextButton(
                       onPressed: () => _openFeature(context, 'terms'),
                       child: const Text(

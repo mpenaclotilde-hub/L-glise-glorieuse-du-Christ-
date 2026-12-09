@@ -1595,6 +1595,42 @@ test("pending members can log in and receive access after admin approval", async
   assert.equal(activatedSession.status, "confirmed");
   assert.ok(activatedSession.token);
 
+  const memberPhotoHeaders = {
+    Authorization: `Bearer ${activatedSession.token}`,
+  };
+  const privateMemberPhoto = await fetch(
+    `${baseUrl}/api/members/profile/photo`,
+    { headers: memberPhotoHeaders },
+  );
+  assert.equal(privateMemberPhoto.status, 200);
+  assert.equal(privateMemberPhoto.headers.get("content-type"), "image/png");
+  assert.match(privateMemberPhoto.headers.get("cache-control"), /private, no-store/);
+  assert.equal(
+    (await fetch(`${baseUrl}/api/members/profile/photo`)).status,
+    401,
+  );
+
+  const originalPhotoFilename = db.prepare(`
+    SELECT profile_photo_filename FROM registrations WHERE id = ?
+  `).get(createdMember.registration.id).profile_photo_filename;
+  const updatedPhotoResponse = await memberMultipartRequest(
+    "/api/members/profile/photo",
+    {},
+    memberPhotoHeaders,
+  );
+  assert.equal(updatedPhotoResponse.status, 200);
+  assert.equal((await updatedPhotoResponse.json()).success, true);
+  const updatedPhotoFilename = db.prepare(`
+    SELECT profile_photo_filename FROM registrations WHERE id = ?
+  `).get(createdMember.registration.id).profile_photo_filename;
+  assert.notEqual(updatedPhotoFilename, originalPhotoFilename);
+  assert.equal(
+    (await fetch(`${baseUrl}/api/members/profile/photo`, {
+      headers: memberPhotoHeaders,
+    })).status,
+    200,
+  );
+
   const repeatedActivation = await memberMultipartRequest("/api/members/claim", {
     username: createdMember.registration.username,
     password: "paul2027",

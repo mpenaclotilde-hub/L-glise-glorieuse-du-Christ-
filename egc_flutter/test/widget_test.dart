@@ -995,14 +995,24 @@ void main() {
   testWidgets('Profile shows logout instead of login when connected', (
     WidgetTester tester,
   ) async {
+    SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
       const MaterialApp(home: ProfileScreen(isMemberConnected: true)),
     );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
 
     expect(find.text('Votre compte est connecté.'), findsOneWidget);
     expect(find.byKey(const ValueKey('profile-logout')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('profile-change-member-photo')),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('profile-login-submit')), findsNothing);
     expect(find.text('Mon courrier'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Mailbox shows an empty state without saved tracking tokens', (
@@ -1506,6 +1516,24 @@ void main() {
     expect(find.textContaining('Saisissez votre identifiant'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
+    final oneClickButton = find.byKey(const ValueKey('member-login-one-click'));
+    await tester.ensureVisible(oneClickButton);
+    await tester.tap(oneClickButton);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Veuillez copier le code envoyé par l’administration.'),
+      findsOneWidget,
+    );
+    expect(find.text('Code EGC envoyé par l’administration'), findsOneWidget);
+    expect(find.text('Vérifier le code'), findsOneWidget);
+    expect(find.text('Mot de passe (8 caractères minimum)'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(
+      find.byKey(const ValueKey('member-login-first-access-back')),
+    );
+    await tester.pumpAndSettle();
+
     final registrationButton = find.byKey(
       const ValueKey('member-login-register'),
     );
@@ -1513,6 +1541,11 @@ void main() {
     await tester.tap(registrationButton);
     await tester.pumpAndSettle();
     expect(find.textContaining('Votre demande sera examinée'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Ajouter une photo de profil *'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Ajouter une photo de profil *'), findsOneWidget);
     expect(find.text('Confirmer le mot de passe'), findsOneWidget);
     expect(tester.takeException(), isNull);

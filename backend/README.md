@@ -106,9 +106,10 @@ generate its public domain.
   schedule (day and time in the Africa/Brazzaville timezone).
 - Admin-only image uploads at `/api/admin/uploads` (JPEG, PNG, and WebP,
   maximum 5 MB). Images are stored under `backend/data/uploads/`.
-- Profile photos are kept separately under `backend/data/member-profile-photos/`
-  and are returned only by the authenticated
-  `GET /api/admin/registrations/:id/photo` endpoint.
+- Profile photos are kept separately under `backend/data/member-profile-photos/`.
+  Authorized administrators can view registration photos through
+  `GET /api/admin/registrations/:id/photo`; a signed-in member can view and
+  replace only their own photo through `GET` and `POST /api/members/profile/photo`.
 - Registration addresses (street/landmark, city, and neighborhood) are stored
   for membership and training forms and returned only by authenticated admin
   registration endpoints. Public registration responses do not include them.

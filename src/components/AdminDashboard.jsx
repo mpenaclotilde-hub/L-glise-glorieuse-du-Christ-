@@ -509,6 +509,7 @@ function AdminRegistrationPhoto({
 }) {
   const [imageUrl, setImageUrl] = useState("");
   const [loadError, setLoadError] = useState(false);
+  const [isEnlarged, setIsEnlarged] = useState(false);
 
   useEffect(() => {
     if (!hasProfilePhoto) return undefined;
@@ -552,16 +553,55 @@ function AdminRegistrationPhoto({
     };
   }, [registrationId, token, hasProfilePhoto, onSessionExpired]);
 
+  useEffect(() => {
+    if (!isEnlarged) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setIsEnlarged(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [isEnlarged]);
+
   return (
-    <div
-      className="admin-registration-photo"
-      aria-label={!hasProfilePhoto ? "Photo non ajoutée" : loadError ? "Photo indisponible" : "Photo de profil"}
-      title={!hasProfilePhoto ? "Photo non ajoutée" : loadError ? "Photo indisponible" : "Photo de profil"}
-    >
-      {hasProfilePhoto && imageUrl
-        ? <img src={imageUrl} alt="Photo de profil" />
-        : <UserRound size={20} aria-hidden="true" />}
-    </div>
+    <>
+      <button
+        type="button"
+        className="admin-registration-photo"
+        aria-label={!hasProfilePhoto ? "Photo non ajoutée" : loadError ? "Photo indisponible" : "Agrandir la photo de profil"}
+        title={!hasProfilePhoto ? "Photo non ajoutée" : loadError ? "Photo indisponible" : "Agrandir la photo de profil"}
+        disabled={!hasProfilePhoto || !imageUrl}
+        onClick={() => setIsEnlarged(true)}
+      >
+        {hasProfilePhoto && imageUrl
+          ? <img src={imageUrl} alt="" />
+          : <UserRound size={20} aria-hidden="true" />}
+      </button>
+      {isEnlarged && imageUrl && (
+        <div
+          className="admin-photo-backdrop"
+          role="presentation"
+          onClick={() => setIsEnlarged(false)}
+        >
+          <div
+            className="admin-photo-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Photo de profil agrandie"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="admin-photo-close"
+              aria-label="Fermer la photo"
+              onClick={() => setIsEnlarged(false)}
+            >
+              <X size={20} aria-hidden="true" />
+            </button>
+            <img src={imageUrl} alt="Photo de profil agrandie" />
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
