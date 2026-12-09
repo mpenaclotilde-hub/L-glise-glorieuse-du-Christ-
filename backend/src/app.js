@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import cors from "cors";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import express from "express";
 import { mkdirSync } from "node:fs";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
@@ -23,6 +23,7 @@ const DEFAULT_YOUTUBE_CHANNEL_ID = "UCQi00Q-CJ5mGtbeMnrlqc4Q";
 const FALLBACK_VIDEO_IDS = ["-L5muQwfe28", "5e6qmOq2spA", "_SN_Nf5rjBg", "MHBnX57oivs"];
 const MAX_CAROUSEL_ANNOUNCEMENTS = 7;
 const MAX_TESTIMONY_AUDIO_BYTES = 12 * 1024 * 1024;
+const MAX_PROFILE_PHOTO_BYTES = 5 * 1024 * 1024;
 const MEMBER_APP_ACTIVITY_KEY = "membership:egc-mobile";
 const ADMIN_PERMISSION_KEYS = [
   "overview",
@@ -42,6 +43,11 @@ const TESTIMONY_AUDIO_TYPES = new Map([
   ["audio/mp4", { extension: "m4a", contentType: "audio/mp4" }],
   ["audio/wav", { extension: "wav", contentType: "audio/wav" }],
   ["audio/mpeg", { extension: "mp3", contentType: "audio/mpeg" }],
+]);
+const PROFILE_PHOTO_TYPES = new Map([
+  ["image/jpeg", { extension: "jpg", contentType: "image/jpeg" }],
+  ["image/png", { extension: "png", contentType: "image/png" }],
+  ["image/webp", { extension: "webp", contentType: "image/webp" }],
 ]);
 
 const registrationAnswerSchema = z.record(
@@ -85,6 +91,25 @@ const memberRegisterSchema = z.object({
 const memberLoginSchema = z.object({
   identifier: z.string().trim().min(3).max(254),
   password: z.string().min(1).max(128),
+}).strict();
+const memberClaimStartSchema = z.object({
+  username: z.string().trim().regex(/^EGC-[A-F0-9]{24}$/i),
+}).strict();
+const memberClaimSchema = z.object({
+  username: z.string().trim().regex(/^EGC-[A-F0-9]{24}$/i),
+  password: z.string().min(8).max(128).refine(
+    (value) => /[^\W\d_]/u.test(value) && /\d/.test(value),
+    "Le mot de passe doit contenir au moins 8 caractères, une lettre et un chiffre.",
+  ),
+}).strict();
+const adminMemberCreateSchema = z.object({
+  firstName: z.string().trim().min(1).max(80),
+  lastName: z.string().trim().min(1).max(80),
+  phone: z.string().trim().regex(/^\+?[\d\s().-]+$/).min(8).max(40),
+  email: z.string().trim().email().max(254).optional().or(z.literal("")),
+  address: z.string().trim().max(200).default(""),
+  city: z.string().trim().max(100).default(""),
+  district: z.string().trim().max(100).default(""),
 }).strict();
 
 const donationSchema = z.object({
@@ -226,6 +251,22 @@ function hasValidAudioSignature(buffer, contentType) {
   return false;
 }
 
+function hasValidProfilePhotoSignature(buffer, contentType) {
+  if (contentType === "image/png") {
+    return buffer.length >= 8
+      && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  }
+  if (contentType === "image/jpeg") {
+    return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (contentType === "image/webp") {
+    return buffer.length >= 12
+      && buffer.subarray(0, 4).toString() === "RIFF"
+      && buffer.subarray(8, 12).toString() === "WEBP";
+  }
+  return false;
+}
+
 function hasCarouselCapacity(db, announcement, excludedId) {
   if (!announcement.published || !announcement.showInCarousel) return true;
   if (excludedId !== undefined) {
@@ -266,6 +307,16 @@ function getIdempotencyKey(request) {
 function normalizePhone(value) {
   const digits = value.replace(/\D/g, "");
   return digits.startsWith("242") && digits.length === 12 ? digits.slice(3) : digits;
+}
+
+function generateMemberUsername(db) {
+  let username;
+  do {
+    username = `EGC-${randomBytes(12).toString("hex").toUpperCase()}`;
+  } while (db.prepare(`
+    SELECT 1 FROM registrations WHERE member_username = ? COLLATE NOCASE
+  `).get(username));
+  return username;
 }
 
 function normalizeActivity(value) {
@@ -363,7 +414,13 @@ function findIdempotentRequest(db, key, requestType, requestHash) {
   return { resourceId: previous.resource_id };
 }
 
-function createRegistration(db, value, idempotencyKey, statusTokenHash = "") {
+function createRegistration(
+  db,
+  value,
+  idempotencyKey,
+  statusTokenHash = "",
+  submittedProfilePhotoFilename = "",
+) {
   const requestHash = hashRequest(value);
 
   return inTransaction(db, () => {
@@ -382,6 +439,13 @@ function createRegistration(db, value, idempotencyKey, statusTokenHash = "") {
     `).get(value.activityKey, value.normalizedPhone);
 
     if (existing?.status === "confirmed") return { conflict: "already_confirmed" };
+    const memberProfilePhoto = submittedProfilePhotoFilename || (
+      db.prepare(`
+        SELECT profile_photo_filename
+        FROM registrations
+        WHERE activity_key = ? AND normalized_phone = ?
+      `).get(MEMBER_APP_ACTIVITY_KEY, value.normalizedPhone)?.profile_photo_filename ?? ""
+    );
 
     let registration;
     let created = false;
@@ -394,6 +458,9 @@ function createRegistration(db, value, idempotencyKey, statusTokenHash = "") {
             phone = ?, email = ?, address = ?, city = ?, district = ?,
             answers_json = ?, church_status = ?, church_role = ?, status = 'pending',
             training_status = ?,
+            profile_photo_filename = CASE
+              WHEN ? <> '' THEN ? ELSE profile_photo_filename
+            END,
             cancelled_at = '',
             formation_status_token_hash = CASE
               WHEN ? <> '' THEN ? ELSE formation_status_token_hash
@@ -414,6 +481,8 @@ function createRegistration(db, value, idempotencyKey, statusTokenHash = "") {
         value.churchStatus,
         value.churchRole,
         value.registrationKind === "formation" ? "in_progress" : "",
+        memberProfilePhoto,
+        memberProfilePhoto,
         statusTokenHash,
         statusTokenHash,
         existing.id,
@@ -424,8 +493,9 @@ function createRegistration(db, value, idempotencyKey, statusTokenHash = "") {
         INSERT INTO registrations (
           registration_kind, activity_key, activity_name, first_name, last_name,
           phone, normalized_phone, email, address, city, district, answers_json
-          , church_status, church_role, training_status, formation_status_token_hash
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          , church_status, church_role, training_status, formation_status_token_hash,
+          profile_photo_filename
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         value.registrationKind,
         value.activityKey,
@@ -443,6 +513,7 @@ function createRegistration(db, value, idempotencyKey, statusTokenHash = "") {
         value.churchRole,
         value.registrationKind === "formation" ? "in_progress" : "",
         statusTokenHash,
+        memberProfilePhoto,
       );
       registration = db.prepare("SELECT * FROM registrations WHERE id = ?").get(result.lastInsertRowid);
       created = true;
@@ -589,6 +660,8 @@ export function createApp({
   const ownerEmail = adminEmail.trim().toLowerCase();
   const uploadDirectory = join(dirname(resolve(databasePath)), "uploads");
   mkdirSync(uploadDirectory, { recursive: true });
+  const profilePhotoDirectory = join(dirname(resolve(databasePath)), "member-profile-photos");
+  mkdirSync(profilePhotoDirectory, { recursive: true });
   const testimonyAudioDirectory = join(dirname(resolve(databasePath)), "testimony-audio");
   mkdirSync(testimonyAudioDirectory, { recursive: true });
   const existingAdmin = db.prepare("SELECT id FROM admins LIMIT 1").get();
@@ -671,6 +744,43 @@ export function createApp({
     storage: multer.memoryStorage(),
     limits: { fileSize: MAX_TESTIMONY_AUDIO_BYTES, files: 1, fields: 8, parts: 10 },
   }).single("audio");
+  const profilePhotoUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_PROFILE_PHOTO_BYTES, files: 1, fields: 20, parts: 22 },
+  }).single("profilePhoto");
+  const parseProfilePhoto = (request, response, next) => {
+    profilePhotoUpload(request, response, (error) => {
+      if (!error) {
+        next();
+        return;
+      }
+      if (error instanceof multer.MulterError) {
+        response.status(error.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({
+          message: error.code === "LIMIT_FILE_SIZE"
+            ? "La photo ne doit pas dépasser 5 Mo."
+            : "Le fichier photo envoyé est invalide.",
+        });
+        return;
+      }
+      next(error);
+    });
+  };
+  const storeProfilePhoto = async (file) => {
+    const type = PROFILE_PHOTO_TYPES.get(file.mimetype);
+    if (!type || !hasValidProfilePhotoSignature(file.buffer, type.contentType)) {
+      return null;
+    }
+    const filename = `${randomUUID()}.${type.extension}`;
+    await writeFile(join(profilePhotoDirectory, filename), file.buffer, { flag: "wx" });
+    return filename;
+  };
+  const removeProfilePhoto = async (filename) => {
+    try {
+      await unlink(join(profilePhotoDirectory, filename));
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+  };
 
   const hasAdminPermission = (admin, permission) =>
     admin.isOwner || admin.permissions.includes(permission);
@@ -701,6 +811,32 @@ export function createApp({
         ? request.query.hasRole === "true" ? "servants" : "members"
         : "registrations";
     requireAdminPermission(permission)(request, response, next);
+  };
+  const authorizeRegistrationPhoto = (request, response, next) => {
+    const id = Number(request.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) {
+      response.status(400).json({ message: "Identifiant d’inscription invalide." });
+      return;
+    }
+    const registration = db.prepare(`
+      SELECT registration_kind, church_role FROM registrations WHERE id = ?
+    `).get(id);
+    if (!registration) {
+      response.status(404).json({ message: "Inscription introuvable." });
+      return;
+    }
+    const permission = registration.registration_kind === "formation" ? "training" : "members";
+    if (
+      hasAdminPermission(request.admin, permission) ||
+      (registration.registration_kind === "membership" &&
+        registration.church_role &&
+        hasAdminPermission(request.admin, "servants")) ||
+      hasAdminPermission(request.admin, "registrations")
+    ) {
+      next();
+      return;
+    }
+    response.status(403).json({ message: "Vous n’avez pas accès à cette photo." });
   };
   const authorizeRegistrationUpdate = (request, response, next) => {
     const id = Number(request.params.id);
@@ -1191,7 +1327,7 @@ export function createApp({
     });
   });
 
-  app.post("/api/inscription", publicWriteLimit, (request, response) => {
+  app.post("/api/inscription", publicWriteLimit, parseProfilePhoto, async (request, response) => {
     const parsed = parseRegistration(request.body, "membership");
     if (parsed.error) {
       response.status(400).json({ message: parsed.error });
@@ -1199,7 +1335,21 @@ export function createApp({
     }
 
     const idempotencyKey = getIdempotencyKey(request) ?? randomUUID();
-    const result = createRegistration(db, parsed.value, idempotencyKey);
+    const profilePhotoFilename = request.file ? await storeProfilePhoto(request.file) : "";
+    if (request.file && !profilePhotoFilename) {
+      response.status(400).json({ message: "La photo doit être une image JPG, PNG ou WEBP valide." });
+      return;
+    }
+    let result;
+    try {
+      result = createRegistration(db, parsed.value, idempotencyKey, "", profilePhotoFilename);
+    } catch (error) {
+      if (profilePhotoFilename) await removeProfilePhoto(profilePhotoFilename);
+      throw error;
+    }
+    if (profilePhotoFilename && (result.conflict || result.replay)) {
+      await removeProfilePhoto(profilePhotoFilename);
+    }
     if (result.conflict === "idempotency") {
       response.status(409).json({ message: "Cette clé de demande a déjà été utilisée pour d’autres données." });
       return;
@@ -1216,12 +1366,16 @@ export function createApp({
     });
   });
 
-  app.post("/api/members/register", publicWriteLimit, async (request, response) => {
+  app.post("/api/members/register", publicWriteLimit, parseProfilePhoto, async (request, response) => {
     const parsed = memberRegisterSchema.safeParse(request.body);
     if (!parsed.success) {
       response.status(400).json({
         message: parsed.error.issues[0]?.message ?? "Les informations d’inscription sont invalides.",
       });
+      return;
+    }
+    if (!request.file) {
+      response.status(400).json({ message: "Une photo de profil est obligatoire." });
       return;
     }
 
@@ -1262,38 +1416,53 @@ export function createApp({
       }
     }
 
+    const profilePhotoFilename = await storeProfilePhoto(request.file);
+    if (!profilePhotoFilename) {
+      response.status(400).json({ message: "La photo doit être une image JPG, PNG ou WEBP valide." });
+      return;
+    }
+
     let registrationId;
-    if (existing) {
-      db.prepare(`
-        UPDATE registrations
-        SET first_name = ?, last_name = ?, phone = ?, email = ?,
-            password_hash = ?, status = 'pending', updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `).run(
-        value.firstName,
-        value.lastName,
-        value.phone,
-        email,
-        passwordHash,
-        existing.id,
-      );
-      registrationId = existing.id;
-    } else {
-      const result = db.prepare(`
-        INSERT INTO registrations (
-          registration_kind, activity_key, activity_name, first_name, last_name,
-          phone, normalized_phone, email, answers_json, status, password_hash
-        ) VALUES ('membership', ?, 'Accès à l’application EGC', ?, ?, ?, ?, ?, '{}', 'pending', ?)
-      `).run(
-        MEMBER_APP_ACTIVITY_KEY,
-        value.firstName,
-        value.lastName,
-        value.phone,
-        normalizedPhone,
-        email,
-        passwordHash,
-      );
-      registrationId = Number(result.lastInsertRowid);
+    try {
+      if (existing) {
+        db.prepare(`
+          UPDATE registrations
+          SET first_name = ?, last_name = ?, phone = ?, email = ?,
+              password_hash = ?, profile_photo_filename = ?,
+              status = 'pending', updated_at = CURRENT_TIMESTAMP
+          WHERE id = ?
+        `).run(
+          value.firstName,
+          value.lastName,
+          value.phone,
+          email,
+          passwordHash,
+          profilePhotoFilename,
+          existing.id,
+        );
+        registrationId = existing.id;
+      } else {
+        const result = db.prepare(`
+          INSERT INTO registrations (
+            registration_kind, activity_key, activity_name, first_name, last_name,
+            phone, normalized_phone, email, answers_json, status, password_hash,
+            profile_photo_filename
+          ) VALUES ('membership', ?, 'Accès à l’application EGC', ?, ?, ?, ?, ?, '{}', 'pending', ?, ?)
+        `).run(
+          MEMBER_APP_ACTIVITY_KEY,
+          value.firstName,
+          value.lastName,
+          value.phone,
+          normalizedPhone,
+          email,
+          passwordHash,
+          profilePhotoFilename,
+        );
+        registrationId = Number(result.lastInsertRowid);
+      }
+    } catch (error) {
+      await removeProfilePhoto(profilePhotoFilename);
+      throw error;
     }
 
     response.status(201).json({
@@ -1307,7 +1476,96 @@ export function createApp({
     });
   });
 
+  app.post("/api/members/claim/start", loginLimit, (request, response) => {
+    response.set("Cache-Control", "no-store");
+    const parsed = memberClaimStartSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(404).json({ message: "Nom de compte introuvable ou déjà activé." });
+      return;
+    }
+    const member = db.prepare(`
+      SELECT first_name, last_name
+      FROM registrations
+      WHERE activity_key = ?
+        AND member_username = ? COLLATE NOCASE
+        AND status = 'confirmed'
+        AND password_hash = ''
+    `).get(MEMBER_APP_ACTIVITY_KEY, parsed.data.username.toUpperCase());
+    if (!member) {
+      response.status(404).json({ message: "Nom de compte introuvable ou déjà activé." });
+      return;
+    }
+    response.json({
+      requiresActivation: true,
+      member: { firstName: member.first_name, lastName: member.last_name },
+    });
+  });
+
+  app.post("/api/members/claim", loginLimit, parseProfilePhoto, async (request, response) => {
+    response.set("Cache-Control", "no-store");
+    const parsed = memberClaimSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({
+        message: parsed.error.issues[0]?.message ?? "Les informations d’activation sont invalides.",
+      });
+      return;
+    }
+    if (!request.file) {
+      response.status(400).json({ message: "Une photo de profil est obligatoire." });
+      return;
+    }
+    const member = db.prepare(`
+      SELECT id, status
+      FROM registrations
+      WHERE activity_key = ?
+        AND member_username = ? COLLATE NOCASE
+        AND password_hash = ''
+    `).get(MEMBER_APP_ACTIVITY_KEY, parsed.data.username.toUpperCase());
+    if (!member || member.status !== "confirmed") {
+      response.status(409).json({ message: "Ce compte ne peut plus être activé." });
+      return;
+    }
+    const profilePhotoFilename = await storeProfilePhoto(request.file);
+    if (!profilePhotoFilename) {
+      response.status(400).json({ message: "La photo doit être une image JPG, PNG ou WEBP valide." });
+      return;
+    }
+    const passwordHash = await bcrypt.hash(parsed.data.password, 12);
+    const activated = db.prepare(`
+      UPDATE registrations
+      SET password_hash = ?, profile_photo_filename = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ? AND status = 'confirmed' AND password_hash = ''
+    `).run(passwordHash, profilePhotoFilename, member.id);
+    if (activated.changes !== 1) {
+      await removeProfilePhoto(profilePhotoFilename);
+      response.status(409).json({ message: "Ce compte ne peut plus être activé." });
+      return;
+    }
+    const activatedMember = db.prepare(`
+      SELECT id, first_name, last_name, phone, email, status
+      FROM registrations WHERE id = ?
+    `).get(member.id);
+    const token = jwt.sign(
+      { role: "member" },
+      jwtSecret,
+      { algorithm: "HS256", subject: String(activatedMember.id), expiresIn: "30d" },
+    );
+    response.status(201).json({
+      token,
+      expiresIn: 2592000,
+      status: activatedMember.status,
+      member: {
+        id: activatedMember.id,
+        firstName: activatedMember.first_name,
+        lastName: activatedMember.last_name,
+        phone: activatedMember.phone,
+        email: activatedMember.email,
+      },
+    });
+  });
+
   app.post("/api/members/login", loginLimit, async (request, response) => {
+    response.set("Cache-Control", "no-store");
     const parsed = memberLoginSchema.safeParse(request.body);
     if (!parsed.success) {
       response.status(400).json({ message: "Identifiants invalides." });
@@ -1316,6 +1574,7 @@ export function createApp({
 
     const identifier = parsed.data.identifier;
     const looksLikeEmail = identifier.includes("@");
+    const looksLikeUsername = /^EGC-[A-F0-9]{24}$/i.test(identifier);
     const normalizedPhone = normalizePhone(identifier);
     const member = looksLikeEmail
       ? db.prepare(`
@@ -1324,6 +1583,13 @@ export function createApp({
             AND email COLLATE NOCASE = ?
           LIMIT 1
         `).get(MEMBER_APP_ACTIVITY_KEY, identifier.toLowerCase())
+      : looksLikeUsername
+        ? db.prepare(`
+            SELECT * FROM registrations
+            WHERE activity_key = ?
+              AND member_username = ? COLLATE NOCASE
+            LIMIT 1
+          `).get(MEMBER_APP_ACTIVITY_KEY, identifier.toUpperCase())
       : db.prepare(`
           SELECT * FROM registrations
           WHERE activity_key = ?
@@ -1406,7 +1672,7 @@ export function createApp({
     });
   });
 
-  app.post("/api/formations", publicWriteLimit, (request, response) => {
+  app.post("/api/formations", publicWriteLimit, parseProfilePhoto, async (request, response) => {
     const parsed = parseRegistration(request.body, "formation");
     if (parsed.error) {
       response.status(400).json({ message: parsed.error });
@@ -1420,12 +1686,27 @@ export function createApp({
     }
 
     const idempotencyKey = getIdempotencyKey(request) ?? randomUUID();
-    const result = createRegistration(
-      db,
-      parsed.value,
-      idempotencyKey,
-      statusToken ? hashTrackingToken(statusToken) : "",
-    );
+    const profilePhotoFilename = request.file ? await storeProfilePhoto(request.file) : "";
+    if (request.file && !profilePhotoFilename) {
+      response.status(400).json({ message: "La photo doit être une image JPG, PNG ou WEBP valide." });
+      return;
+    }
+    let result;
+    try {
+      result = createRegistration(
+        db,
+        parsed.value,
+        idempotencyKey,
+        statusToken ? hashTrackingToken(statusToken) : "",
+        profilePhotoFilename,
+      );
+    } catch (error) {
+      if (profilePhotoFilename) await removeProfilePhoto(profilePhotoFilename);
+      throw error;
+    }
+    if (profilePhotoFilename && (result.conflict || result.replay)) {
+      await removeProfilePhoto(profilePhotoFilename);
+    }
     if (result.conflict === "idempotency") {
       response.status(409).json({ message: "Cette clé de demande a déjà été utilisée pour d’autres données." });
       return;
@@ -2341,6 +2622,83 @@ export function createApp({
     response.status(204).end();
   });
 
+  app.post("/api/admin/members", requireAdminPermission("members"), (request, response) => {
+    const parsed = adminMemberCreateSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({
+        message: parsed.error.issues[0]?.message ?? "Les informations du membre sont invalides.",
+      });
+      return;
+    }
+
+    const value = parsed.data;
+    const normalizedPhone = normalizePhone(value.phone);
+    if (normalizedPhone.length < 8 || normalizedPhone.length > 12) {
+      response.status(400).json({ message: "Numéro de téléphone invalide." });
+      return;
+    }
+    const email = value.email?.trim().toLowerCase() ?? "";
+    const creation = inTransaction(db, () => {
+      const existingPhone = db.prepare(`
+        SELECT id FROM registrations
+        WHERE activity_key = ? AND normalized_phone = ?
+      `).get(MEMBER_APP_ACTIVITY_KEY, normalizedPhone);
+      if (existingPhone) return { conflict: "phone" };
+
+      if (email) {
+        const existingEmail = db.prepare(`
+        SELECT id FROM registrations
+        WHERE activity_key = ? AND email COLLATE NOCASE = ?
+        `).get(MEMBER_APP_ACTIVITY_KEY, email);
+        if (existingEmail) return { conflict: "email" };
+      }
+
+      const username = generateMemberUsername(db);
+      const result = db.prepare(`
+        INSERT INTO registrations (
+          registration_kind, activity_key, activity_name, first_name, last_name,
+          phone, normalized_phone, email, address, city, district, answers_json,
+          status, member_username
+        ) VALUES (
+          'membership', ?, 'Accès à l’application EGC', ?, ?, ?, ?, ?, ?, ?, ?, '{}',
+          'confirmed', ?
+        )
+      `).run(
+        MEMBER_APP_ACTIVITY_KEY,
+        value.firstName,
+        value.lastName,
+        value.phone,
+        normalizedPhone,
+        email || null,
+        value.address,
+        value.city,
+        value.district,
+        username,
+      );
+      return { id: Number(result.lastInsertRowid), username };
+    });
+    if (creation.conflict === "phone") {
+      response.status(409).json({
+        message: "Un compte membre utilise déjà ce numéro. Validez ou mettez à jour son dossier existant.",
+      });
+      return;
+    }
+    if (creation.conflict === "email") {
+      response.status(409).json({ message: "Cette adresse e-mail est déjà associée à un compte membre." });
+      return;
+    }
+    response.status(201).json({
+      success: true,
+      registration: {
+        id: creation.id,
+        firstName: value.firstName,
+        lastName: value.lastName,
+        status: "confirmed",
+        username: creation.username,
+      },
+    });
+  });
+
   app.get("/api/admin/registrations", authorizeRegistrationRead, (request, response) => {
     const status = request.query.status;
     if (status && !["pending", "confirmed", "rejected"].includes(status)) {
@@ -2433,6 +2791,7 @@ export function createApp({
     const query = db.prepare(`
         SELECT id, registration_kind, activity_name, first_name, last_name, phone,
                email, address, city, district, church_status, church_role,
+               member_username, profile_photo_filename <> '' AS has_profile_photo,
                CASE WHEN json_valid(answers_json)
                  THEN CAST(json_extract(answers_json, '$.telephone2') AS TEXT)
                  ELSE ''
@@ -2455,6 +2814,31 @@ export function createApp({
       registrations: query,
       summary: getVisibleAdminSummary(db, new Set(request.admin.permissions)),
       pagination: { page, limit, total, totalPages },
+    });
+  });
+
+  app.get("/api/admin/registrations/:id/photo", authorizeRegistrationPhoto, (request, response, next) => {
+    const registration = db.prepare(`
+      SELECT profile_photo_filename FROM registrations WHERE id = ?
+    `).get(Number(request.params.id));
+    if (!registration?.profile_photo_filename) {
+      response.status(404).json({ message: "Photo de profil introuvable." });
+      return;
+    }
+    if (!/^[0-9a-f-]+\.(jpg|png|webp)$/i.test(registration.profile_photo_filename)) {
+      response.status(404).json({ message: "Photo de profil introuvable." });
+      return;
+    }
+    const extension = registration.profile_photo_filename.split(".").pop().toLowerCase();
+    response.set("Cache-Control", "private, no-store");
+    response.type(PROFILE_PHOTO_TYPES.get(`image/${extension === "jpg" ? "jpeg" : extension}`).contentType);
+    response.sendFile(join(profilePhotoDirectory, registration.profile_photo_filename), (error) => {
+      if (!error) return;
+      if (error.code === "ENOENT" && !response.headersSent) {
+        response.status(404).json({ message: "Photo de profil introuvable." });
+        return;
+      }
+      if (!response.headersSent) next(error);
     });
   });
 

@@ -1458,6 +1458,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('formation-card-Miséricorde')));
     await _pumpTransition(tester);
     expect(find.text('PARCOURS DE FORMATION'), findsOneWidget);
+    expect(find.text('Ajouter une photo de profil *'), findsOneWidget);
     expect(find.byType(TextFormField), findsNWidgets(7));
     expect(tester.takeException(), isNull);
 
@@ -1503,6 +1504,17 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('member-login-continue')));
     await tester.pump();
     expect(find.textContaining('Saisissez votre identifiant'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    final registrationButton = find.byKey(
+      const ValueKey('member-login-register'),
+    );
+    await tester.ensureVisible(registrationButton);
+    await tester.tap(registrationButton);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Votre demande sera examinée'), findsOneWidget);
+    expect(find.text('Ajouter une photo de profil *'), findsOneWidget);
+    expect(find.text('Confirmer le mot de passe'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

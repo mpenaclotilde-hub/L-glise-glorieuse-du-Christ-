@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import jwt from "jsonwebtoken";
 import { createApp } from "../src/app.js";
 import { openDatabase } from "../src/db.js";
 
@@ -1315,6 +1316,92 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   assert.equal(separateIp.status, 401);
 });
 
+test("servant administrators can view only profile photos in their directory", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "egc-servant-photo-test-"));
+  const databasePath = path.join(directory, "test.sqlite");
+  const { app, db } = createApp({
+    databasePath,
+    jwtSecret: JWT_SECRET,
+    adminEmail: ADMIN_EMAIL,
+    adminPassword: ADMIN_PASSWORD,
+  });
+  const server = createServer(app);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  t.after(async () => {
+    await new Promise((resolve, reject) => {
+      server.close((error) => error ? reject(error) : resolve());
+    });
+    db.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  const adminId = Number(db.prepare(`
+    INSERT INTO admins (email, password_hash, role, permissions_json, must_change_password)
+    VALUES ('servants@example.org', 'unused', 'admin', '["servants"]', 0)
+  `).run().lastInsertRowid);
+  const token = jwt.sign(
+    { role: "admin" },
+    JWT_SECRET,
+    { algorithm: "HS256", subject: String(adminId), expiresIn: "1h" },
+  );
+  const photoFilename = `${randomUUID()}.png`;
+  const insertRegistration = db.prepare(`
+    INSERT INTO registrations (
+      registration_kind, activity_key, activity_name, first_name, last_name,
+      phone, normalized_phone, answers_json, church_role, profile_photo_filename
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, '{}', ?, ?)
+  `);
+  const servantId = Number(insertRegistration.run(
+    "membership",
+    "membership:egc-mobile",
+    "Accès à l’application EGC",
+    "Aline",
+    "Moké",
+    "061234567",
+    "061234567",
+    "Accueil",
+    photoFilename,
+  ).lastInsertRowid);
+  const nonServantId = Number(insertRegistration.run(
+    "membership",
+    "membership:egc-mobile",
+    "Accès à l’application EGC",
+    "Paul",
+    "Nsimba",
+    "061234568",
+    "061234568",
+    "",
+    photoFilename,
+  ).lastInsertRowid);
+  const formationId = Number(insertRegistration.run(
+    "formation",
+    "formation:etude-biblique",
+    "Étude biblique",
+    "David",
+    "Nsimba",
+    "061234569",
+    "061234569",
+    "",
+    photoFilename,
+  ).lastInsertRowid);
+  const profilePhotoDirectory = path.join(directory, "member-profile-photos");
+  await mkdir(profilePhotoDirectory, { recursive: true });
+  await writeFile(path.join(profilePhotoDirectory, photoFilename), Buffer.from("private photo"));
+
+  const photoRequest = (id, headers = {}) => fetch(
+    `${baseUrl}/api/admin/registrations/${id}/photo`,
+    { headers },
+  );
+  assert.equal((await photoRequest(servantId)).status, 401);
+  const allowedPhoto = await photoRequest(servantId, { Authorization: `Bearer ${token}` });
+  assert.equal(allowedPhoto.status, 200);
+  assert.equal(await allowedPhoto.text(), "private photo");
+  assert.equal((await photoRequest(nonServantId, { Authorization: `Bearer ${token}` })).status, 403);
+  assert.equal((await photoRequest(formationId, { Authorization: `Bearer ${token}` })).status, 403);
+});
+
 test("pending members can log in and receive access after admin approval", async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "egc-member-auth-test-"));
   const { app, db } = createApp({
@@ -1322,6 +1409,7 @@ test("pending members can log in and receive access after admin approval", async
     jwtSecret: JWT_SECRET,
     adminEmail: ADMIN_EMAIL,
     adminPassword: ADMIN_PASSWORD,
+    trustProxyHops: 1,
   });
   const server = createServer(app);
   server.listen(0, "127.0.0.1");
@@ -1340,6 +1428,18 @@ test("pending members can log in and receive access after admin approval", async
     headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
+  const memberMultipartRequest = (route, fields, headers = {}) => {
+    const body = new FormData();
+    for (const [name, value] of Object.entries(fields)) body.append(name, value);
+    body.append(
+      "profilePhoto",
+      new Blob([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], {
+        type: "image/png",
+      }),
+      "profile.png",
+    );
+    return fetch(`${baseUrl}${route}`, { method: "POST", body, headers });
+  };
   db.prepare(`
     INSERT INTO registrations (
       registration_kind, activity_key, activity_name, first_name, last_name,
@@ -1348,7 +1448,7 @@ test("pending members can log in and receive access after admin approval", async
       'Aline', 'Moké', '+242061234567', '061234567', NULL, '{}', 'confirmed')
   `).run();
 
-  const weakPassword = await jsonRequest("/api/members/register", "POST", {
+  const weakPassword = await memberMultipartRequest("/api/members/register", {
     firstName: "Aline",
     lastName: "Moké",
     phone: "+242061234567",
@@ -1357,7 +1457,16 @@ test("pending members can log in and receive access after admin approval", async
   });
   assert.equal(weakPassword.status, 400);
 
-  const registration = await jsonRequest("/api/members/register", "POST", {
+  const missingPhoto = await jsonRequest("/api/members/register", "POST", {
+    firstName: "Aline",
+    lastName: "Moké",
+    phone: "+242061234567",
+    email: "",
+    password: "eglise2026",
+  });
+  assert.equal(missingPhoto.status, 400);
+
+  const registration = await memberMultipartRequest("/api/members/register", {
     firstName: "Aline",
     lastName: "Moké",
     phone: "+242061234567",
@@ -1391,7 +1500,7 @@ test("pending members can log in and receive access after admin approval", async
   assert.equal(pendingStatus.status, 200);
   assert.equal((await pendingStatus.json()).status, "pending");
 
-  const duplicate = await jsonRequest("/api/members/register", "POST", {
+  const duplicate = await memberMultipartRequest("/api/members/register", {
     firstName: "Aline",
     lastName: "Moké",
     phone: "+242061234567",
@@ -1400,7 +1509,7 @@ test("pending members can log in and receive access after admin approval", async
   });
   assert.equal(duplicate.status, 409);
 
-  const duplicateEmail = await jsonRequest("/api/members/register", "POST", {
+  const duplicateEmail = await memberMultipartRequest("/api/members/register", {
     firstName: "Paul",
     lastName: "Moké",
     phone: "+242069876543",
@@ -1415,6 +1524,108 @@ test("pending members can log in and receive access after admin approval", async
   });
   assert.equal(adminLogin.status, 200);
   const { token } = await adminLogin.json();
+
+  const profilePhotoResponse = await fetch(
+    `${baseUrl}/api/admin/registrations/${registered.registration.id}/photo`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  assert.equal(profilePhotoResponse.status, 200);
+  assert.equal(profilePhotoResponse.headers.get("content-type"), "image/png");
+
+  const linkedFormation = await jsonRequest("/api/formations", "POST", {
+    formation: "Parcours biblique",
+    nom: "Moké",
+    prenom: "Aline",
+    telephone: "+242061234567",
+    adresse: "Rue de la paix",
+    ville: "Brazzaville",
+    arrondissement: "Poto-Poto",
+  });
+  assert.equal(linkedFormation.status, 201);
+  const linkedRegistration = (await linkedFormation.json()).registration;
+  const linkedPhotoResponse = await fetch(
+    `${baseUrl}/api/admin/registrations/${linkedRegistration.id}/photo`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  assert.equal(linkedPhotoResponse.status, 200);
+
+  const standaloneFormation = await memberMultipartRequest("/api/formations", {
+    formation: "Étude biblique",
+    nom: "Nsimba",
+    prenom: "David",
+    telephone: "+242068765432",
+    adresse: "Avenue des fleurs",
+    ville: "Brazzaville",
+    arrondissement: "Moungali",
+  });
+  assert.equal(standaloneFormation.status, 201);
+  const standaloneRegistration = (await standaloneFormation.json()).registration;
+  const standalonePhotoResponse = await fetch(
+    `${baseUrl}/api/admin/registrations/${standaloneRegistration.id}/photo`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  assert.equal(standalonePhotoResponse.status, 200);
+
+  const createdMemberResponse = await jsonRequest("/api/admin/members", "POST", {
+    firstName: "Paul",
+    lastName: "Moké",
+    phone: "+242069876543",
+    email: "paul@example.org",
+    address: "Rue de la paix",
+    city: "Brazzaville",
+    district: "Poto-Poto",
+  }, { Authorization: `Bearer ${token}` });
+  assert.equal(createdMemberResponse.status, 201);
+  const createdMember = await createdMemberResponse.json();
+  assert.match(createdMember.registration.username, /^EGC-[A-F0-9]{24}$/);
+  assert.equal(createdMember.registration.status, "confirmed");
+
+  const claimStart = await jsonRequest("/api/members/claim/start", "POST", {
+    username: createdMember.registration.username,
+  });
+  assert.equal(claimStart.status, 200);
+  assert.equal((await claimStart.json()).requiresActivation, true);
+
+  const activatedResponse = await memberMultipartRequest("/api/members/claim", {
+    username: createdMember.registration.username,
+    password: "paul2026",
+  });
+  assert.equal(activatedResponse.status, 201);
+  const activatedSession = await activatedResponse.json();
+  assert.equal(activatedSession.status, "confirmed");
+  assert.ok(activatedSession.token);
+
+  const repeatedActivation = await memberMultipartRequest("/api/members/claim", {
+    username: createdMember.registration.username,
+    password: "paul2027",
+  });
+  assert.equal(repeatedActivation.status, 409);
+
+  const usernameLogin = await jsonRequest("/api/members/login", "POST", {
+    identifier: createdMember.registration.username,
+    password: "paul2026",
+  });
+  assert.equal(usernameLogin.status, 200);
+
+  const unconfirmedUsername = `EGC-${randomUUID().replace(/-/g, "").slice(0, 24).toUpperCase()}`;
+  db.prepare(`
+    INSERT INTO registrations (
+      registration_kind, activity_key, activity_name, first_name, last_name,
+      phone, normalized_phone, answers_json, status, member_username
+    ) VALUES (
+      'membership', 'membership:egc-mobile', 'Accès à l’application EGC',
+      'David', 'Nsimba', '+242068123456', '068123456', '{}', 'pending', ?
+    )
+  `).run(unconfirmedUsername);
+  const unconfirmedClaimStart = await jsonRequest("/api/members/claim/start", "POST", {
+    username: unconfirmedUsername,
+  }, { "X-Forwarded-For": "198.51.100.77" });
+  assert.equal(unconfirmedClaimStart.status, 404);
+  const unconfirmedActivation = await memberMultipartRequest("/api/members/claim", {
+    username: unconfirmedUsername,
+    password: "david2026",
+  }, { "X-Forwarded-For": "198.51.100.77" });
+  assert.equal(unconfirmedActivation.status, 409);
 
   const approve = await jsonRequest(
     `/api/admin/registrations/${registered.registration.id}`,

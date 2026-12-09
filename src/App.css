@@ -3634,6 +3634,101 @@ html[data-theme="dark"] .personalized-plan-check input {
   background: var(--app-bg);
 }
 
+.admin-registration-photo {
+  display: grid;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--app-border);
+  border-radius: 50%;
+  background: var(--app-surface);
+  color: var(--app-muted);
+}
+
+.admin-registration-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.admin-member-table-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-member-table-identity > div:last-child {
+  display: grid;
+  gap: 3px;
+}
+
+.admin-member-username {
+  display: block;
+  max-width: 180px;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+  color: var(--app-muted);
+  font-size: 10px;
+}
+
+.admin-member-create-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+
+.admin-member-create-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--app-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.admin-member-create-form input {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid var(--app-border);
+  border-radius: 9px;
+  background: var(--app-bg);
+  color: var(--app-text);
+  font: inherit;
+}
+
+.admin-member-create-form .admin-primary-button {
+  min-height: 40px;
+}
+
+.admin-member-created {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-bg);
+  color: var(--app-text);
+}
+
+.admin-member-created p,
+.admin-member-created span {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--app-muted);
+  font-size: 12px;
+}
+
+.admin-member-created code {
+  overflow-wrap: anywhere;
+  font-weight: 800;
+}
+
 .admin-record-main {
   min-width: 0;
 }

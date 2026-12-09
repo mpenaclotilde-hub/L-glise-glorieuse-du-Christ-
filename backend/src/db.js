@@ -44,6 +44,8 @@ export function openDatabase(databasePath) {
         CHECK (training_status IN ('', 'in_progress', 'passed', 'failed')),
       formation_status_token_hash TEXT NOT NULL DEFAULT '',
       cancelled_at TEXT NOT NULL DEFAULT '',
+      member_username TEXT NOT NULL DEFAULT '',
+      profile_photo_filename TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       UNIQUE (activity_key, normalized_phone)
@@ -273,6 +275,12 @@ export function openDatabase(databasePath) {
   if (!registrationColumns.has("password_hash")) {
     db.exec("ALTER TABLE registrations ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''");
   }
+  if (!registrationColumns.has("member_username")) {
+    db.exec("ALTER TABLE registrations ADD COLUMN member_username TEXT NOT NULL DEFAULT ''");
+  }
+  if (!registrationColumns.has("profile_photo_filename")) {
+    db.exec("ALTER TABLE registrations ADD COLUMN profile_photo_filename TEXT NOT NULL DEFAULT ''");
+  }
   db.prepare(`
     UPDATE registrations
     SET activity_key = 'membership:egc-mobile',
@@ -319,6 +327,9 @@ export function openDatabase(databasePath) {
       WHERE formation_status_token_hash <> '';
     CREATE INDEX IF NOT EXISTS registrations_status_church_status_role_id
       ON registrations(status, church_status, church_role, id DESC);
+    CREATE UNIQUE INDEX IF NOT EXISTS registrations_member_username_unique
+      ON registrations(member_username COLLATE NOCASE)
+      WHERE member_username <> '';
   `);
   db.exec(`
     UPDATE registrations

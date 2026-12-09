@@ -57,19 +57,28 @@ generate its public domain.
 
 ## What is implemented
 
-- Public membership sign-up at `POST /api/inscription`.
-- Member account registration at `POST /api/members/register` stores a bcrypt
-  password hash with a pending membership application. Passwords must contain
-  at least eight characters, including a letter and a digit; phone numbers are
-  unique for member accounts.
-- Member login at `POST /api/members/login` accepts a phone number or email and
-  returns a 30-day JWT for pending, confirmed, or rejected applications. Members
-  keep app access while pending; a rejected member is limited in Flutter to the
-  Bible, Visitors, and Profile. `GET /api/members/session` reports the latest
-  status, and the app checks it while open so admin approval and refusal changes
-  apply to existing sessions. Administrators can change a membership between
-  pending, confirmed, and rejected at any time.
-- Public training sign-up at `POST /api/formations`.
+- Public membership and training sign-ups are available at `POST /api/inscription`
+  and `POST /api/formations`. The Flutter app requires a JPG, PNG, or WebP
+  profile photo (maximum 5 MB) for both forms; when a member account already
+  exists for the phone number, its photo is also linked to later applications.
+- Member account registration at `POST /api/members/register` requires a profile
+  photo and stores a bcrypt password hash with a pending membership application.
+  Passwords must contain at least eight characters, including a letter and a
+  digit; phone numbers are unique for member accounts.
+- Administrators with member access can create and validate an account at
+  `POST /api/admin/members`. The API assigns a random `EGC-…` account name.
+  The future member enters that name alone in Flutter, then chooses a password
+  and uploads a photo through `POST /api/members/claim/start` and
+  `POST /api/members/claim`. The account name has 96 bits of randomness and can
+  only be claimed once. Admin-created accounts remain confirmed after setup.
+- Member login at `POST /api/members/login` accepts a phone number, email, or
+  assigned account name and returns a 30-day JWT for pending, confirmed, or
+  rejected applications. Members keep app access while pending; a rejected
+  member is limited in Flutter to the Bible, Visitors, and Profile.
+  `GET /api/members/session` reports the latest status, and the app checks it
+  while open so admin approval and refusal changes apply to existing sessions.
+  Administrators can change a membership between pending, confirmed, and
+  rejected at any time.
 - The website video archive uses the YouTube uploads playlist with pagination
   when `YOUTUBE_API_KEY` is configured. Without it, the endpoint shows the
   recent public RSS feed; the response header `X-Video-Archive: recent-only`
@@ -97,6 +106,9 @@ generate its public domain.
   schedule (day and time in the Africa/Brazzaville timezone).
 - Admin-only image uploads at `/api/admin/uploads` (JPEG, PNG, and WebP,
   maximum 5 MB). Images are stored under `backend/data/uploads/`.
+- Profile photos are kept separately under `backend/data/member-profile-photos/`
+  and are returned only by the authenticated
+  `GET /api/admin/registrations/:id/photo` endpoint.
 - Registration addresses (street/landmark, city, and neighborhood) are stored
   for membership and training forms and returned only by authenticated admin
   registration endpoints. Public registration responses do not include them.

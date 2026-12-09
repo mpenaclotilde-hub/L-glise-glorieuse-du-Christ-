@@ -14,6 +14,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7608,6 +7609,107 @@ Future<dynamic> _apiRequest(
   return data;
 }
 
+MediaType _profilePhotoMediaType(String path) {
+  final extension = path.toLowerCase().split('.').last;
+  return switch (extension) {
+    'png' => MediaType('image', 'png'),
+    'webp' => MediaType('image', 'webp'),
+    _ => MediaType('image', 'jpeg'),
+  };
+}
+
+Future<dynamic> _apiMultipartRequest(
+  String path, {
+  required Map<String, String> fields,
+  required XFile profilePhoto,
+  Map<String, String>? headers,
+}) async {
+  final request = http.MultipartRequest('POST', Uri.parse('$apiUrl$path'))
+    ..headers.addAll(headers ?? {})
+    ..fields.addAll(fields)
+    ..files.add(
+      await http.MultipartFile.fromPath(
+        'profilePhoto',
+        profilePhoto.path,
+        contentType: _profilePhotoMediaType(profilePhoto.path),
+      ),
+    );
+  late final http.Response response;
+  try {
+    response = await http.Response.fromStream(
+      await request.send().timeout(const Duration(seconds: 30)),
+    ).timeout(const Duration(seconds: 12));
+  } on SocketException catch (error, stackTrace) {
+    debugPrint('Connexion API indisponible : $error\n$stackTrace');
+    throw Exception(
+      'Connexion Internet requise. Vérifiez votre connexion et réessayez.',
+    );
+  } on TimeoutException catch (error, stackTrace) {
+    debugPrint('Délai dépassé lors de la requête API : $error\n$stackTrace');
+    throw Exception('Le serveur ne répond pas. Réessayez plus tard.');
+  } on http.ClientException catch (error, stackTrace) {
+    debugPrint('Requête API impossible : $error\n$stackTrace');
+    throw Exception(
+      'Connexion Internet requise. Vérifiez votre connexion et réessayez.',
+    );
+  }
+  dynamic data;
+  try {
+    data = jsonDecode(response.body);
+  } on FormatException {
+    data = null;
+  }
+  if (response.statusCode < 200 || response.statusCode >= 300) {
+    throw Exception(
+      data is Map
+          ? data['message'] ?? 'Une erreur est survenue.'
+          : 'Une erreur est survenue.',
+    );
+  }
+  return data;
+}
+
+Widget _profilePhotoField({
+  required XFile? photo,
+  required VoidCallback onPick,
+}) => Column(
+  crossAxisAlignment: CrossAxisAlignment.stretch,
+  children: [
+    OutlinedButton.icon(
+      onPressed: onPick,
+      icon: const Icon(Icons.add_a_photo_outlined),
+      label: Text(
+        photo == null
+            ? 'Ajouter une photo de profil *'
+            : 'Changer la photo de profil',
+      ),
+    ),
+    if (photo == null)
+      const Padding(
+        padding: EdgeInsets.only(top: 4, bottom: 10),
+        child: Text(
+          'La photo est obligatoire.',
+          style: TextStyle(color: Color(0xFF687386), fontSize: 12),
+        ),
+      )
+    else
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Center(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.file(
+              File(photo.path),
+              width: 96,
+              height: 96,
+              fit: BoxFit.cover,
+            ),
+          ),
+        ),
+      ),
+  ],
+);
+
 class _MemberSessionResult {
   const _MemberSessionResult({required this.memberId, required this.status});
 
@@ -8857,6 +8959,7 @@ class _FormationRegistrationSheetState
   final _otherFormation = TextEditingController();
   bool _sending = false;
   String _message = '';
+  XFile? _profilePhoto;
 
   bool get _isOther => widget.formation == 'Autre à préciser';
 
@@ -8893,8 +8996,30 @@ class _FormationRegistrationSheetState
     return null;
   }
 
+  Future<void> _pickProfilePhoto() async {
+    try {
+      final photo = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+        maxWidth: 1200,
+      );
+      if (photo != null && mounted) setState(() => _profilePhoto = photo);
+    } on PlatformException catch (error) {
+      if (mounted) {
+        setState(
+          () => _message =
+              'Impossible d’ouvrir la galerie : ${error.message ?? 'erreur inconnue'}',
+        );
+      }
+    }
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_profilePhoto == null) {
+      setState(() => _message = 'Ajoutez une photo de profil pour continuer.');
+      return;
+    }
     setState(() {
       _sending = true;
       _message = '';
@@ -8904,10 +9029,11 @@ class _FormationRegistrationSheetState
           ? _otherFormation.text.trim()
           : widget.formation;
       final statusToken = _createFormationStatusToken();
-      final data = await _apiRequest(
+      final data = await _apiMultipartRequest(
         '/api/formations',
+        profilePhoto: _profilePhoto!,
         headers: {'X-Formation-Status-Token': statusToken},
-        body: {
+        fields: {
           'formation': formation,
           'nom': _name.text.trim(),
           'prenom': _firstName.text.trim(),
@@ -9068,6 +9194,10 @@ class _FormationRegistrationSheetState
                       'Quartier / arrondissement',
                       validator: _required,
                     ),
+                    _profilePhotoField(
+                      photo: _profilePhoto,
+                      onPick: _pickProfilePhoto,
+                    ),
                     if (_message.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 10),
@@ -9142,6 +9272,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   DateTime? birthDate;
   bool sending = false;
   String message = '';
+  XFile? profilePhoto;
 
   @override
   void dispose() {
@@ -9154,8 +9285,30 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   String? requiredValue(String? value) =>
       (value == null || value.trim().isEmpty) ? 'Champ obligatoire' : null;
 
+  Future<void> pickProfilePhoto() async {
+    try {
+      final photo = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+        maxWidth: 1200,
+      );
+      if (photo != null && mounted) setState(() => profilePhoto = photo);
+    } on PlatformException catch (error) {
+      if (mounted) {
+        setState(
+          () => message =
+              'Impossible d’ouvrir la galerie : ${error.message ?? 'erreur inconnue'}',
+        );
+      }
+    }
+  }
+
   Future<void> submit() async {
     if (!formKey.currentState!.validate()) return;
+    if (profilePhoto == null) {
+      setState(() => message = 'Ajoutez une photo de profil pour continuer.');
+      return;
+    }
     final today = DateTime.now();
     final minimumBirthDate = DateTime(today.year - 10, today.month, today.day);
     if (birthDate == null || birthDate!.isAfter(minimumBirthDate)) {
@@ -9188,9 +9341,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       'naissance': birthDate!.toIso8601String().substring(0, 10),
     };
     try {
-      await _apiRequest(
+      await _apiMultipartRequest(
         widget.kind == 'formation' ? '/api/formations' : '/api/inscription',
-        body: answers,
+        fields: Map<String, String>.from(answers),
+        profilePhoto: profilePhoto!,
       );
       if (mounted) {
         setState(
@@ -9335,6 +9489,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               ),
             ],
           ],
+          _profilePhotoField(photo: profilePhoto, onPick: pickProfilePhoto),
           const SizedBox(height: 18),
           FilledButton(
             onPressed: sending ? null : submit,
@@ -15190,19 +15345,24 @@ class MemberLoginScreen extends StatefulWidget {
 
 class _MemberLoginScreenState extends State<MemberLoginScreen> {
   bool _registerMode = false;
+  bool _claimMode = false;
   bool _busy = false;
   final identifier = TextEditingController();
   final password = TextEditingController();
+  final confirmPassword = TextEditingController();
   final firstName = TextEditingController();
   final lastName = TextEditingController();
   final phone = TextEditingController();
   final email = TextEditingController();
+  XFile? _profilePhoto;
+  String _claimName = '';
   String feedback = '';
 
   @override
   void dispose() {
     identifier.dispose();
     password.dispose();
+    confirmPassword.dispose();
     firstName.dispose();
     lastName.dispose();
     phone.dispose();
@@ -15217,10 +15377,12 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
   }
 
   Future<void> _login() async {
-    if (identifier.text.trim().isEmpty || password.text.isEmpty) {
-      setState(
-        () => feedback = 'Saisissez votre identifiant et votre mot de passe.',
-      );
+    if (identifier.text.trim().isEmpty) {
+      setState(() => feedback = 'Saisissez votre identifiant.');
+      return;
+    }
+    if (password.text.isEmpty) {
+      await _startMemberClaim();
       return;
     }
     setState(() {
@@ -15245,14 +15407,53 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
     }
   }
 
-  Future<void> _register() async {
-    if (firstName.text.trim().isEmpty ||
-        lastName.text.trim().isEmpty ||
-        phone.text.trim().isEmpty ||
-        !_validPassword(password.text)) {
-      setState(
-        () => feedback = 'Saisissez votre nom, prénom, numéro et un mot de passe de 8 caractères avec une lettre et un chiffre.',
+  Future<void> _startMemberClaim() async {
+    setState(() {
+      _busy = true;
+      feedback = '';
+    });
+    try {
+      final data = await _apiRequest(
+        '/api/members/claim/start',
+        body: {'username': identifier.text.trim()},
       );
+      if (data is! Map || data['requiresActivation'] != true) {
+        throw const FormatException('La réponse d’activation est invalide.');
+      }
+      if (!mounted) return;
+      final member = data['member'];
+      setState(() {
+        _claimMode = true;
+        _claimName = member is Map
+            ? '${member['firstName'] ?? ''} ${member['lastName'] ?? ''}'.trim()
+            : '';
+        password.clear();
+        confirmPassword.clear();
+        _profilePhoto = null;
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => feedback = error.toString().replaceFirst('Exception: ', ''),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _activateMemberAccount() async {
+    if (!_validPassword(password.text) ||
+        password.text != confirmPassword.text) {
+      setState(
+        () => feedback = password.text != confirmPassword.text
+            ? 'Les deux mots de passe ne correspondent pas.'
+            : 'Le mot de passe doit contenir 8 caractères, une lettre et un chiffre.',
+      );
+      return;
+    }
+    if (_profilePhoto == null) {
+      setState(() => feedback = 'Ajoutez une photo de profil pour continuer.');
       return;
     }
     setState(() {
@@ -15260,21 +15461,83 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
       feedback = '';
     });
     try {
-      await _apiRequest(
+      final data = await _apiMultipartRequest(
+        '/api/members/claim',
+        fields: {'username': identifier.text.trim(), 'password': password.text},
+        profilePhoto: _profilePhoto!,
+      );
+      final session = await _persistMemberSession(data);
+      if (mounted) Navigator.of(context).pop(session);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => feedback = error.toString().replaceFirst('Exception: ', ''),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _pickProfilePhoto() async {
+    try {
+      final photo = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+        maxWidth: 1200,
+      );
+      if (photo != null && mounted) setState(() => _profilePhoto = photo);
+    } on PlatformException catch (error) {
+      if (mounted) {
+        setState(
+          () => feedback =
+              'Impossible d’ouvrir la galerie : ${error.message ?? 'erreur inconnue'}',
+        );
+      }
+    }
+  }
+
+  Future<void> _register() async {
+    if (firstName.text.trim().isEmpty ||
+        lastName.text.trim().isEmpty ||
+        phone.text.trim().isEmpty ||
+        !_validPassword(password.text) ||
+        password.text != confirmPassword.text) {
+      setState(
+        () => feedback = password.text != confirmPassword.text
+            ? 'Les deux mots de passe ne correspondent pas.'
+            : 'Saisissez votre nom, prénom, numéro et un mot de passe de 8 caractères avec une lettre et un chiffre.',
+      );
+      return;
+    }
+    if (_profilePhoto == null) {
+      setState(() => feedback = 'Ajoutez une photo de profil pour continuer.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      feedback = '';
+    });
+    try {
+      await _apiMultipartRequest(
         '/api/members/register',
-        body: {
+        fields: {
           'firstName': firstName.text.trim(),
           'lastName': lastName.text.trim(),
           'phone': phone.text.trim(),
           'email': email.text.trim(),
           'password': password.text,
         },
+        profilePhoto: _profilePhoto!,
       );
       if (mounted) {
         setState(() {
           _registerMode = false;
+          _claimMode = false;
           identifier.text = phone.text.trim();
           password.clear();
+          confirmPassword.clear();
+          _profilePhoto = null;
           feedback = 'Votre inscription a été envoyée. Elle sera disponible après validation par l’administration.';
         });
       }
@@ -15419,7 +15682,11 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      _registerMode ? 'Créer mon compte' : 'Se connecter',
+                      _claimMode
+                          ? 'Activer mon compte'
+                          : _registerMode
+                          ? 'Créer mon compte'
+                          : 'Se connecter',
                       style: TextStyle(
                         color: Color(0xFF182A49),
                         fontSize: 24,
@@ -15428,9 +15695,11 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      _registerMode
+                      _claimMode
+                          ? 'Créez un mot de passe et ajoutez votre photo de profil.'
+                          : _registerMode
                           ? 'Votre demande sera examinée par l’administration.'
-                          : 'Utilisez votre numéro ou votre adresse e-mail.',
+                          : 'Utilisez votre numéro ou e-mail. Pour un premier accès, saisissez uniquement le nom de compte remis par l’administration.',
                       style: TextStyle(
                         color: Color(0xFF868C98),
                         fontSize: 12,
@@ -15438,49 +15707,91 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 18),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
+                    if (_claimMode)
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Nom de compte : ${identifier.text}',
+                            style: const TextStyle(
+                              color: Color(0xFF182A49),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (_claimName.isNotEmpty)
+                            Text(
+                              'Compte de $_claimName',
+                              style: const TextStyle(
+                                color: Color(0xFF868C98),
+                                fontSize: 12,
+                              ),
+                            ),
+                          TextButton(
                             onPressed: _busy
                                 ? null
                                 : () => setState(() {
-                                    _registerMode = false;
+                                    _claimMode = false;
+                                    _claimName = '';
+                                    password.clear();
+                                    confirmPassword.clear();
+                                    _profilePhoto = null;
                                     feedback = '';
                                   }),
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: !_registerMode
-                                  ? const Color(0xFF218DD9)
-                                  : Colors.white,
-                              foregroundColor: !_registerMode
-                                  ? Colors.white
-                                  : const Color(0xFF3A4658),
-                            ),
-                            child: const Text('Connexion'),
+                            child: const Text('Utiliser un autre identifiant'),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: _busy
-                                ? null
-                                : () => setState(() {
-                                    _registerMode = true;
-                                    feedback = '';
-                                  }),
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: _registerMode
-                                  ? const Color(0xFF218DD9)
-                                  : Colors.white,
-                              foregroundColor: _registerMode
-                                  ? Colors.white
-                                  : const Color(0xFF3A4658),
+                        ],
+                      )
+                    else
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: _busy
+                                  ? null
+                                  : () => setState(() {
+                                      _registerMode = false;
+                                      password.clear();
+                                      confirmPassword.clear();
+                                      _profilePhoto = null;
+                                      feedback = '';
+                                    }),
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: !_registerMode
+                                    ? const Color(0xFF218DD9)
+                                    : Colors.white,
+                                foregroundColor: !_registerMode
+                                    ? Colors.white
+                                    : const Color(0xFF3A4658),
+                              ),
+                              child: const Text('Connexion'),
                             ),
-                            child: const Text('Inscription'),
                           ),
-                        ),
-                      ],
-                    ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton(
+                              key: const ValueKey('member-login-register'),
+                              onPressed: _busy
+                                  ? null
+                                  : () => setState(() {
+                                      _registerMode = true;
+                                      password.clear();
+                                      confirmPassword.clear();
+                                      _profilePhoto = null;
+                                      feedback = '';
+                                    }),
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: _registerMode
+                                    ? const Color(0xFF218DD9)
+                                    : Colors.white,
+                                foregroundColor: _registerMode
+                                    ? Colors.white
+                                    : const Color(0xFF3A4658),
+                              ),
+                              child: const Text('Inscription'),
+                            ),
+                          ),
+                        ],
+                      ),
                     const SizedBox(height: 14),
                     if (_registerMode) ...[
                       TextField(
@@ -15496,40 +15807,41 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                       ),
                       const SizedBox(height: 10),
                     ],
-                    TextField(
-                      key: ValueKey(
-                        _registerMode
-                            ? 'member-register-phone'
-                            : 'member-login-phone',
-                      ),
-                      controller: _registerMode ? phone : identifier,
-                      keyboardType: _registerMode
-                          ? TextInputType.phone
-                          : TextInputType.text,
-                      decoration: InputDecoration(
-                        hintText: _registerMode
-                            ? 'Numéro avec indicatif : +242...'
-                            : 'Numéro ou adresse e-mail',
-                        filled: true,
-                        fillColor: Theme.of(context).colorScheme.surface,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 15,
-                          vertical: 14,
+                    if (!_claimMode)
+                      TextField(
+                        key: ValueKey(
+                          _registerMode
+                              ? 'member-register-phone'
+                              : 'member-login-phone',
                         ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(
-                            color: Color(0xFFE7EAF0),
+                        controller: _registerMode ? phone : identifier,
+                        keyboardType: _registerMode
+                            ? TextInputType.phone
+                            : TextInputType.text,
+                        decoration: InputDecoration(
+                          hintText: _registerMode
+                              ? 'Numéro avec indicatif : +242...'
+                              : 'Téléphone, e-mail ou nom de compte',
+                          filled: true,
+                          fillColor: Theme.of(context).colorScheme.surface,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 15,
+                            vertical: 14,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: const BorderSide(
+                              color: Color(0xFFE7EAF0),
+                            ),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: const BorderSide(
+                              color: Color(0xFFE7EAF0),
+                            ),
                           ),
                         ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(
-                            color: Color(0xFFE7EAF0),
-                          ),
-                        ),
                       ),
-                    ),
                     if (_registerMode) ...[
                       const SizedBox(height: 10),
                       TextField(
@@ -15544,16 +15856,37 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                     TextField(
                       controller: password,
                       obscureText: true,
-                      decoration: const InputDecoration(
-                        hintText: 'Mot de passe (8 caractères minimum)',
+                      decoration: InputDecoration(
+                        hintText: _registerMode || _claimMode
+                            ? 'Créer un mot de passe (8 caractères minimum)'
+                            : 'Mot de passe (8 caractères minimum)',
                       ),
                     ),
+                    if (_registerMode || _claimMode) ...[
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: confirmPassword,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                          hintText: 'Confirmer le mot de passe',
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      _profilePhotoField(
+                        photo: _profilePhoto,
+                        onPick: _pickProfilePhoto,
+                      ),
+                    ],
                     const SizedBox(height: 14),
                     FilledButton(
                       key: const ValueKey('member-login-continue'),
                       onPressed: _busy
                           ? null
-                          : () => _registerMode ? _register() : _login(),
+                          : () => _claimMode
+                                ? _activateMemberAccount()
+                                : _registerMode
+                                ? _register()
+                                : _login(),
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFF218DD9),
                         foregroundColor: Colors.white,
@@ -15565,9 +15898,11 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                       child: Text(
                         _busy
                             ? 'Veuillez patienter…'
+                            : _claimMode
+                            ? 'Activer mon compte'
                             : _registerMode
                             ? 'Envoyer ma demande'
-                            : 'Se connecter',
+                            : 'Continuer',
                       ),
                     ),
                     TextButton(

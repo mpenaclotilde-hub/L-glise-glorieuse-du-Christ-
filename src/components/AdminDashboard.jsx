@@ -501,8 +501,74 @@ function PaginationControls({ pagination, onPageChange }) {
   );
 }
 
+function AdminRegistrationPhoto({
+  registrationId,
+  token,
+  hasProfilePhoto,
+  onSessionExpired,
+}) {
+  const [imageUrl, setImageUrl] = useState("");
+  const [loadError, setLoadError] = useState(false);
+
+  useEffect(() => {
+    if (!hasProfilePhoto) return undefined;
+
+    const controller = new AbortController();
+    let objectUrl = "";
+    const loadPhoto = async () => {
+      const response = await fetch(`${API}/api/admin/registrations/${registrationId}/photo`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal,
+      });
+      if (response.status === 401) {
+        if (!controller.signal.aborted) onSessionExpired();
+        return;
+      }
+      if (response.status === 404) {
+        if (!controller.signal.aborted) setLoadError(true);
+        return;
+      }
+      if (!response.ok) {
+        throw new Error(`Impossible de charger la photo (${response.status}).`);
+      }
+      objectUrl = URL.createObjectURL(await response.blob());
+      if (!controller.signal.aborted) {
+        setImageUrl(objectUrl);
+        setLoadError(false);
+      } else {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+    loadPhoto().catch((error) => {
+      if (error.name === "AbortError") return;
+      if (controller.signal.aborted) return;
+      console.error("Unable to load registration profile photo:", error);
+      setLoadError(true);
+    });
+
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [registrationId, token, hasProfilePhoto, onSessionExpired]);
+
+  return (
+    <div
+      className="admin-registration-photo"
+      aria-label={!hasProfilePhoto ? "Photo non ajoutée" : loadError ? "Photo indisponible" : "Photo de profil"}
+      title={!hasProfilePhoto ? "Photo non ajoutée" : loadError ? "Photo indisponible" : "Photo de profil"}
+    >
+      {hasProfilePhoto && imageUrl
+        ? <img src={imageUrl} alt="Photo de profil" />
+        : <UserRound size={20} aria-hidden="true" />}
+    </div>
+  );
+}
+
 function RegistrationRecord({
   registration,
+  token,
+  onSessionExpired,
   onUpdate,
   onTrainingStatusChange,
   churchRoles = CHURCH_ROLES,
@@ -513,6 +579,12 @@ function RegistrationRecord({
 
   return (
     <article className="admin-record" key={registration.id}>
+      <AdminRegistrationPhoto
+        registrationId={registration.id}
+        token={token}
+        hasProfilePhoto={Boolean(registration.has_profile_photo)}
+        onSessionExpired={onSessionExpired}
+      />
       <div className="admin-record-main">
         <div className="admin-record-title">
           <h3>{registration.first_name} {registration.last_name}</h3>
@@ -583,6 +655,9 @@ function RegistrationRecord({
           )
         )}
         <p>{registration.phone}{registration.email ? ` · ${registration.email}` : ""}</p>
+        {registration.member_username && (
+          <p>Nom de compte : <strong>{registration.member_username}</strong></p>
+        )}
         {(registration.address || registration.city || registration.district) && (
           <p>
             {registration.address || "Adresse non renseignée"}
@@ -643,6 +718,127 @@ function RegistrationStatusActions({ registration, onUpdate }) {
         Refuser
       </button>
     </div>
+  );
+}
+
+function AdminCreateMember({ token, onSessionExpired, onCreated }) {
+  const [values, setValues] = useState({
+    firstName: "",
+    lastName: "",
+    phone: "",
+    email: "",
+    address: "",
+    city: "",
+    district: "",
+  });
+  const [username, setUsername] = useState("");
+  const [copyMessage, setCopyMessage] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const updateValue = (event) => {
+    setValues((current) => ({ ...current, [event.target.name]: event.target.value }));
+  };
+  const submit = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setUsername("");
+    setCopyMessage("");
+    try {
+      const response = await fetch(`${API}/api/admin/members`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(values),
+      });
+      const data = await response.json();
+      if (response.status === 401) {
+        onSessionExpired();
+        return;
+      }
+      if (!response.ok) {
+        throw new Error(data?.message || "Impossible de créer ce compte membre.");
+      }
+      if (typeof data?.registration?.username !== "string") {
+        throw new Error("Le nom de compte n’a pas été renvoyé par le serveur.");
+      }
+      setUsername(data.registration.username);
+      setValues({
+        firstName: "",
+        lastName: "",
+        phone: "",
+        email: "",
+        address: "",
+        city: "",
+        district: "",
+      });
+      onCreated();
+    } catch (requestError) {
+      console.error("Unable to create member account:", requestError);
+      setError(requestError.message || "Impossible de créer ce compte membre.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  const copyUsername = async () => {
+    try {
+      await navigator.clipboard.writeText(username);
+      setCopyMessage("Nom de compte copié.");
+    } catch (copyError) {
+      console.error("Unable to copy member username:", copyError);
+      setCopyMessage("Copiez manuellement le nom affiché.");
+    }
+  };
+
+  return (
+    <section className="admin-content admin-member-create">
+      <div className="admin-list-heading">
+        <div>
+          <h2>Inscrire et valider un membre</h2>
+          <p>Le membre créera son mot de passe et ajoutera sa photo lors de son premier accès.</p>
+        </div>
+      </div>
+      <form className="admin-member-create-form" onSubmit={submit}>
+        {[
+          ["firstName", "Prénom", true, "text"],
+          ["lastName", "Nom", true, "text"],
+          ["phone", "Téléphone", true, "tel"],
+          ["email", "E-mail (facultatif)", false, "email"],
+          ["address", "Adresse (facultative)", false, "text"],
+          ["city", "Ville (facultative)", false, "text"],
+          ["district", "Quartier (facultatif)", false, "text"],
+        ].map(([name, label, required, type]) => (
+          <label key={name}>
+            <span>{label}</span>
+            <input
+              name={name}
+              type={type}
+              value={values[name]}
+              onChange={updateValue}
+              required={required}
+              maxLength={name === "address" ? 200 : 254}
+            />
+          </label>
+        ))}
+        <button className="admin-primary-button" disabled={saving} type="submit">
+          {saving ? "Création…" : "Créer et valider le compte"}
+        </button>
+      </form>
+      {error && <p className="admin-error" role="alert">{error}</p>}
+      {username && (
+        <div className="admin-member-created" role="status">
+          <p>Compte créé et inscription validée. Remettez ce nom à la personne :</p>
+          <code>{username}</code>
+          <button type="button" className="admin-secondary-button" onClick={copyUsername}>
+            Copier le nom de compte
+          </button>
+          {copyMessage && <span>{copyMessage}</span>}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -2613,8 +2809,18 @@ export default function AdminDashboard() {
                   {registrations.map((registration) => (
                     <tr key={registration.id}>
                       <td>
-                        <strong>{registration.first_name} {registration.last_name}</strong>
-                        {registration.email && <span>{registration.email}</span>}
+                        <div className="admin-member-table-identity">
+                          <AdminRegistrationPhoto
+                            registrationId={registration.id}
+                            token={session.token}
+                            hasProfilePhoto={Boolean(registration.has_profile_photo)}
+                            onSessionExpired={expireSession}
+                          />
+                          <div>
+                            <strong>{registration.first_name} {registration.last_name}</strong>
+                            {registration.email && <span>{registration.email}</span>}
+                          </div>
+                        </div>
                       </td>
                       <td>
                         <span>{registration.phone || "Non renseigné"}</span>
@@ -2658,7 +2864,12 @@ export default function AdminDashboard() {
                           ))}
                         </select>
                       </td>
-                      <td><StatusBadge status={registration.status} /></td>
+                      <td>
+                        <StatusBadge status={registration.status} />
+                        {registration.member_username && (
+                          <span className="admin-member-username">{registration.member_username}</span>
+                        )}
+                      </td>
                       <td>{formatDate(registration.created_at)}</td>
                       <td>
                         <RegistrationStatusActions
@@ -2677,6 +2888,8 @@ export default function AdminDashboard() {
                 <RegistrationRecord
                   key={registration.id}
                   registration={registration}
+                  token={session.token}
+                  onSessionExpired={expireSession}
                   onUpdate={updateRegistrationProfile}
                   churchRoles={servantRoles}
                   onTrainingStatusChange={(record, trainingStatus) => updateRegistrationProfile(
@@ -3245,6 +3458,12 @@ export default function AdminDashboard() {
             <div className="admin-record-list">
               {registrations.map((registration) => (
                 <article className="admin-record" key={registration.id}>
+                  <AdminRegistrationPhoto
+                    registrationId={registration.id}
+                    token={session.token}
+                    hasProfilePhoto={Boolean(registration.has_profile_photo)}
+                    onSessionExpired={expireSession}
+                  />
                   <div className="admin-record-main">
                     <div className="admin-record-title">
                       <h3>{registration.first_name} {registration.last_name}</h3>
@@ -3296,6 +3515,9 @@ export default function AdminDashboard() {
                       {registration.district ? ` · ${registration.district}` : ""}
                       {registration.city ? `, ${registration.city}` : ""}
                     </p>
+                    {registration.member_username && (
+                      <p>Nom de compte : <strong>{registration.member_username}</strong></p>
+                    )}
                     <time>{formatDate(registration.created_at)}</time>
                   </div>
                   <RegistrationStatusActions
@@ -3315,7 +3537,17 @@ export default function AdminDashboard() {
           />
         </section>
       ) : section === "members" ? (
-        renderDirectorySection("members")
+        <>
+          <AdminCreateMember
+            token={session.token}
+            onSessionExpired={expireSession}
+            onCreated={() => {
+              setLoading(true);
+              loadData(session.token, "members", registrationPage);
+            }}
+          />
+          {renderDirectorySection("members")}
+        </>
       ) : section === "servants" ? (
         renderDirectorySection("servants")
       ) : section === "training" ? (
