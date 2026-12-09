@@ -1649,6 +1649,18 @@ test("pending members can log in and receive access after admin approval", async
   );
   assert.equal(pendingServants.status, 200);
   assert.equal((await pendingServants.json()).registrations.length, 0);
+  const pendingServantsWithRequests = await fetch(
+    `${baseUrl}/api/admin/registrations?registrationKind=membership&status=confirmed&hasRole=true&includePendingRoleRequests=true`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  const pendingServantsWithRequestsData = await pendingServantsWithRequests.json();
+  assert.equal(pendingServantsWithRequests.status, 200);
+  assert.equal(
+    pendingServantsWithRequestsData.registrations.some(
+      (registration) => registration.id === createdMember.registration.id,
+    ),
+    true,
+  );
   const memberDirectory = await fetch(
     `${baseUrl}/api/admin/registrations?registrationKind=membership&status=confirmed`,
     { headers: { Authorization: `Bearer ${token}` } },

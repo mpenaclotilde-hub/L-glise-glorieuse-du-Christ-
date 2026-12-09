@@ -613,22 +613,30 @@ function RegistrationRecord({
   onTrainingStatusChange,
   churchRoles = CHURCH_ROLES,
   showTrainingStatus = false,
+  showRoleRequestActions = false,
 }) {
   const isTraining = registration.registration_kind === "formation";
   const canChangeStatus = isTraining ? registration.status === "pending" : true;
+  const hasPendingRoleRequest = showRoleRequestActions
+    && registration.church_role_status === "pending";
 
   return (
     <article className="admin-record" key={registration.id}>
-      <AdminRegistrationPhoto
-        registrationId={registration.id}
-        token={token}
-        hasProfilePhoto={Boolean(registration.has_profile_photo)}
-        onSessionExpired={onSessionExpired}
-      />
+      {!hasPendingRoleRequest && (
+        <AdminRegistrationPhoto
+          registrationId={registration.id}
+          token={token}
+          hasProfilePhoto={Boolean(registration.has_profile_photo)}
+          onSessionExpired={onSessionExpired}
+        />
+      )}
       <div className="admin-record-main">
         <div className="admin-record-title">
           <h3>{registration.first_name} {registration.last_name}</h3>
           <StatusBadge status={registration.status} />
+          {hasPendingRoleRequest && (
+            <span className="admin-status admin-status-pending">Fonction à valider</span>
+          )}
           {showTrainingStatus && isTraining && registration.status !== "cancelled" && (
             <span className={`admin-status admin-training-status-${registration.training_status}`}>
               {TRAINING_STATUS_LABELS[registration.training_status] ?? "En formation"}
@@ -659,18 +667,42 @@ function RegistrationRecord({
                 </select>
               </label>
               <label>
-                <span>Modifier la fonction</span>
-                <select
-                  value={registration.church_role || ""}
-                  onChange={(event) => onUpdate(registration, { churchRole: event.target.value })}
-                >
-                  <option value="">Non renseignée</option>
-                  {churchRoles.map((value) => (
-                    <option key={value} value={value}>{value}</option>
-                  ))}
-                </select>
+                <span>{hasPendingRoleRequest ? "Fonction demandée" : "Modifier la fonction"}</span>
+                {hasPendingRoleRequest ? (
+                  <strong>{registration.church_role}</strong>
+                ) : (
+                  <select
+                    value={registration.church_role || ""}
+                    onChange={(event) => onUpdate(registration, { churchRole: event.target.value })}
+                  >
+                    <option value="">Non renseignée</option>
+                    {churchRoles.map((value) => (
+                      <option key={value} value={value}>{value}</option>
+                    ))}
+                  </select>
+                )}
               </label>
             </div>
+            {hasPendingRoleRequest && (
+              <div className="admin-record-actions">
+                <button
+                  type="button"
+                  className="admin-approve-button"
+                  aria-label={`Valider la fonction de ${registration.first_name} ${registration.last_name}`}
+                  onClick={() => onUpdate(registration, { churchRoleStatus: "approved" })}
+                >
+                  Valider la fonction
+                </button>
+                <button
+                  type="button"
+                  className="admin-reject-button"
+                  aria-label={`Refuser la fonction de ${registration.first_name} ${registration.last_name}`}
+                  onClick={() => onUpdate(registration, { churchRoleStatus: "rejected" })}
+                >
+                  Refuser
+                </button>
+              </div>
+            )}
           </>
         )}
         {showTrainingStatus && isTraining && (
@@ -1929,6 +1961,7 @@ export default function AdminDashboard() {
       }
       if (selectedSection === "servants") {
         params.set("hasRole", "true");
+        params.set("includePendingRoleRequests", "true");
         if (churchRoleFilter !== "all") params.set("churchRole", churchRoleFilter);
       }
       if (selectedSection === "training") {
@@ -2461,9 +2494,13 @@ export default function AdminDashboard() {
       }
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Mise à jour impossible.");
-      setNotice(changes.churchRole !== undefined
-        ? `Fonction de ${registration.first_name} mise à jour.`
-        : `Fiche de ${registration.first_name} mise à jour.`);
+      setNotice(changes.churchRoleStatus === "approved"
+        ? `Fonction de ${registration.first_name} validée.`
+        : changes.churchRoleStatus === "rejected"
+          ? `Demande de fonction de ${registration.first_name} refusée.`
+          : changes.churchRole !== undefined
+            ? `Fonction de ${registration.first_name} mise à jour.`
+            : `Fiche de ${registration.first_name} mise à jour.`);
       setLoading(true);
       await loadData(session.token, section, registrationPage);
     } catch (requestError) {
@@ -2694,7 +2731,7 @@ export default function AdminDashboard() {
     overview: ["Vue d’ensemble", "Un aperçu des statistiques et de l’activité de chaque section."],
     registrations: ["Inscriptions", "Consultez et traitez les demandes d’adhésion."],
     members: ["Membres", "Retrouvez les adhésions et mettez à jour les informations des membres."],
-    servants: ["Serviteurs", "Consultez les serviteurs et filtrez-les selon leur fonction."],
+    servants: ["Serviteurs", "Consultez les fonctions actives et traitez les demandes en attente."],
     training: ["Formations", "Publiez les formations proposées aux fidèles et suivez les inscriptions, validations et résultats."],
     donations: ["Dons", "Consultez les demandes de dons en attente d’activation."],
     visits: ["Visites prévues", "Consultez les demandes et préparez l’accueil des visiteurs."],
@@ -2717,7 +2754,7 @@ export default function AdminDashboard() {
   const renderDirectorySection = (directory) => {
     const headings = {
       members: ["Membres", "Gérez les accès des membres, y compris les validations et refus réversibles."],
-      servants: ["Serviteurs", "Membres actifs ayant une fonction dans l’église."],
+      servants: ["Serviteurs", "Membres ayant demandé ou reçu une fonction dans l’église."],
       training: ["Personnes en formation", "Le résultat est indépendant de la validation de l’inscription."],
     };
     const [heading, description] = headings[directory];
@@ -2977,6 +3014,7 @@ export default function AdminDashboard() {
                     { trainingStatus },
                   )}
                   showTrainingStatus={directory === "training"}
+                  showRoleRequestActions={directory === "servants"}
                 />
               ))}
             </div>

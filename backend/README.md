@@ -83,7 +83,9 @@ generate its public domain.
   `POST /api/members/profile/church-role`. The request stays pending until an
   administrator approves or rejects it with
   `PATCH /api/admin/registrations/:id`; only approved functions appear in the
-  servants directory. Available functions include Communication.
+  servants directory by default. Administrators with servants-directory access
+  can include pending requests in that directory for review. Available
+  functions include Communication.
 - The website video archive uses the YouTube uploads playlist with pagination
   when `YOUTUBE_API_KEY` is configured. Without it, the endpoint shows the
   recent public RSS feed; the response header `X-Video-Archive: recent-only`

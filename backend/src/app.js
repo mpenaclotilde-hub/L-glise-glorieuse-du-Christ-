@@ -2874,6 +2874,23 @@ export function createApp({
       response.status(400).json({ message: "Filtre de fonction invalide." });
       return;
     }
+    const includePendingRoleRequests = request.query.includePendingRoleRequests;
+    if (
+      includePendingRoleRequests !== undefined &&
+      !["true", "false"].includes(includePendingRoleRequests)
+    ) {
+      response.status(400).json({ message: "Filtre des demandes de fonction invalide." });
+      return;
+    }
+    if (
+      includePendingRoleRequests === "true" &&
+      (hasRole !== "true" || registrationKind !== "membership")
+    ) {
+      response.status(400).json({
+        message: "Les demandes de fonction concernent uniquement le répertoire des serviteurs.",
+      });
+      return;
+    }
     const trainingStatus = request.query.trainingStatus;
     if (trainingStatus && !["in_progress", "passed", "failed"].includes(trainingStatus)) {
       response.status(400).json({ message: "Filtre de résultat de formation invalide." });
@@ -2917,7 +2934,10 @@ export function createApp({
       values.push(registrationKind);
     }
     if (hasRole === "true") {
-      filters.push("church_role <> '' AND church_role_status <> 'pending' AND church_role_status <> 'rejected'");
+      filters.push("church_role <> '' AND church_role_status <> 'rejected'");
+      if (includePendingRoleRequests !== "true") {
+        filters.push("church_role_status <> 'pending'");
+      }
       if (!status) {
         filters.push("status = 'confirmed'");
       }
