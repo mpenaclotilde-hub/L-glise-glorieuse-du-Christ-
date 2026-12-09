@@ -1,4 +1,4 @@
-const PRODUCTION_API_URL = "https://egc-api-production-89c8acaf.up.railway.app";
+const PRODUCTION_API_URL = "https://optimistic-enjoyment-production-8de52330.up.railway.app";
 
 export const API_URL = (
   import.meta.env.VITE_API_URL
