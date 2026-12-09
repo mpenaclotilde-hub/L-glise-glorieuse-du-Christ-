@@ -219,6 +219,84 @@ function AdminTestimonyAudio({ testimony, token, onSessionExpired }) {
   );
 }
 
+function AdminTestimonyReply({ testimony, token, onSessionExpired, onSaved }) {
+  const [reply, setReply] = useState(testimony.adminReply ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    setReply(testimony.adminReply ?? "");
+  }, [testimony.adminReply]);
+
+  const sendReply = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API}/api/admin/testimonies/${testimony.id}/reply`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ reply }),
+      });
+      if (response.status === 401) {
+        onSessionExpired();
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Envoi de la réponse impossible.");
+      onSaved(data);
+      setNotice("La réponse est disponible dans le courrier de l’expéditeur.");
+    } catch (requestError) {
+      console.error("Admin testimony reply failed:", requestError);
+      setError(requestError.message || "Envoi de la réponse impossible.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!testimony.hasMailbox) {
+    return (
+      <p className="admin-empty">
+        Cet expéditeur n’a pas activé la réception de courrier dans l’application.
+      </p>
+    );
+  }
+
+  return (
+    <form className="admin-testimony-reply" onSubmit={sendReply}>
+      {testimony.adminReply && (
+        <p className="admin-testimony-message">
+          Réponse envoyée : {testimony.adminReply}
+        </p>
+      )}
+      <label>
+        <span>Réponse privée à l’expéditeur</span>
+        <textarea
+          value={reply}
+          maxLength={2000}
+          rows={4}
+          onChange={(event) => setReply(event.target.value)}
+          required
+        />
+      </label>
+      {error && <p className="admin-error" role="alert">{error}</p>}
+      {notice && <p className="admin-notice" role="status">{notice}</p>}
+      <button
+        type="submit"
+        className="admin-primary-button"
+        disabled={saving || !reply.trim()}
+      >
+        {saving ? "Envoi…" : testimony.adminReply ? "Modifier la réponse" : "Envoyer au courrier"}
+      </button>
+    </form>
+  );
+}
+
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
     "&": "&amp;",
@@ -3426,6 +3504,16 @@ export default function AdminDashboard() {
                         onSessionExpired={expireSession}
                       />
                     )}
+                    <AdminTestimonyReply
+                      testimony={testimony}
+                      token={session.token}
+                      onSessionExpired={expireSession}
+                      onSaved={(data) => setTestimonies((current) => current.map((item) => (
+                        item.id === testimony.id
+                          ? { ...item, adminReply: data.adminReply, adminReplyAt: data.adminReplyAt }
+                          : item
+                      )))}
+                    />
                     <time>{formatDate(testimony.createdAt)}</time>
                   </div>
                   <div className="admin-record-actions">

@@ -156,9 +156,17 @@ const testimonySchema = z.object({
   message: z.string().trim().max(5000).default(""),
   consent: z.boolean(),
   anonymous: z.boolean().default(false),
+  mailboxToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/).optional(),
 }).strict();
 
 const testimonyPublicationSchema = z.object({ published: z.boolean() }).strict();
+const testimonyReplySchema = z.object({
+  reply: z.string().trim().min(1).max(2000),
+}).strict();
+const mailboxRequestSchema = z.object({
+  testimonyTokens: z.array(z.string().regex(/^[A-Za-z0-9_-]{43}$/)).max(100).default([]),
+  formationTokens: z.array(z.string().regex(/^[A-Za-z0-9_-]{43}$/)).max(100).default([]),
+}).strict();
 const prayerRequestStatusSchema = z.object({
   status: z.enum(["pending", "in_progress", "completed"]),
 }).strict();
@@ -175,7 +183,7 @@ function hashRequest(value) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }
 
-function hashFormationStatusToken(value) {
+function hashTrackingToken(value) {
   return createHash("sha256").update(value).digest("hex");
 }
 
@@ -883,6 +891,10 @@ export function createApp({
       response.status(400).json({ message: "Le témoignage est invalide ou n’a pas été autorisé." });
       return;
     }
+    if (parsed.data.mailboxToken && !isFormationStatusToken(parsed.data.mailboxToken)) {
+      response.status(400).json({ message: "Le jeton de courrier est invalide." });
+      return;
+    }
 
     const file = request.file;
     if (!parsed.data.message || parsed.data.message.length < 10) {
@@ -905,9 +917,17 @@ export function createApp({
     try {
       if (file) await writeFile(audioPath, file.buffer, { flag: "wx" });
       result = db.prepare(`
-        INSERT INTO testimonies (name, title, message, consent, anonymous, audio_filename)
-        VALUES (?, ?, ?, 1, ?, ?)
-      `).run(value.name, value.title, value.message, value.anonymous ? 1 : 0, audioFilename);
+        INSERT INTO testimonies (
+          name, title, message, consent, anonymous, audio_filename, mailbox_token_hash
+        ) VALUES (?, ?, ?, 1, ?, ?, ?)
+      `).run(
+        value.name,
+        value.title,
+        value.message,
+        value.anonymous ? 1 : 0,
+        audioFilename,
+        value.mailboxToken ? hashTrackingToken(value.mailboxToken) : "",
+      );
     } catch (error) {
       if (audioPath) {
         try {
@@ -1391,7 +1411,7 @@ export function createApp({
       db,
       parsed.value,
       idempotencyKey,
-      statusToken ? hashFormationStatusToken(statusToken) : "",
+      statusToken ? hashTrackingToken(statusToken) : "",
     );
     if (result.conflict === "idempotency") {
       response.status(409).json({ message: "Cette clé de demande a déjà été utilisée pour d’autres données." });
@@ -1422,7 +1442,7 @@ export function createApp({
       FROM registrations
       WHERE registration_kind = 'formation'
         AND formation_status_token_hash = ?
-    `).get(hashFormationStatusToken(statusToken));
+    `).get(hashTrackingToken(statusToken));
     if (!registration) {
       response.status(404).json({ message: "Suivi de formation introuvable." });
       return;
@@ -1444,7 +1464,7 @@ export function createApp({
       return;
     }
 
-    const tokenHash = hashFormationStatusToken(statusToken);
+    const tokenHash = hashTrackingToken(statusToken);
     const registration = db.prepare(`
       SELECT id, status, cancelled_at FROM registrations
       WHERE registration_kind = 'formation'
@@ -1484,6 +1504,57 @@ export function createApp({
       return;
     }
     response.status(204).end();
+  });
+
+  app.post("/api/mailbox", formationStatusLimit, (request, response) => {
+    response.set("Cache-Control", "no-store");
+    const parsed = mailboxRequestSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({ message: "Les jetons du courrier sont invalides." });
+      return;
+    }
+    if (
+      [...parsed.data.testimonyTokens, ...parsed.data.formationTokens]
+        .some((token) => !isFormationStatusToken(token))
+    ) {
+      response.status(400).json({ message: "Un jeton du courrier est invalide." });
+      return;
+    }
+
+    const testimonies = parsed.data.testimonyTokens.map((token) => {
+      const testimony = db.prepare(`
+        SELECT title, admin_reply, admin_reply_at FROM testimonies
+        WHERE mailbox_token_hash = ?
+      `).get(hashTrackingToken(token));
+      return testimony
+        ? {
+          found: true,
+          title: testimony.title,
+          reply: testimony.admin_reply,
+          updatedAt: testimony.admin_reply_at,
+        }
+        : { found: false };
+    });
+    const formations = parsed.data.formationTokens.map((token) => {
+      const registration = db.prepare(`
+        SELECT activity_name, status, training_status, updated_at, cancelled_at
+        FROM registrations
+        WHERE registration_kind = 'formation'
+          AND formation_status_token_hash = ?
+      `).get(hashTrackingToken(token));
+      return registration
+        ? {
+          found: true,
+          activity: registration.activity_name,
+          registrationStatus: registration.cancelled_at
+            ? "cancelled"
+            : registration.status,
+          trainingStatus: registration.training_status,
+          updatedAt: registration.updated_at,
+        }
+        : { found: false };
+    });
+    response.json({ testimonies, formations });
   });
 
   app.post("/api/visits", publicWriteLimit, (request, response) => {
@@ -1971,7 +2042,10 @@ export function createApp({
   app.get("/api/admin/testimonies", requireAdminPermission("testimonies"), (_request, response) => {
     const testimonies = db.prepare(`
       SELECT id, name, title, message, anonymous, published,
-             audio_filename <> '' AS hasAudio, created_at AS createdAt
+             audio_filename <> '' AS hasAudio,
+             mailbox_token_hash <> '' AS hasMailbox,
+             admin_reply AS adminReply, admin_reply_at AS adminReplyAt,
+             created_at AS createdAt
       FROM testimonies
       ORDER BY id DESC
     `).all().map((testimony) => ({
@@ -1979,6 +2053,7 @@ export function createApp({
       anonymous: Boolean(testimony.anonymous),
       published: Boolean(testimony.published),
       hasAudio: Boolean(testimony.hasAudio),
+      hasMailbox: Boolean(testimony.hasMailbox),
     }));
     response.json({ testimonies });
   });
@@ -2001,6 +2076,41 @@ export function createApp({
     }
     response.json({ id, published: parsed.data.published });
   });
+
+  app.post(
+    "/api/admin/testimonies/:id/reply",
+    requireAdminPermission("testimonies"),
+    (request, response) => {
+      const id = Number(request.params.id);
+      const parsed = testimonyReplySchema.safeParse(request.body);
+      if (!Number.isSafeInteger(id) || id < 1 || !parsed.success) {
+        response.status(400).json({ message: "La réponse au témoignage est invalide." });
+        return;
+      }
+
+      const testimony = db.prepare(
+        "SELECT mailbox_token_hash FROM testimonies WHERE id = ?",
+      ).get(id);
+      if (!testimony) {
+        response.status(404).json({ message: "Témoignage introuvable." });
+        return;
+      }
+      if (!testimony.mailbox_token_hash) {
+        response.status(409).json({
+          message: "Cet expéditeur ne peut pas recevoir de courrier dans l’application.",
+        });
+        return;
+      }
+
+      const adminReplyAt = new Date().toISOString();
+      db.prepare(`
+        UPDATE testimonies
+        SET admin_reply = ?, admin_reply_at = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+      `).run(parsed.data.reply, adminReplyAt, id);
+      response.json({ id, adminReply: parsed.data.reply, adminReplyAt });
+    },
+  );
 
   app.get(
     "/api/admin/testimonies/:id/audio",

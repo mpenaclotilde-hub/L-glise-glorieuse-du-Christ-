@@ -63,6 +63,8 @@ const _memberStatusPrefsKey = 'egc_member_status';
 const _memberIdPrefsKey = 'egc_member_id';
 const _appSettingsPrefsKey = 'egc_app_settings_v1';
 const _formationStatusPrefsKey = 'egc_formation_status_tokens_v1';
+const _testimonyMailboxPrefsKey = 'egc_testimony_mailbox_tokens_v1';
+const _mailboxReadRepliesPrefsKey = 'egc_mailbox_read_replies_v1';
 const _appTextScaleFactor = 0.85;
 String _memberWelcomeSeenPrefsKey(int memberId) =>
     'egc_member_approval_welcome_seen_$memberId';
@@ -1257,6 +1259,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       if (_memberSessionPresent) {
         unawaited(_refreshMemberApproval());
       }
+      unawaited(_homeScreenKey.currentState?._loadMailboxNotification());
     }
   }
 
@@ -1659,6 +1662,8 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isOnline = true;
   bool _networkReady = false;
   bool _isDirectCountdownVisible = true;
+  bool _hasUnreadMailbox = false;
+  bool _mailboxCheckInProgress = false;
   String _memberFirstName = '';
   Timer? _carouselTimer;
   Timer? _directCountdownVisibilityTimer;
@@ -1691,8 +1696,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   List<_HomeCarouselSlide> get _carouselSlides {
+    final mailboxSlides = _hasUnreadMailbox
+        ? const [_HomeCarouselSlide(type: 'mailbox-notification')]
+        : const <_HomeCarouselSlide>[];
     if (!_hasMemberAccess) {
       return [
+        ...mailboxSlides,
         _HomeCarouselSlide(
           type: _memberApprovalPending ? 'member-pending' : 'visitor-welcome',
         ),
@@ -1709,6 +1718,7 @@ class _HomeScreenState extends State<HomeScreen> {
       (announcement) => announcement['type'] != 'Formation',
     );
     return [
+      ...mailboxSlides,
       ...formationAnnouncements.map(
         (announcement) => _HomeCarouselSlide(
           type: 'announcement',
@@ -1755,10 +1765,12 @@ class _HomeScreenState extends State<HomeScreen> {
     unawaited(_loadAnnouncements());
     unawaited(_loadLiveStatus());
     unawaited(_loadDailyBibleReadStatus());
+    unawaited(_loadMailboxNotification());
     unawaited(_checkNetworkStatus());
     _networkTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       unawaited(_checkNetworkStatus());
       unawaited(_loadDailyBibleReadStatus());
+      if (_isOnline) unawaited(_loadMailboxNotification());
     });
     _contentRefreshTimer = Timer.periodic(const Duration(minutes: 5), (_) {
       if (!_isOnline) return;
@@ -1863,6 +1875,21 @@ class _HomeScreenState extends State<HomeScreen> {
         _dailyReadStatusLoaded = true;
       });
       _clampCarouselPage();
+    }
+  }
+
+  Future<void> _loadMailboxNotification() async {
+    if (_mailboxCheckInProgress) return;
+    _mailboxCheckInProgress = true;
+    try {
+      final snapshot = await _loadMailboxSnapshot();
+      if (!mounted || snapshot.hasUnreadReplies == _hasUnreadMailbox) return;
+      setState(() => _hasUnreadMailbox = snapshot.hasUnreadReplies);
+      _clampCarouselPage();
+    } catch (error, stackTrace) {
+      debugPrint('Impossible de vérifier le courrier : $error\n$stackTrace');
+    } finally {
+      _mailboxCheckInProgress = false;
     }
   }
 
@@ -2153,7 +2180,21 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) await _loadReadingProgress();
   }
 
+  void _openMailbox() {
+    Navigator.of(context)
+        .push<void>(
+          MaterialPageRoute<void>(builder: (_) => const MailboxScreen()),
+        )
+        .then((_) {
+          if (mounted) unawaited(_loadMailboxNotification());
+        });
+  }
+
   void _openCarouselSlide(_HomeCarouselSlide slide) {
+    if (slide.type == 'mailbox-notification') {
+      _openMailbox();
+      return;
+    }
     if (!_hasMemberAccess && slide.type == 'visitor-welcome') {
       final shell = context.findAncestorStateOfType<_HomeShellState>();
       if (shell != null) unawaited(shell._openMemberAuth());
@@ -2445,6 +2486,7 @@ class _HomeScreenState extends State<HomeScreen> {
               'live' => _buildLiveSlide(),
               'bible-reminder' => _buildBibleReminderSlide(),
               'bible-verse' => _buildBibleVerseSlide(),
+              'mailbox-notification' => _buildMailboxNotificationSlide(),
               'offline' => _buildOfflineSlide(),
               _ => _buildAnnouncementSlide(announcement ?? const {}),
             },
@@ -2505,6 +2547,47 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             icon: const Icon(Icons.login),
             label: const Text('Se connecter'),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _buildMailboxNotificationSlide() => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 76, 24, 38),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.mark_email_unread_outlined,
+            color: egcGold,
+            size: 32,
+          ),
+          const SizedBox(height: 12),
+          const _CarouselWritingText(
+            'Vous avez une réponse de l’administrateur',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 28,
+              height: 1.05,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            key: const ValueKey('carousel-open-mailbox'),
+            onPressed: _openMailbox,
+            style: FilledButton.styleFrom(
+              backgroundColor: egcGold,
+              foregroundColor: egcDeepBlue,
+            ),
+            icon: const Icon(Icons.mail_outline),
+            label: const Text('Ouvrir votre courrier'),
           ),
         ],
       ),
@@ -6574,6 +6657,7 @@ class _LegacyBibleReaderScreenState extends State<LegacyBibleReaderScreen> {
 
 void _openFeature(BuildContext context, String feature) {
   final Widget page = switch (feature) {
+    'mailbox' => const MailboxScreen(),
     'announcements' => const AnnouncementsScreen(),
     'live' => const VideoArchiveScreen(),
     'formations' => const FormationsScreen(),
@@ -6600,7 +6684,16 @@ void _openFeature(BuildContext context, String feature) {
     'settings' => const AppSettingsScreen(),
     _ => const AboutScreen(),
   };
-  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  final shell = feature == 'mailbox'
+      ? context.findAncestorStateOfType<_HomeShellState>()
+      : null;
+  Navigator.of(
+    context,
+  ).push<void>(MaterialPageRoute<void>(builder: (_) => page)).then((_) {
+    if (shell != null) {
+      unawaited(shell._homeScreenKey.currentState?._loadMailboxNotification());
+    }
+  });
 }
 
 class ProfileScreen extends StatefulWidget {
@@ -6619,6 +6712,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _feedback = '';
 
   static const items = [
+    ('Mon courrier', 'mailbox'),
     ('Paramètres', 'settings'),
     ('Inscription', 'registration'),
     ('A propos', 'about'),
@@ -7669,6 +7763,373 @@ Future<void> _saveFormationStatusToken(String formation, String token) async {
     jsonEncode(entries),
   );
   if (!stored) throw StateError('Impossible d’enregistrer le suivi.');
+}
+
+class _MailboxSnapshot {
+  const _MailboxSnapshot({required this.testimonies, required this.formations});
+
+  final List<Map<String, dynamic>> testimonies;
+  final List<Map<String, dynamic>> formations;
+
+  bool get hasUnreadReplies =>
+      testimonies.any((testimony) => testimony['isUnread'] == true);
+}
+
+Future<void> _saveTestimonyMailboxToken(String token) async {
+  final prefs = await SharedPreferences.getInstance();
+  final tokens = prefs.getStringList(_testimonyMailboxPrefsKey) ?? [];
+  final updated = [
+    token,
+    ...tokens.where((saved) => saved != token),
+  ].take(100).toList();
+  final stored = await prefs.setStringList(_testimonyMailboxPrefsKey, updated);
+  if (!stored) throw StateError('Impossible d’enregistrer le courrier.');
+}
+
+Future<_MailboxSnapshot> _loadMailboxSnapshot() async {
+  final prefs = await SharedPreferences.getInstance();
+  final testimonyTokens = prefs.getStringList(_testimonyMailboxPrefsKey) ?? [];
+  for (final token in testimonyTokens) {
+    if (!RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(token)) {
+      throw const FormatException('Un jeton de courrier est invalide.');
+    }
+  }
+
+  final savedFormations = prefs.getString(_formationStatusPrefsKey);
+  final formationEntries = savedFormations == null
+      ? <dynamic>[]
+      : jsonDecode(savedFormations);
+  if (formationEntries is! List) {
+    throw const FormatException('Le suivi des formations est invalide.');
+  }
+  final formationTokens = formationEntries
+      .map((entry) {
+        if (entry is! Map ||
+            entry['token'] is! String ||
+            !RegExp(r'^[A-Za-z0-9_-]{43}$')
+                .hasMatch(entry['token'] as String)) {
+          throw const FormatException('Une entrée de suivi est invalide.');
+        }
+        return entry['token'] as String;
+      })
+      .take(100)
+      .toList();
+
+  final savedReads = prefs.getString(_mailboxReadRepliesPrefsKey);
+  final readReplies = savedReads == null
+      ? <String, String>{}
+      : jsonDecode(savedReads);
+  if (readReplies is! Map) {
+    throw const FormatException(
+      'Les accusés de lecture du courrier sont invalides.',
+    );
+  }
+  for (final entry in readReplies.entries) {
+    if (entry.key is! String ||
+        entry.value is! String ||
+        !RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(entry.key as String)) {
+      throw const FormatException(
+        'Un accusé de lecture du courrier est invalide.',
+      );
+    }
+  }
+
+  if (testimonyTokens.isEmpty && formationTokens.isEmpty) {
+    return const _MailboxSnapshot(testimonies: [], formations: []);
+  }
+  final data = await _apiRequest(
+    '/api/mailbox',
+    body: {
+      'testimonyTokens': testimonyTokens.take(100).toList(),
+      'formationTokens': formationTokens,
+    },
+  );
+  if (data is! Map ||
+      data['testimonies'] is! List ||
+      data['formations'] is! List) {
+    throw const FormatException('La réponse du courrier est invalide.');
+  }
+
+  List<Map<String, dynamic>> decodeEntries(
+    dynamic rawEntries,
+    List<String> tokens, {
+    required bool isTestimony,
+  }) {
+    final entries = rawEntries as List;
+    if (entries.length != tokens.length) {
+      throw const FormatException('La réponse du courrier est incomplète.');
+    }
+    final result = <Map<String, dynamic>>[];
+    for (var index = 0; index < entries.length; index++) {
+      final raw = entries[index];
+      if (raw is! Map || raw['found'] is! bool) {
+        throw const FormatException('Une entrée du courrier est invalide.');
+      }
+      if (raw['found'] != true) continue;
+      final item = Map<String, dynamic>.from(raw)..['token'] = tokens[index];
+      if (isTestimony) {
+        if (item['title'] is! String ||
+            item['reply'] is! String ||
+            item['updatedAt'] is! String) {
+          throw const FormatException(
+            'Une réponse de l’administrateur est invalide.',
+          );
+        }
+        item['isUnread'] =
+            (item['reply'] as String).isNotEmpty &&
+            readReplies[tokens[index]] != item['updatedAt'];
+      } else if (item['activity'] is! String ||
+          item['registrationStatus'] is! String ||
+          item['trainingStatus'] is! String) {
+        throw const FormatException('Un statut de formation est invalide.');
+      }
+      result.add(item);
+    }
+    return result;
+  }
+
+  return _MailboxSnapshot(
+    testimonies: decodeEntries(
+      data['testimonies'],
+      testimonyTokens.take(100).toList(),
+      isTestimony: true,
+    ),
+    formations: decodeEntries(
+      data['formations'],
+      formationTokens,
+      isTestimony: false,
+    ),
+  );
+}
+
+class MailboxScreen extends StatefulWidget {
+  const MailboxScreen({super.key});
+
+  @override
+  State<MailboxScreen> createState() => _MailboxScreenState();
+}
+
+class _MailboxScreenState extends State<MailboxScreen> {
+  late Future<_MailboxSnapshot> _snapshot;
+  bool _markingRepliesRead = false;
+  bool _repliesRead = false;
+  String _readError = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _snapshot = _loadMailboxSnapshot();
+  }
+
+  Future<void> _refresh() async {
+    final snapshot = _loadMailboxSnapshot();
+    setState(() {
+      _snapshot = snapshot;
+      _repliesRead = false;
+      _readError = '';
+    });
+    try {
+      await snapshot;
+    } catch (error, stackTrace) {
+      debugPrint('Impossible d’actualiser le courrier : $error\n$stackTrace');
+    }
+  }
+
+  Future<void> _markRepliesRead(_MailboxSnapshot snapshot) async {
+    if (_markingRepliesRead || _repliesRead || !snapshot.hasUnreadReplies) {
+      return;
+    }
+    _markingRepliesRead = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final encoded = prefs.getString(_mailboxReadRepliesPrefsKey);
+      final decoded = encoded == null
+          ? <String, dynamic>{}
+          : jsonDecode(encoded);
+      if (decoded is! Map) {
+        throw const FormatException('Les accusés de lecture sont invalides.');
+      }
+      final readReplies = Map<String, dynamic>.from(decoded);
+      for (final testimony in snapshot.testimonies) {
+        if (testimony['isUnread'] == true) {
+          readReplies[testimony['token'] as String] =
+              testimony['updatedAt'] as String;
+        }
+      }
+      final stored = await prefs.setString(
+        _mailboxReadRepliesPrefsKey,
+        jsonEncode(readReplies),
+      );
+      if (!stored) throw StateError('Impossible d’enregistrer la lecture.');
+      if (mounted) setState(() => _repliesRead = true);
+    } catch (error, stackTrace) {
+      debugPrint(
+        'Impossible de marquer le courrier comme lu : $error\n$stackTrace',
+      );
+      if (mounted) {
+        setState(
+          () => _readError = 'Impossible d’enregistrer la lecture du courrier.',
+        );
+      }
+    } finally {
+      _markingRepliesRead = false;
+    }
+  }
+
+  String _registrationLabel(String status) => switch (status) {
+    'pending' => 'Inscription en attente d’approbation',
+    'confirmed' => 'Inscription approuvée',
+    'rejected' => 'Inscription refusée',
+    'cancelled' => 'Demande d’inscription annulée',
+    _ => 'Statut de l’inscription indisponible',
+  };
+
+  String _trainingLabel(String status) => switch (status) {
+    'in_progress' => 'Formation en cours',
+    'passed' => 'Formation validée',
+    'failed' => 'Formation non validée',
+    _ => 'Résultat de formation indisponible',
+  };
+
+  Widget _sectionTitle(String title) => Padding(
+    padding: const EdgeInsets.fromLTRB(2, 20, 2, 10),
+    child: Text(
+      title,
+      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+    ),
+  );
+
+  Widget _buildContent(_MailboxSnapshot snapshot) {
+    if (!_repliesRead && !_markingRepliesRead && snapshot.hasUnreadReplies) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_markRepliesRead(snapshot));
+      });
+    }
+    if (snapshot.testimonies.isEmpty && snapshot.formations.isEmpty) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(28),
+        children: const [
+          SizedBox(height: 110),
+          Icon(Icons.mark_email_read_outlined, size: 52, color: egcGold),
+          SizedBox(height: 16),
+          Text(
+            'Votre courrier et le suivi de vos formations apparaîtront ici.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 15, height: 1.45),
+          ),
+        ],
+      );
+    }
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      children: [
+        if (snapshot.testimonies.isNotEmpty) ...[
+          _sectionTitle('Réponses de l’administration'),
+          for (final testimony in snapshot.testimonies)
+            Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      testimony['title'] as String,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      (testimony['reply'] as String).isEmpty
+                          ? 'Votre témoignage a été reçu. Aucune réponse pour le moment.'
+                          : testimony['reply'] as String,
+                    ),
+                    if (!_repliesRead && testimony['isUnread'] == true)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 8),
+                        child: Text(
+                          'Nouveau',
+                          style: TextStyle(
+                            color: egcBlue,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+        if (snapshot.formations.isNotEmpty) ...[
+          _sectionTitle('Suivi de vos formations'),
+          for (final formation in snapshot.formations)
+            Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                leading: const Icon(Icons.school_outlined, color: egcBlue),
+                title: Text(
+                  formation['activity'] as String,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 7),
+                  child: Text(
+                    '${_registrationLabel(formation['registrationStatus'] as String)}'
+                    '${formation['registrationStatus'] == 'confirmed' ? '\n${_trainingLabel(formation['trainingStatus'] as String)}' : ''}',
+                  ),
+                ),
+                isThreeLine: formation['registrationStatus'] == 'confirmed',
+              ),
+            ),
+        ],
+        if (_readError.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_readError, style: const TextStyle(color: Colors.red)),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Mon courrier')),
+    body: FutureBuilder<_MailboxSnapshot>(
+      future: _snapshot,
+      builder: (context, result) {
+        if (result.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (result.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Impossible de charger votre courrier et le suivi des formations.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  TextButton(
+                    onPressed: () =>
+                        setState(() => _snapshot = _loadMailboxSnapshot()),
+                    child: const Text('Réessayer'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+        return RefreshIndicator(
+          onRefresh: _refresh,
+          child: _buildContent(result.data!),
+        );
+      },
+    ),
+  );
 }
 
 class FormationsScreen extends StatefulWidget {
@@ -10296,6 +10757,7 @@ class _TestimoniesScreenState extends State<TestimoniesScreen> {
     });
     try {
       final submittedAudioPath = audioPath;
+      final mailboxToken = _createFormationStatusToken();
       final request =
           http.MultipartRequest('POST', Uri.parse('$apiUrl/api/testimonies'))
             ..fields.addAll({
@@ -10304,6 +10766,7 @@ class _TestimoniesScreenState extends State<TestimoniesScreen> {
               'message': message.text.trim(),
               'anonymous': '$anonymous',
               'consent': 'true',
+              'mailboxToken': mailboxToken,
             });
       if (submittedAudioPath != null) {
         request.files.add(
@@ -10324,14 +10787,25 @@ class _TestimoniesScreenState extends State<TestimoniesScreen> {
               : 'Envoi impossible.',
         );
       }
+      var mailboxTokenSaved = true;
+      try {
+        await _saveTestimonyMailboxToken(mailboxToken);
+      } catch (error, stackTrace) {
+        mailboxTokenSaved = false;
+        debugPrint(
+          'Témoignage envoyé, mais impossible d’enregistrer le jeton du courrier : '
+          '$error\n$stackTrace',
+        );
+      }
       setState(() {
         title.clear();
         name.clear();
         message.clear();
         consent = false;
         audioPath = null;
-        feedback =
-            'Merci. Votre témoignage est réservé à l’équipe d’administration.';
+        feedback = mailboxTokenSaved
+            ? 'Merci. Votre témoignage est réservé à l’équipe d’administration.'
+            : 'Votre témoignage a bien été envoyé, mais l’accès à votre courrier n’a pas pu être enregistré sur cet appareil.';
       });
       if (submittedAudioPath != null &&
           await File(submittedAudioPath).exists()) {

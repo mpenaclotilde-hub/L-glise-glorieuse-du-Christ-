@@ -137,6 +137,9 @@ export function openDatabase(databasePath) {
       consent INTEGER NOT NULL DEFAULT 0 CHECK (consent IN (0, 1)),
       anonymous INTEGER NOT NULL DEFAULT 0 CHECK (anonymous IN (0, 1)),
       audio_filename TEXT NOT NULL DEFAULT '',
+      mailbox_token_hash TEXT NOT NULL DEFAULT '',
+      admin_reply TEXT NOT NULL DEFAULT '',
+      admin_reply_at TEXT NOT NULL DEFAULT '',
       published INTEGER NOT NULL DEFAULT 0 CHECK (published IN (0, 1)),
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -291,7 +294,18 @@ export function openDatabase(databasePath) {
   if (!testimonyColumns.has("audio_filename")) {
     db.exec("ALTER TABLE testimonies ADD COLUMN audio_filename TEXT NOT NULL DEFAULT ''");
   }
-  db.exec("CREATE INDEX IF NOT EXISTS testimonies_published_id ON testimonies(published, id DESC)");
+  for (const column of ["mailbox_token_hash", "admin_reply", "admin_reply_at"]) {
+    if (!testimonyColumns.has(column)) {
+      db.exec(`ALTER TABLE testimonies ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
+    }
+  }
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS testimonies_published_id
+      ON testimonies(published, id DESC);
+    CREATE INDEX IF NOT EXISTS testimonies_mailbox_token_hash
+      ON testimonies(mailbox_token_hash)
+      WHERE mailbox_token_hash <> '';
+  `);
 
   db.exec(`
     CREATE INDEX IF NOT EXISTS registrations_church_status_id

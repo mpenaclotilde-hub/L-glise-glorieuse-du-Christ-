@@ -538,11 +538,13 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   assert.equal(invalidAudioSubmission.status, 400);
 
   const anonymousAudioForm = new FormData();
+  const mailboxToken = "a".repeat(43);
   anonymousAudioForm.append("name", "Sœur Aline");
   anonymousAudioForm.append("title", "Ma guérison");
   anonymousAudioForm.append("message", "");
   anonymousAudioForm.append("consent", "true");
   anonymousAudioForm.append("anonymous", "true");
+  anonymousAudioForm.append("mailboxToken", mailboxToken);
   anonymousAudioForm.append(
     "audio",
     new Blob([Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x01])], { type: "audio/webm" }),
@@ -555,6 +557,11 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   assert.equal(anonymousAudioSubmission.status, 201);
   const anonymousAudioData = await anonymousAudioSubmission.json();
   assert.equal(anonymousAudioData.status, "pending");
+  const testimonyTokenHash = db.prepare(
+    "SELECT mailbox_token_hash FROM testimonies WHERE id = ?",
+  ).get(anonymousAudioData.id).mailbox_token_hash;
+  assert.match(testimonyTokenHash, /^[a-f0-9]{64}$/);
+  assert.notEqual(testimonyTokenHash, mailboxToken);
 
   assert.equal((await request("/api/testimonies")).status, 404);
   const unauthorizedPrivateAudio = await request(
@@ -586,6 +593,37 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   assert.equal(privateTestimony.name, "Sœur Aline");
   assert.equal(privateTestimony.anonymous, true);
   assert.equal(privateTestimony.hasAudio, true);
+  assert.equal(privateTestimony.hasMailbox, true);
+
+  const unauthenticatedReply = await jsonRequest(
+    `/api/admin/testimonies/${anonymousAudioData.id}/reply`,
+    "POST",
+    { reply: "Merci pour votre témoignage." },
+  );
+  assert.equal(unauthenticatedReply.status, 401);
+  const adminReply = await jsonRequest(
+    `/api/admin/testimonies/${anonymousAudioData.id}/reply`,
+    "POST",
+    { reply: "Merci pour votre témoignage. Que Dieu vous bénisse." },
+    adminHeaders,
+  );
+  assert.equal(adminReply.status, 200);
+  const adminReplyData = await adminReply.json();
+  assert.equal(adminReplyData.adminReply, "Merci pour votre témoignage. Que Dieu vous bénisse.");
+  assert.ok(adminReplyData.adminReplyAt);
+  const mailbox = await jsonRequest("/api/mailbox", "POST", {
+    testimonyTokens: [mailboxToken],
+    formationTokens: [],
+  });
+  assert.equal(mailbox.status, 200);
+  const mailboxData = await mailbox.json();
+  assert.equal(mailboxData.testimonies[0].reply, adminReplyData.adminReply);
+  assert.equal(mailboxData.testimonies[0].title, "Ma guérison");
+
+  const invalidMailbox = await jsonRequest("/api/mailbox", "POST", {
+    testimonyTokens: ["invalid"],
+  });
+  assert.equal(invalidMailbox.status, 400);
 
   const publishAudioTestimony = await jsonRequest(
     `/api/admin/testimonies/${anonymousAudioData.id}`,
@@ -618,6 +656,14 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     consent: true,
   });
   assert.equal(legacyTextSubmission.status, 201);
+  const legacyTestimony = await legacyTextSubmission.json();
+  const replyWithoutMailbox = await jsonRequest(
+    `/api/admin/testimonies/${legacyTestimony.id}/reply`,
+    "POST",
+    { reply: "Merci pour votre témoignage." },
+    adminHeaders,
+  );
+  assert.equal(replyWithoutMailbox.status, 409);
 
   for (const telephone of ["06ABC123456", "1234567890123"]) {
     const invalidPhone = await jsonRequest("/api/inscription", "POST", {
@@ -689,6 +735,14 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     },
   );
   assert.equal(typeof pendingFormationData.updatedAt, "string");
+  const formationMailbox = await jsonRequest("/api/mailbox", "POST", {
+    formationTokens: [formationStatusToken],
+  });
+  assert.equal(formationMailbox.status, 200);
+  const formationMailboxData = await formationMailbox.json();
+  assert.equal(formationMailboxData.formations[0].activity, "Formation biblique");
+  assert.equal(formationMailboxData.formations[0].registrationStatus, "pending");
+  assert.equal(formationMailboxData.formations[0].trainingStatus, "in_progress");
 
   const cancelledFormationToken = Buffer.alloc(32, 8).toString("base64url");
   const cancelledFormation = await jsonRequest("/api/formations", "POST", {
@@ -1541,13 +1595,18 @@ test("existing registration, announcement, and testimony fields are migrated", a
     assert.equal(announcement.orateur_image, "");
     assert.equal(announcement.show_in_carousel, 1);
     const testimony = db.prepare(
-      "SELECT name, title, anonymous, audio_filename FROM testimonies WHERE id = 1",
+      `SELECT name, title, anonymous, audio_filename, mailbox_token_hash,
+              admin_reply, admin_reply_at
+       FROM testimonies WHERE id = 1`,
     ).get();
     assert.deepEqual({ ...testimony }, {
       name: "Jean",
       title: "Témoignage existant",
       anonymous: 0,
       audio_filename: "",
+      mailbox_token_hash: "",
+      admin_reply: "",
+      admin_reply_at: "",
     });
   } finally {
     db.close();

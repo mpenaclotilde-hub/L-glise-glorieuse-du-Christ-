@@ -1002,6 +1002,25 @@ void main() {
     expect(find.text('Votre compte est connecté.'), findsOneWidget);
     expect(find.byKey(const ValueKey('profile-logout')), findsOneWidget);
     expect(find.byKey(const ValueKey('profile-login-submit')), findsNothing);
+    expect(find.text('Mon courrier'), findsOneWidget);
+  });
+
+  testWidgets('Mailbox shows an empty state without saved tracking tokens', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+
+    await tester.pumpWidget(const MaterialApp(home: MailboxScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mon courrier'), findsOneWidget);
+    expect(
+      find.text(
+        'Votre courrier et le suivi de vos formations apparaîtront ici.',
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(
