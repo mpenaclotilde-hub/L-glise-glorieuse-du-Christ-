@@ -62,6 +62,7 @@ const _memberProfilePrefsKey = 'egc_member_profile';
 const _memberStatusPrefsKey = 'egc_member_status';
 const _memberIdPrefsKey = 'egc_member_id';
 const _appSettingsPrefsKey = 'egc_app_settings_v1';
+const _formationStatusPrefsKey = 'egc_formation_status_tokens_v1';
 const _appTextScaleFactor = 0.85;
 String _memberWelcomeSeenPrefsKey(int memberId) =>
     'egc_member_approval_welcome_seen_$memberId';
@@ -398,6 +399,17 @@ ThemeData _buildEgcTheme(Brightness brightness, EgcAppSettings settings) {
   );
 }
 
+const _featureColorSwatches = [
+  Color(0xFF173B70),
+  Color(0xFF245BFF),
+  Color(0xFF087F5B),
+  Color(0xFF8A4F24),
+  Color(0xFF8B3A62),
+  Color(0xFF40536D),
+  Color(0xFF0B7890),
+  Color(0xFF5C4AA1),
+];
+
 class _EgcThemePalette {
   const _EgcThemePalette({
     required this.name,
@@ -414,7 +426,7 @@ class _EgcThemePalette {
   final Color statisticsBackground;
 }
 
-const _egcThemePalettes = [
+const egcThemePalettes = [
   _EgcThemePalette(
     name: 'Classique EGC',
     primary: Color(0xFF173B70),
@@ -445,24 +457,7 @@ const _egcThemePalettes = [
   ),
 ];
 
-const _featureColorSwatches = [
-  Color(0xFF173B70),
-  Color(0xFF245BFF),
-  Color(0xFF087F5B),
-  Color(0xFF8A4F24),
-  Color(0xFF8B3A62),
-  Color(0xFF40536D),
-  Color(0xFF0B7890),
-  Color(0xFF5C4AA1),
-];
-
-const _defaultHomeBlockOrder = [
-  'features-first',
-  'statistics',
-  'features-second',
-];
-const _defaultStatisticOrder = ['reading-plan', 'app-shares', 'bible-reading'];
-const _homeCarouselColorSwatches = [
+const homeCarouselColorSwatches = [
   Color(0xFF173B70),
   Color(0xFF102A50),
   Color(0xFF245BFF),
@@ -488,6 +483,13 @@ const _homeCarouselColorSwatches = [
   Color(0xFF1F2937),
   Color(0xFF000000),
 ];
+
+const _defaultHomeBlockOrder = [
+  'features-first',
+  'statistics',
+  'features-second',
+];
+const _defaultStatisticOrder = ['reading-plan', 'app-shares', 'bible-reading'];
 
 class EgcAppSettings extends ChangeNotifier {
   EgcAppSettings()
@@ -540,28 +542,6 @@ class EgcAppSettings extends ChangeNotifier {
       if (decoded is! Map<String, dynamic>) {
         throw const FormatException('Préférences d’application invalides.');
       }
-      primaryColor = _readColor(decoded['primary'], primaryColor);
-      secondaryColor = _readColor(decoded['secondary'], secondaryColor);
-      pageBackgroundColor = _readColor(
-        decoded['pageBackground'],
-        pageBackgroundColor,
-      );
-      interfaceSurfaceColor = _readColor(
-        decoded['interfaceSurface'],
-        interfaceSurfaceColor,
-      );
-      interfaceTextColor = _readColor(
-        decoded['interfaceText'],
-        interfaceTextColor,
-      );
-      statisticsBackgroundColor = _readColor(
-        decoded['statisticsBackground'],
-        statisticsBackgroundColor,
-      );
-      homeCarouselColor = _readColor(
-        decoded['homeCarouselColor'],
-        homeCarouselColor,
-      );
       textScale = _readScale(decoded['textScale'], textScale, 0.7, 1.4);
       sectionScale = _readScale(
         decoded['sectionScale'],
@@ -575,39 +555,6 @@ class EgcAppSettings extends ChangeNotifier {
         0.75,
         1.4,
       );
-      carouselTextAnimationEnabled =
-          decoded['carouselTextAnimationEnabled'] is bool
-          ? decoded['carouselTextAnimationEnabled'] as bool
-          : carouselTextAnimationEnabled;
-      carouselTextAnimationSpeed = _readScale(
-        decoded['carouselTextAnimationSpeed'],
-        carouselTextAnimationSpeed,
-        0.5,
-        1.75,
-      );
-      final featureIds = _featureOrder.toSet();
-      final savedOrder = decoded['featureOrder'];
-      if (savedOrder is List) {
-        final ordered = savedOrder
-            .whereType<String>()
-            .where(featureIds.contains)
-            .toSet()
-            .toList();
-        _featureOrder = [
-          ...ordered,
-          ..._featureOrder.where((key) => !ordered.contains(key)),
-        ];
-      }
-      _homeBlockOrder = _restoreOrder(
-        decoded['homeBlockOrder'],
-        _defaultHomeBlockOrder,
-      );
-      _statisticOrder = _restoreOrder(
-        decoded['statisticOrder'],
-        _defaultStatisticOrder,
-      );
-      _restoreFeatureImages(decoded['featureImages']);
-      _restoreFeatureColors(decoded['featureColors']);
       notifyListeners();
     } on FormatException catch (error, stackTrace) {
       debugPrint(
@@ -615,44 +562,6 @@ class EgcAppSettings extends ChangeNotifier {
       );
     }
   }
-
-  List<String> _restoreOrder(Object? raw, List<String> defaults) {
-    if (raw is! List) return List.of(defaults);
-    final validIds = defaults.toSet();
-    final ordered = raw
-        .whereType<String>()
-        .where(validIds.contains)
-        .toSet()
-        .toList();
-    return [...ordered, ...defaults.where((id) => !ordered.contains(id))];
-  }
-
-  void _restoreFeatureImages(Object? raw) {
-    if (raw is! Map) return;
-    final validIds = _featureOrder.toSet();
-    for (final entry in raw.entries) {
-      if (entry.key is String &&
-          validIds.contains(entry.key) &&
-          entry.value is bool) {
-        _featureImages[entry.key as String] = entry.value as bool;
-      }
-    }
-  }
-
-  void _restoreFeatureColors(Object? raw) {
-    if (raw is! Map) return;
-    final validIds = _featureOrder.toSet();
-    for (final entry in raw.entries) {
-      if (entry.key is String &&
-          validIds.contains(entry.key) &&
-          entry.value is int) {
-        _featureColors[entry.key as String] = entry.value as int;
-      }
-    }
-  }
-
-  Color _readColor(Object? value, Color fallback) =>
-      value is int ? Color(value) : fallback;
 
   double _readScale(Object? value, double fallback, double min, double max) =>
       value is num ? value.toDouble().clamp(min, max).toDouble() : fallback;
@@ -664,29 +573,24 @@ class EgcAppSettings extends ChangeNotifier {
     final saved = await prefs.setString(
       _appSettingsPrefsKey,
       jsonEncode({
-        'primary': primaryColor.toARGB32(),
-        'secondary': secondaryColor.toARGB32(),
-        'pageBackground': pageBackgroundColor.toARGB32(),
-        'interfaceSurface': interfaceSurfaceColor.toARGB32(),
-        'interfaceText': interfaceTextColor.toARGB32(),
-        'statisticsBackground': statisticsBackgroundColor.toARGB32(),
-        'homeCarouselColor': homeCarouselColor.toARGB32(),
         'textScale': textScale,
         'sectionScale': sectionScale,
         'statisticsScale': statisticsScale,
-        'carouselTextAnimationEnabled': carouselTextAnimationEnabled,
-        'carouselTextAnimationSpeed': carouselTextAnimationSpeed,
-        'featureOrder': _featureOrder,
-        'homeBlockOrder': _homeBlockOrder,
-        'statisticOrder': _statisticOrder,
-        'featureImages': _featureImages,
-        'featureColors': _featureColors,
       }),
     );
     if (!saved) {
       throw StateError('Impossible d’enregistrer les paramètres.');
     }
   }
+
+  Future<void> setTextScale(double value) =>
+      _change(() => textScale = value.clamp(0.7, 1.4).toDouble());
+
+  Future<void> setSectionScale(double value) =>
+      _change(() => sectionScale = value.clamp(0.75, 1.4).toDouble());
+
+  Future<void> setStatisticsScale(double value) =>
+      _change(() => statisticsScale = value.clamp(0.75, 1.4).toDouble());
 
   Future<void> _applyPalette(_EgcThemePalette palette) => _change(() {
     primaryColor = palette.primary;
@@ -717,15 +621,6 @@ class EgcAppSettings extends ChangeNotifier {
 
   Future<void> setHomeCarouselColor(Color color) =>
       _change(() => homeCarouselColor = color);
-
-  Future<void> setTextScale(double value) =>
-      _change(() => textScale = value.clamp(0.7, 1.4).toDouble());
-
-  Future<void> setSectionScale(double value) =>
-      _change(() => sectionScale = value.clamp(0.75, 1.4).toDouble());
-
-  Future<void> setStatisticsScale(double value) =>
-      _change(() => statisticsScale = value.clamp(0.75, 1.4).toDouble());
 
   Future<void> setCarouselTextAnimation(bool enabled) =>
       _change(() => carouselTextAnimationEnabled = enabled);
@@ -1465,9 +1360,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final labels = _memberSessionRejected
-        ? const ['Bible', 'Visiteurs', 'Mon Profil', 'Se déconnecter']
+        ? const ['Bible', 'Visiteurs', 'Mon Profil']
         : _memberSessionActive
-        ? const ['Accueil', 'Bible', 'Dons', 'Mon Profil', 'Se déconnecter']
+        ? const ['Accueil', 'Bible', 'Dons', 'Mon Profil']
         : const ['Accueil', 'Bible', 'Visiteurs'];
     final stackChildren = _memberSessionRejected
         ? <Widget>[
@@ -1529,30 +1424,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                           for (final item in labels.indexed)
                             Expanded(
                               child: InkWell(
-                                onTap: () {
-                                  if (item.$2 == 'Se déconnecter') {
-                                    unawaited(_logout());
-                                  } else {
-                                    selectTab(item.$1);
-                                  }
-                                },
-                                key: ValueKey(
-                                  item.$2 == 'Se déconnecter'
-                                      ? 'shell-tab-logout'
-                                      : 'shell-tab-${item.$1}',
-                                ),
+                                onTap: () => selectTab(item.$1),
+                                key: ValueKey('shell-tab-${item.$1}'),
                                 child: Semantics(
                                   button: true,
-                                  label: item.$2 == 'Se déconnecter'
-                                      ? 'Se déconnecter'
-                                      : item.$2,
+                                  label: item.$2,
                                   child: SizedBox(
                                     height: 58,
                                     child: Stack(
                                       alignment: Alignment.center,
                                       children: [
-                                        if (item.$2 != 'Se déconnecter' &&
-                                            index == item.$1)
+                                        if (index == item.$1)
                                           const Positioned(
                                             top: 0,
                                             child: SizedBox(
@@ -1569,9 +1451,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                             item.$2,
                                             textAlign: TextAlign.center,
                                             style: TextStyle(
-                                              color: item.$2 == 'Se déconnecter'
-                                                  ? const Color(0xFF9B3D35)
-                                                  : index == item.$1
+                                              color: index == item.$1
                                                   ? const Color(0xFFC9A84C)
                                                   : const Color(0xFF6E6E73),
                                               fontSize: 12.5,
@@ -7056,7 +6936,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final color in _homeCarouselColorSwatches)
+                      for (final color in homeCarouselColorSwatches)
                         InkWell(
                           key: ValueKey(
                             'settings-color-swatch-${color.toARGB32()}',
@@ -7160,7 +7040,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     if (selected != null) await _save(() => onSelected(selected));
   }
 
-  Future<void> _confirmReset() async {
+  Future<void> confirmReset() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -7221,7 +7101,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     ),
   );
 
-  Widget _colorControl(
+  Widget colorControl(
     String label,
     Color color,
     Future<void> Function(Color color) onSelected, {
@@ -7251,7 +7131,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     ),
   );
 
-  Widget _paletteChoice(_EgcThemePalette palette) {
+  Widget paletteChoice(_EgcThemePalette palette) {
     final selected =
         _settings.primaryColor == palette.primary &&
         _settings.secondaryColor == palette.secondary &&
@@ -7363,7 +7243,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         .toList();
   }
 
-  Widget _featureOrderControls() {
+  Widget featureOrderControls() {
     final features = _orderedFeatures;
     return ReorderableListView.builder(
       key: const ValueKey('settings-feature-order-list'),
@@ -7414,7 +7294,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     );
   }
 
-  Widget _homeLayoutControls() {
+  Widget homeLayoutControls() {
     const labels = {
       'features-first': 'Rubriques — premier groupe',
       'statistics': 'Statistiques',
@@ -7449,7 +7329,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     );
   }
 
-  Widget _statisticOrderControls() {
+  Widget statisticOrderControls() {
     const labels = {
       'reading-plan': 'Plan de lecture',
       'app-shares': 'Partage de l’application',
@@ -7490,58 +7370,6 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     body: ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: [
-        _group('Thème et couleurs', [
-          const Text(
-            'Choisis une palette ou règle les couleurs principales de '
-            'l’interface.',
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final palette in _egcThemePalettes) _paletteChoice(palette),
-            ],
-          ),
-          const SizedBox(height: 8),
-          _colorControl(
-            'Couleur primaire',
-            _settings.primaryColor,
-            _settings.setPrimaryColor,
-          ),
-          _colorControl(
-            'Couleur secondaire',
-            _settings.secondaryColor,
-            _settings.setSecondaryColor,
-          ),
-          _colorControl(
-            'Fond général de l’application',
-            _settings.pageBackgroundColor,
-            _settings.setPageBackgroundColor,
-          ),
-          _colorControl(
-            'Fond des cartes et surfaces',
-            _settings.interfaceSurfaceColor,
-            _settings.setInterfaceSurfaceColor,
-          ),
-          _colorControl(
-            'Couleur des textes',
-            _settings.interfaceTextColor,
-            _settings.setInterfaceTextColor,
-          ),
-          _colorControl(
-            'Fond des informations et statistiques',
-            _settings.statisticsBackgroundColor,
-            _settings.setStatisticsBackgroundColor,
-          ),
-          _colorControl(
-            'Carrousel principal (hors annonces)',
-            _settings.homeCarouselColor,
-            _settings.setHomeCarouselColor,
-            key: const ValueKey('settings-home-carousel-color'),
-          ),
-        ]),
-        const SizedBox(height: 12),
         _group('Taille des éléments', [
           _AppSettingsSlider(
             key: const ValueKey('settings-text-scale'),
@@ -7571,60 +7399,6 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             onChangeEnd: _settings.setStatisticsScale,
           ),
         ]),
-        const SizedBox(height: 12),
-        _group('Carrousel', [
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Animer les textes'),
-            value: _settings.carouselTextAnimationEnabled,
-            onChanged: (value) =>
-                _save(() => _settings.setCarouselTextAnimation(value)),
-          ),
-          if (_settings.carouselTextAnimationEnabled)
-            _AppSettingsSlider(
-              key: const ValueKey('settings-carousel-speed'),
-              title: 'Vitesse de l’animation',
-              value: _settings.carouselTextAnimationSpeed,
-              min: 0.5,
-              max: 1.75,
-              divisions: 5,
-              onChangeEnd: _settings.setCarouselTextAnimationSpeed,
-              percentage: false,
-            ),
-        ]),
-        const SizedBox(height: 12),
-        _group('Disposition des rubriques', [
-          const Text('Fais glisser la poignée pour changer leur ordre.'),
-          const SizedBox(height: 8),
-          _featureOrderControls(),
-        ]),
-        const SizedBox(height: 12),
-        _group('Disposition du menu principal', [
-          const Text(
-            'Déplace les groupes de rubriques et les statistiques pour '
-            'choisir leur position sur l’accueil.',
-          ),
-          const SizedBox(height: 8),
-          _homeLayoutControls(),
-          const SizedBox(height: 8),
-          const Text('Choisis aussi l’ordre des cartes statistiques.'),
-          const SizedBox(height: 8),
-          _statisticOrderControls(),
-        ]),
-        const SizedBox(height: 12),
-        _group('Réinitialisation', [
-          const Text(
-            'Tu peux rétablir à tout moment les couleurs, tailles, animations '
-            'et la disposition initiales.',
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            key: const ValueKey('settings-reset-defaults'),
-            onPressed: _confirmReset,
-            icon: const Icon(Icons.restart_alt),
-            label: const Text('Rétablir les réglages par défaut'),
-          ),
-        ]),
       ],
     ),
   );
@@ -7638,7 +7412,6 @@ class _AppSettingsSlider extends StatefulWidget {
     required this.max,
     required this.divisions,
     required this.onChangeEnd,
-    this.percentage = true,
     super.key,
   });
 
@@ -7647,7 +7420,6 @@ class _AppSettingsSlider extends StatefulWidget {
   final double min;
   final double max;
   final int divisions;
-  final bool percentage;
   final Future<void> Function(double value) onChangeEnd;
 
   @override
@@ -7671,9 +7443,7 @@ class _AppSettingsSliderState extends State<_AppSettingsSlider> {
         children: [
           Expanded(child: Text(widget.title)),
           Text(
-            widget.percentage
-                ? '${(_value * 100).round()} %'
-                : '${_value.toStringAsFixed(2)}×',
+            '${(_value * 100).round()} %',
             style: TextStyle(color: Theme.of(context).colorScheme.primary),
           ),
         ],
@@ -7693,12 +7463,17 @@ class _AppSettingsSliderState extends State<_AppSettingsSlider> {
 Future<dynamic> _apiRequest(
   String path, {
   Object? body,
+  String? method,
   Map<String, String>? headers,
 }) async {
   final uri = Uri.parse('$apiUrl$path');
   late final http.Response response;
   try {
-    response = body == null
+    response = method == 'DELETE'
+        ? await http
+              .delete(uri, headers: headers)
+              .timeout(const Duration(seconds: 12))
+        : body == null
         ? await http
               .get(uri, headers: headers)
               .timeout(const Duration(seconds: 12))
@@ -7817,6 +7592,85 @@ Widget _textField(
   ),
 );
 
+class _FormationStatusEntry {
+  const _FormationStatusEntry({
+    required this.formation,
+    required this.token,
+    this.activity,
+    this.registrationStatus,
+    this.trainingStatus,
+    this.error,
+  });
+
+  final String formation;
+  final String token;
+  final String? activity;
+  final String? registrationStatus;
+  final String? trainingStatus;
+  final String? error;
+
+  String get registrationStatusLabel => switch (registrationStatus) {
+    'pending' => 'Inscription en attente d’approbation',
+    'confirmed' => 'Inscription approuvée',
+    'rejected' => 'Inscription refusée',
+    'cancelled' => 'Demande d’inscription annulée',
+    _ => 'Statut de l’inscription indisponible',
+  };
+
+  String? get trainingStatusLabel {
+    if (registrationStatus != 'confirmed') return null;
+    return switch (trainingStatus) {
+      'in_progress' => 'Formation en cours',
+      'passed' => 'Formation validée',
+      'failed' => 'Formation non validée',
+      _ => 'Résultat de formation indisponible',
+    };
+  }
+
+  _FormationStatusEntry withStatus({
+    required String activity,
+    required String registrationStatus,
+    required String trainingStatus,
+  }) => _FormationStatusEntry(
+    formation: formation,
+    token: token,
+    activity: activity,
+    registrationStatus: registrationStatus,
+    trainingStatus: trainingStatus,
+  );
+
+  _FormationStatusEntry withError(String error) =>
+      _FormationStatusEntry(formation: formation, token: token, error: error);
+}
+
+String _createFormationStatusToken() {
+  final random = Random.secure();
+  final bytes = List<int>.generate(32, (_) => random.nextInt(256));
+  return base64UrlEncode(bytes).replaceAll('=', '');
+}
+
+Future<void> _saveFormationStatusToken(String formation, String token) async {
+  final prefs = await SharedPreferences.getInstance();
+  final encoded = prefs.getString(_formationStatusPrefsKey);
+  final saved = encoded == null ? <dynamic>[] : jsonDecode(encoded);
+  if (saved is! List) {
+    throw const FormatException('Le suivi des formations est invalide.');
+  }
+  final entries = saved.where((item) {
+    if (item is! Map ||
+        item['formation'] is! String ||
+        item['token'] is! String) {
+      throw const FormatException('Une entrée de suivi est invalide.');
+    }
+    return item['token'] != token;
+  }).toList()..insert(0, {'formation': formation, 'token': token});
+  final stored = await prefs.setString(
+    _formationStatusPrefsKey,
+    jsonEncode(entries),
+  );
+  if (!stored) throw StateError('Impossible d’enregistrer le suivi.');
+}
+
 class FormationsScreen extends StatefulWidget {
   const FormationsScreen({super.key, this.initialFormation});
 
@@ -7835,11 +7689,16 @@ class _FormationsScreenState extends State<FormationsScreen> {
   ];
 
   late final Future<List<Map<String, dynamic>>> _publishedFormations;
+  List<_FormationStatusEntry> _formationStatuses = [];
+  bool _loadingFormationStatuses = false;
+  String _formationStatusError = '';
+  String? _cancellingFormationToken;
 
   @override
   void initState() {
     super.initState();
     _publishedFormations = _loadPublishedFormations();
+    unawaited(_refreshFormationStatuses());
     final initialFormation = widget.initialFormation;
     if (initialFormation != null && initialFormation.trim().isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -7870,12 +7729,255 @@ class _FormationsScreenState extends State<FormationsScreen> {
       builder: (context) => _FormationRegistrationSheet(formation: formation),
     );
     if (submitted == true && context.mounted) {
+      await _refreshFormationStatuses();
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Votre demande pour « $formation » a été envoyée.'),
         ),
       );
     }
+  }
+
+  Future<void> _refreshFormationStatuses() async {
+    if (_loadingFormationStatuses) return;
+    setState(() {
+      _loadingFormationStatuses = true;
+      _formationStatusError = '';
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final encoded = prefs.getString(_formationStatusPrefsKey);
+      if (encoded == null) {
+        if (mounted) setState(() => _formationStatuses = []);
+        return;
+      }
+
+      final decoded = jsonDecode(encoded);
+      if (decoded is! List) {
+        throw const FormatException('Le suivi des formations est invalide.');
+      }
+      final savedEntries = decoded.map((item) {
+        if (item is! Map ||
+            item['formation'] is! String ||
+            item['token'] is! String ||
+            !RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(item['token'] as String)) {
+          throw const FormatException('Une entrée de suivi est invalide.');
+        }
+        return _FormationStatusEntry(
+          formation: item['formation'] as String,
+          token: item['token'] as String,
+        );
+      }).toList();
+
+      final statuses = await Future.wait(
+        savedEntries.map((entry) async {
+          try {
+            final data = await _apiRequest(
+              '/api/formations/status',
+              headers: {'X-Formation-Status-Token': entry.token},
+            );
+            if (data is! Map ||
+                data['activity'] is! String ||
+                data['registrationStatus'] is! String ||
+                data['trainingStatus'] is! String) {
+              throw const FormatException('La réponse de suivi est invalide.');
+            }
+            return entry.withStatus(
+              activity: data['activity'] as String,
+              registrationStatus: data['registrationStatus'] as String,
+              trainingStatus: data['trainingStatus'] as String,
+            );
+          } catch (error, stackTrace) {
+            debugPrint(
+              'Impossible de charger le suivi de formation : $error\n$stackTrace',
+            );
+            return entry.withError(
+              error.toString().replaceFirst('Exception: ', ''),
+            );
+          }
+        }),
+      );
+      if (mounted) setState(() => _formationStatuses = statuses);
+    } catch (error, stackTrace) {
+      debugPrint(
+        'Impossible de restaurer le suivi de formation : $error\n$stackTrace',
+      );
+      if (mounted) {
+        setState(
+          () => _formationStatusError =
+              'Le suivi de vos formations est indisponible.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loadingFormationStatuses = false);
+    }
+  }
+
+  Future<void> _cancelFormationRequest(_FormationStatusEntry entry) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Annuler cette demande ?'),
+        content: const Text(
+          'Cette demande en attente sera annulée. Vous pourrez déposer une nouvelle demande plus tard.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Garder ma demande'),
+          ),
+          TextButton(
+            key: ValueKey('formation-status-cancel-confirm-${entry.token}'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Annuler la demande'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _cancellingFormationToken = entry.token);
+    try {
+      await _apiRequest(
+        '/api/formations/status',
+        method: 'DELETE',
+        headers: {'X-Formation-Status-Token': entry.token},
+      );
+      await _refreshFormationStatuses();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Votre demande a été annulée.')),
+      );
+    } catch (error, stackTrace) {
+      debugPrint(
+        'Impossible d’annuler la demande de formation : $error\n$stackTrace',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _cancellingFormationToken = null);
+    }
+  }
+
+  Widget _buildFormationStatuses(BuildContext context) {
+    if (_formationStatuses.isEmpty && _formationStatusError.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border.all(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Suivi de mes formations',
+                  style: TextStyle(
+                    color: colors.onSurface,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('formation-status-refresh'),
+                tooltip: 'Actualiser les statuts',
+                onPressed: _loadingFormationStatuses
+                    ? null
+                    : _refreshFormationStatuses,
+                icon: _loadingFormationStatuses
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh_rounded),
+              ),
+            ],
+          ),
+          if (_formationStatusError.isNotEmpty)
+            Text(
+              _formationStatusError,
+              style: const TextStyle(color: Color(0xFFB23B3B), fontSize: 12),
+            ),
+          for (final entry in _formationStatuses)
+            Container(
+              key: ValueKey('formation-status-${entry.token}'),
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerHighest.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    entry.activity ?? entry.formation,
+                    style: TextStyle(
+                      color: colors.onSurface,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    entry.error ?? entry.registrationStatusLabel,
+                    style: TextStyle(
+                      color: entry.error == null
+                          ? colors.primary
+                          : const Color(0xFFB23B3B),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (entry.error == null && entry.trainingStatusLabel != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text(
+                        entry.trainingStatusLabel!,
+                        style: TextStyle(
+                          color: colors.onSurfaceVariant,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                  if (entry.error == null &&
+                      entry.registrationStatus == 'pending')
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        key: ValueKey('formation-status-cancel-${entry.token}'),
+                        onPressed: _cancellingFormationToken == entry.token
+                            ? null
+                            : () => _cancelFormationRequest(entry),
+                        child: Text(
+                          _cancellingFormationToken == entry.token
+                              ? 'Annulation…'
+                              : 'Annuler ma demande',
+                          style: const TextStyle(color: Color(0xFFB23B3B)),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   Widget _publishedFormationCard(
@@ -8099,6 +8201,7 @@ class _FormationsScreenState extends State<FormationsScreen> {
             ),
           ),
           const SizedBox(height: 20),
+          _buildFormationStatuses(context),
           FutureBuilder<List<Map<String, dynamic>>>(
             future: _publishedFormations,
             builder: (context, snapshot) {
@@ -8339,8 +8442,10 @@ class _FormationRegistrationSheetState
       final formation = _isOther
           ? _otherFormation.text.trim()
           : widget.formation;
-      await _apiRequest(
+      final statusToken = _createFormationStatusToken();
+      final data = await _apiRequest(
         '/api/formations',
+        headers: {'X-Formation-Status-Token': statusToken},
         body: {
           'formation': formation,
           'nom': _name.text.trim(),
@@ -8352,6 +8457,12 @@ class _FormationRegistrationSheetState
           'arrondissement': _district.text.trim(),
         },
       );
+      if (data is! Map ||
+          data['success'] != true ||
+          data['registration'] is! Map) {
+        throw const FormatException('La réponse d’inscription est invalide.');
+      }
+      await _saveFormationStatusToken(formation, statusToken);
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
       if (mounted) {

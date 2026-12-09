@@ -42,6 +42,8 @@ export function openDatabase(databasePath) {
       church_role TEXT NOT NULL DEFAULT '',
       training_status TEXT NOT NULL DEFAULT ''
         CHECK (training_status IN ('', 'in_progress', 'passed', 'failed')),
+      formation_status_token_hash TEXT NOT NULL DEFAULT '',
+      cancelled_at TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       UNIQUE (activity_key, normalized_phone)
@@ -254,6 +256,17 @@ export function openDatabase(databasePath) {
       CHECK (training_status IN ('', 'in_progress', 'passed', 'failed'))
     `);
   }
+  if (!registrationColumns.has("formation_status_token_hash")) {
+    db.exec(`
+      ALTER TABLE registrations
+      ADD COLUMN formation_status_token_hash TEXT NOT NULL DEFAULT ''
+    `);
+  }
+  if (!registrationColumns.has("cancelled_at")) {
+    db.exec(`
+      ALTER TABLE registrations ADD COLUMN cancelled_at TEXT NOT NULL DEFAULT ''
+    `);
+  }
   if (!registrationColumns.has("password_hash")) {
     db.exec("ALTER TABLE registrations ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''");
   }
@@ -287,6 +300,9 @@ export function openDatabase(databasePath) {
       ON registrations(church_role, id DESC);
     CREATE INDEX IF NOT EXISTS registrations_training_status_id
       ON registrations(training_status, id DESC);
+    CREATE INDEX IF NOT EXISTS registrations_formation_status_token_hash
+      ON registrations(formation_status_token_hash)
+      WHERE formation_status_token_hash <> '';
     CREATE INDEX IF NOT EXISTS registrations_status_church_status_role_id
       ON registrations(status, church_status, church_role, id DESC);
   `);

@@ -658,7 +658,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byKey(const ValueKey('shell-tab-logout')), findsOneWidget);
+    expect(find.byKey(const ValueKey('shell-tab-logout')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('shell-tab-3')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Votre compte est connecté.'), findsOneWidget);
@@ -832,7 +832,7 @@ void main() {
       expect(find.text('Rubriques'), findsOneWidget);
       expect(find.text('Dons'), findsOneWidget);
       expect(find.text('Mon Profil'), findsOneWidget);
-      expect(find.byKey(const ValueKey('shell-tab-logout')), findsOneWidget);
+      expect(find.byKey(const ValueKey('shell-tab-logout')), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -865,7 +865,7 @@ void main() {
     expect(find.text('Mon Profil'), findsOneWidget);
     expect(find.text('Dons'), findsNothing);
     expect(find.text('Rubriques'), findsNothing);
-    expect(find.byKey(const ValueKey('shell-tab-logout')), findsOneWidget);
+    expect(find.byKey(const ValueKey('shell-tab-logout')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('shell-tab-2')));
     await tester.pump(const Duration(milliseconds: 300));
@@ -1005,7 +1005,7 @@ void main() {
   });
 
   testWidgets(
-    'App theme applies saved interface background, surface and text colors',
+    'App ignores legacy color preferences but keeps the text size preference',
     (WidgetTester tester) async {
       const pageBackground = Color(0xFFEAF1FF);
       const surface = Color(0xFFF3F7FF);
@@ -1026,151 +1026,56 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       final theme = Theme.of(tester.element(find.byType(HomeShell)));
-      expect(theme.scaffoldBackgroundColor, pageBackground);
-      expect(theme.colorScheme.surface, surface);
-      expect(theme.textTheme.bodyMedium?.color, text);
+      expect(theme.scaffoldBackgroundColor, const Color(0xFFF5F7FB));
+      expect(theme.colorScheme.surface, Colors.white);
+      expect(theme.textTheme.bodyMedium?.color, const Color(0xFF17243B));
       expect(tester.takeException(), isNull);
     },
   );
 
-  testWidgets(
-    'App settings choose carousel colors visually and save menu order',
-    (WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues({});
-      final settings = EgcAppSettings();
-      const selectedColor = Color(0xFFDC2626);
+  testWidgets('App settings expose only text and element size controls', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'egc_app_settings_v1': jsonEncode({
+        'homeCarouselColor': const Color(0xFFDC2626).toARGB32(),
+        'featureImages': {'bible': false},
+        'featureOrder': ['statistics'],
+        'textScale': 1.2,
+      }),
+    });
+    final settings = EgcAppSettings();
+    await settings.load();
 
-      await tester.pumpWidget(
-        MaterialApp(home: AppSettingsScreen(settings: settings)),
-      );
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('settings-home-carousel-color')),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('settings-home-carousel-color')),
-      );
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      MaterialApp(home: AppSettingsScreen(settings: settings)),
+    );
+    expect(find.byType(Slider), findsNWidgets(3));
+    expect(find.text('Taille des écrits'), findsOneWidget);
+    expect(find.text('Taille des rubriques'), findsOneWidget);
+    expect(find.text('Taille des cartes statistiques'), findsOneWidget);
+    expect(find.text('Thème et couleurs'), findsNothing);
+    expect(find.text('Carrousel'), findsNothing);
+    expect(find.text('Disposition des rubriques'), findsNothing);
+    expect(settings.textScale, 1.2);
+    expect(settings.showsFeatureImage('bible'), isTrue);
+    expect(
+      settings.featureOrder,
+      HomeScreen.features.map((feature) => feature.$3).toList(),
+    );
+    await settings.setSectionScale(1.2);
 
-      expect(find.text('Code hexadécimal'), findsNothing);
-      await tester.tap(
-        find.byKey(
-          ValueKey('settings-color-swatch-${selectedColor.toARGB32()}'),
-        ),
-      );
-      await tester.pump();
-      await tester.tap(find.text('Appliquer'));
-      await tester.pumpAndSettle();
-
-      expect(settings.homeCarouselColor, selectedColor);
-      final reorderedBlocks = [
-        'statistics',
-        'features-first',
-        'features-second',
-      ];
-      final reorderedStatistics = [
-        'bible-reading',
-        'app-shares',
-        'reading-plan',
-      ];
-      await settings.setHomeBlockOrder(reorderedBlocks);
-      await settings.setStatisticOrder(reorderedStatistics);
-      expect(settings.homeBlockOrder, reorderedBlocks);
-      expect(settings.statisticOrder, reorderedStatistics);
-
-      final prefs = await SharedPreferences.getInstance();
-      final storedSettings =
-          jsonDecode(prefs.getString('egc_app_settings_v1')!) as Map;
-      expect(storedSettings['homeCarouselColor'], selectedColor.toARGB32());
-      expect(storedSettings['homeBlockOrder'], reorderedBlocks);
-      expect(storedSettings['statisticOrder'], reorderedStatistics);
-      settings.dispose();
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets(
-    'App settings can be restored to defaults without account data loss',
-    (WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues({
-        'egc_member_session': 'saved-member-token',
-      });
-      final settings = EgcAppSettings();
-      await settings.setPrimaryColor(const Color(0xFF245BFF));
-      await settings.setSecondaryColor(const Color(0xFF38BDF8));
-      await settings.setPageBackgroundColor(const Color(0xFFEAF1FF));
-      await settings.setInterfaceSurfaceColor(const Color(0xFFF3F7FF));
-      await settings.setInterfaceTextColor(const Color(0xFF102A50));
-      await settings.setTextScale(1.3);
-      await settings.setFeatureImage('bible', false);
-      await settings.setFeatureColor('bible', const Color(0xFF087F5B));
-      await settings.setHomeCarouselColor(const Color(0xFFDC2626));
-      await settings.setFeatureOrder([
-        ...settings.featureOrder.skip(1),
-        settings.featureOrder.first,
-      ]);
-      await settings.setHomeBlockOrder([
-        'statistics',
-        'features-first',
-        'features-second',
-      ]);
-      await settings.setStatisticOrder([
-        'bible-reading',
-        'app-shares',
-        'reading-plan',
-      ]);
-
-      await tester.pumpWidget(
-        MaterialApp(home: AppSettingsScreen(settings: settings)),
-      );
-      final resetButton = find.byKey(const ValueKey('settings-reset-defaults'));
-      await tester.scrollUntilVisible(
-        resetButton,
-        500,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.ensureVisible(resetButton);
-      await tester.pumpAndSettle();
-      await tester.tap(resetButton);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('settings-confirm-reset')));
-      await tester.pumpAndSettle();
-
-      expect(settings.primaryColor, egcBlue);
-      expect(settings.secondaryColor, egcGold);
-      expect(settings.pageBackgroundColor, const Color(0xFFF5F7FB));
-      expect(settings.interfaceSurfaceColor, Colors.white);
-      expect(settings.interfaceTextColor, const Color(0xFF17243B));
-      expect(settings.homeCarouselColor, egcDeepBlue);
-      expect(settings.textScale, 1);
-      expect(settings.showsFeatureImage('bible'), isTrue);
-      expect(settings.featureColor('bible'), const Color(0xFF173B70));
-      expect(
-        settings.featureOrder,
-        HomeScreen.features.map((feature) => feature.$3).toList(),
-      );
-      expect(settings.homeBlockOrder, [
-        'features-first',
-        'statistics',
-        'features-second',
-      ]);
-      expect(settings.statisticOrder, [
-        'reading-plan',
-        'app-shares',
-        'bible-reading',
-      ]);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('egc_member_session'), 'saved-member-token');
-      final storedSettings =
-          jsonDecode(prefs.getString('egc_app_settings_v1')!) as Map;
-      expect(storedSettings['textScale'], 1);
-      expect(storedSettings['featureImages'], isEmpty);
-      expect(storedSettings['featureColors'], isEmpty);
-      expect(storedSettings['homeCarouselColor'], egcDeepBlue.toARGB32());
-      settings.dispose();
-      expect(tester.takeException(), isNull);
-    },
-  );
+    final prefs = await SharedPreferences.getInstance();
+    final storedSettings =
+        jsonDecode(prefs.getString('egc_app_settings_v1')!) as Map;
+    expect(storedSettings.keys.toSet(), {
+      'textScale',
+      'sectionScale',
+      'statisticsScale',
+    });
+    settings.dispose();
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('Bible resources and reading plan match the mobile layout', (
     WidgetTester tester,

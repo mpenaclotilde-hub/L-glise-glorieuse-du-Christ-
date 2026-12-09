@@ -646,8 +646,13 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     ville: "Brazzaville",
     arrondissement: "Bacongo",
   };
+  const formationStatusToken = Buffer.alloc(32, 7).toString("base64url");
+  const formationStatusHeaders = {
+    "X-Formation-Status-Token": formationStatusToken,
+  };
   const first = await jsonRequest("/api/formations", "POST", formation, {
     "Idempotency-Key": key(1),
+    ...formationStatusHeaders,
   });
   assert.equal(first.status, 201);
   const firstData = await first.json();
@@ -657,18 +662,66 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     ...formation,
     telephone: "061234567",
     email: "aline.updated@example.org",
-  }, { "Idempotency-Key": key(2) });
+  }, { "Idempotency-Key": key(2), ...formationStatusHeaders });
   assert.equal(resubmittedWhilePending.status, 200);
   assert.equal((await resubmittedWhilePending.json()).registration.id, firstData.registration.id);
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM registrations").get().count, 1);
+  assert.notEqual(
+    db.prepare("SELECT formation_status_token_hash FROM registrations WHERE id = ?")
+      .get(firstData.registration.id).formation_status_token_hash,
+    formationStatusToken,
+  );
+  const missingFormationStatusToken = await request("/api/formations/status");
+  assert.equal(missingFormationStatusToken.status, 404);
+  const pendingFormationStatus = await request("/api/formations/status", {
+    headers: formationStatusHeaders,
+  });
+  assert.equal(pendingFormationStatus.status, 200);
+  const pendingFormationData = await pendingFormationStatus.json();
+  assert.deepEqual(
+    Object.fromEntries(
+      Object.entries(pendingFormationData).filter(([field]) => field !== "updatedAt"),
+    ),
+    {
+      activity: "Formation biblique",
+      registrationStatus: "pending",
+      trainingStatus: "in_progress",
+    },
+  );
+  assert.equal(typeof pendingFormationData.updatedAt, "string");
+
+  const cancelledFormationToken = Buffer.alloc(32, 8).toString("base64url");
+  const cancelledFormation = await jsonRequest("/api/formations", "POST", {
+    ...formation,
+    formation: "Formation à annuler",
+    telephone: "+242 06 333 44 55",
+  }, {
+    "Idempotency-Key": "d5a4e5f0-1200-4000-8000-000000000099",
+    "X-Formation-Status-Token": cancelledFormationToken,
+  });
+  assert.equal(cancelledFormation.status, 201);
+  const cancelFormationRequest = await request("/api/formations/status", {
+    method: "DELETE",
+    headers: { "X-Formation-Status-Token": cancelledFormationToken },
+  });
+  assert.equal(cancelFormationRequest.status, 204);
+  const repeatedCancelFormationRequest = await request("/api/formations/status", {
+    method: "DELETE",
+    headers: { "X-Formation-Status-Token": cancelledFormationToken },
+  });
+  assert.equal(repeatedCancelFormationRequest.status, 204);
+  const cancelledFormationStatus = await request("/api/formations/status", {
+    headers: { "X-Formation-Status-Token": cancelledFormationToken },
+  });
+  assert.equal(cancelledFormationStatus.status, 200);
+  assert.equal((await cancelledFormationStatus.json()).registrationStatus, "cancelled");
 
   const adminRegistrationList = await request("/api/admin/registrations", {
     headers: adminHeaders,
   });
   const adminRegistrationData = await adminRegistrationList.json();
-  assert.equal(adminRegistrationData.registrations[0].address, "12 rue de la Paix");
-  assert.equal(adminRegistrationData.registrations[0].city, "Brazzaville");
-  assert.equal(adminRegistrationData.registrations[0].district, "Bacongo");
+  assert.deepEqual(adminRegistrationData.registrations, []);
+  assert.deepEqual(adminRegistrationData.summary.registrations, {});
 
   const memberDetails = await jsonRequest("/api/inscription", "POST", {
     nom: "Nsimba",
@@ -896,13 +949,55 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
   );
   assert.equal(deleteAnnouncement.status, 204);
 
+  const assignTrainingAccess = await jsonRequest(
+    `/api/admin/administrators/${helperId}/permissions`,
+    "PATCH",
+    { permissions: ["training"] },
+    adminHeaders,
+  );
+  assert.equal(assignTrainingAccess.status, 200);
+  const helperPendingFormations = await request(
+    "/api/admin/registrations?registrationKind=formation",
+    { headers: helperHeaders },
+  );
+  assert.equal(helperPendingFormations.status, 200);
+  const helperFormationsData = await helperPendingFormations.json();
+  assert.ok(helperFormationsData.registrations.some(
+    (registration) =>
+      registration.id === firstData.registration.id && registration.status === "pending",
+  ));
+  assert.ok(helperFormationsData.registrations.some(
+    (registration) =>
+      registration.activity_name === "Formation à annuler" &&
+      registration.status === "cancelled",
+  ));
+  const cancelledFormationRecord = helperFormationsData.registrations.find(
+    (registration) => registration.activity_name === "Formation à annuler",
+  );
+  const cancelledFormationApproval = await jsonRequest(
+    `/api/admin/registrations/${cancelledFormationRecord.id}`,
+    "PATCH",
+    { status: "confirmed" },
+    helperHeaders,
+  );
+  assert.equal(cancelledFormationApproval.status, 409);
   const confirmed = await jsonRequest(
     `/api/admin/registrations/${firstData.registration.id}`,
     "PATCH",
     { status: "confirmed" },
-    adminHeaders,
+    helperHeaders,
   );
   assert.equal(confirmed.status, 200);
+  const approvedFormationStatus = await request("/api/formations/status", {
+    headers: formationStatusHeaders,
+  });
+  assert.equal(approvedFormationStatus.status, 200);
+  assert.equal((await approvedFormationStatus.json()).registrationStatus, "confirmed");
+  const cannotCancelApprovedFormation = await request("/api/formations/status", {
+    method: "DELETE",
+    headers: formationStatusHeaders,
+  });
+  assert.equal(cannotCancelApprovedFormation.status, 409);
 
   const conflictingAdminUpdate = await jsonRequest(
     `/api/admin/registrations/${firstData.registration.id}`,
@@ -916,7 +1011,7 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     "Idempotency-Key": key(3),
   });
   assert.equal(confirmedDuplicate.status, 409);
-  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM registrations").get().count, 2);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM registrations").get().count, 3);
 
   const rejectedFormation = await jsonRequest("/api/formations", "POST", {
     ...formation,
@@ -948,6 +1043,11 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     adminHeaders,
   );
   assert.equal(trainingResult.status, 200);
+  const passedFormationStatus = await request("/api/formations/status", {
+    headers: formationStatusHeaders,
+  });
+  assert.equal(passedFormationStatus.status, 200);
+  assert.equal((await passedFormationStatus.json()).trainingStatus, "passed");
   const passedTrainings = await request(
     "/api/admin/registrations?registrationKind=formation&status=confirmed&trainingStatus=passed",
     { headers: adminHeaders },
@@ -1049,7 +1149,12 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     headers: adminHeaders,
   });
   assert.equal(registrations.status, 200);
-  assert.equal((await registrations.json()).registrations[0].status, "confirmed");
+  const registrationData = await registrations.json();
+  assert.ok(registrationData.registrations.length > 0);
+  assert.ok(registrationData.registrations.every(
+    (registration) => registration.registration_kind === "membership",
+  ));
+  assert.equal(registrationData.registrations[0].status, "confirmed");
 
   const donations = await request("/api/admin/donations", { headers: adminHeaders });
   assert.equal(donations.status, 200);
@@ -1416,13 +1521,18 @@ test("existing registration, announcement, and testimony fields are migrated", a
     adminPassword: ADMIN_PASSWORD,
   });
   try {
+    const registrationColumns = new Set(
+      db.prepare("PRAGMA table_info(registrations)").all().map((column) => column.name),
+    );
+    assert.ok(registrationColumns.has("cancelled_at"));
     const registration = db.prepare(
-      "SELECT address, city, district FROM registrations WHERE id = 1",
+      "SELECT address, city, district, cancelled_at FROM registrations WHERE id = 1",
     ).get();
     assert.deepEqual({ ...registration }, {
       address: "12 rue de la Paix",
       city: "Brazzaville",
       district: "Bacongo",
+      cancelled_at: "",
     });
     const announcement = db.prepare(
       "SELECT orateur, orateur_image, show_in_carousel FROM announcements WHERE id = 1",

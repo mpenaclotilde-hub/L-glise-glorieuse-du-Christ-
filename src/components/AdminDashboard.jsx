@@ -44,6 +44,7 @@ const LABELS = {
   pending: "À examiner",
   confirmed: "Validée",
   rejected: "Refusée",
+  cancelled: "Annulée par le fidèle",
   contacted: "Contacté(e)",
   pending_provider: "Prestataire non configuré",
   in_progress: "En cours",
@@ -438,7 +439,7 @@ function RegistrationRecord({
         <div className="admin-record-title">
           <h3>{registration.first_name} {registration.last_name}</h3>
           <StatusBadge status={registration.status} />
-          {showTrainingStatus && isTraining && (
+          {showTrainingStatus && isTraining && registration.status !== "cancelled" && (
             <span className={`admin-status admin-training-status-${registration.training_status}`}>
               {TRAINING_STATUS_LABELS[registration.training_status] ?? "En formation"}
             </span>
@@ -483,19 +484,25 @@ function RegistrationRecord({
           </>
         )}
         {showTrainingStatus && isTraining && (
-          <div className="admin-record-fields admin-training-field">
-            <label>
-              <span>Résultat de la formation</span>
-              <select
-                value={registration.training_status || "in_progress"}
-                onChange={(event) => onTrainingStatusChange(registration, event.target.value)}
-              >
-                {TRAINING_STATUSES.map((value) => (
-                  <option key={value} value={value}>{TRAINING_STATUS_LABELS[value]}</option>
-                ))}
-              </select>
-            </label>
-          </div>
+          registration.status === "confirmed" ? (
+            <div className="admin-record-fields admin-training-field">
+              <label>
+                <span>Résultat de la formation</span>
+                <select
+                  value={registration.training_status || "in_progress"}
+                  onChange={(event) => onTrainingStatusChange(registration, event.target.value)}
+                >
+                  {TRAINING_STATUSES.map((value) => (
+                    <option key={value} value={value}>{TRAINING_STATUS_LABELS[value]}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          ) : registration.status === "cancelled" ? (
+            <p>Cette demande a été annulée par le fidèle.</p>
+          ) : (
+            <p>Le résultat sera disponible après l’approbation de l’inscription.</p>
+          )
         )}
         <p>{registration.phone}{registration.email ? ` · ${registration.email}` : ""}</p>
         {(registration.address || registration.city || registration.district) && (
@@ -1590,7 +1597,8 @@ export default function AdminDashboard() {
       if (selectedSection === "registrations" && statusFilter !== "all") {
         params.set("status", statusFilter);
       }
-      if (["servants", "training"].includes(selectedSection)) {
+      if (selectedSection === "servants" ||
+          (selectedSection === "training" && trainingStatusFilter !== "all")) {
         params.set("status", "confirmed");
       }
       if (selectedSection === "registrations" && churchStatusFilter !== "all") {
@@ -2368,7 +2376,7 @@ export default function AdminDashboard() {
   const maxActivityOverviewValue = Math.max(...activityOverviewStats.map((metric) => metric.value), 1);
   const sectionCopy = {
     overview: ["Vue d’ensemble", "Un aperçu des statistiques et de l’activité de chaque section."],
-    registrations: ["Inscriptions", "Consultez et traitez les demandes d’adhésion et de formation."],
+    registrations: ["Inscriptions", "Consultez et traitez les demandes d’adhésion."],
     members: ["Membres", "Retrouvez les adhésions et mettez à jour les informations des membres."],
     servants: ["Serviteurs", "Consultez les serviteurs et filtrez-les selon leur fonction."],
     training: ["Formations", "Suivez les personnes en formation, leurs réussites et leurs résultats."],

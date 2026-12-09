@@ -175,6 +175,16 @@ function hashRequest(value) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }
 
+function hashFormationStatusToken(value) {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function isFormationStatusToken(value) {
+  return typeof value === "string" &&
+    /^[A-Za-z0-9_-]{43}$/.test(value) &&
+    Buffer.from(value, "base64url").length === 32;
+}
+
 function parseAdminPermissions(value) {
   try {
     const permissions = JSON.parse(value);
@@ -345,7 +355,7 @@ function findIdempotentRequest(db, key, requestType, requestHash) {
   return { resourceId: previous.resource_id };
 }
 
-function createRegistration(db, value, idempotencyKey) {
+function createRegistration(db, value, idempotencyKey, statusTokenHash = "") {
   const requestHash = hashRequest(value);
 
   return inTransaction(db, () => {
@@ -376,6 +386,10 @@ function createRegistration(db, value, idempotencyKey) {
             phone = ?, email = ?, address = ?, city = ?, district = ?,
             answers_json = ?, church_status = ?, church_role = ?, status = 'pending',
             training_status = ?,
+            cancelled_at = '',
+            formation_status_token_hash = CASE
+              WHEN ? <> '' THEN ? ELSE formation_status_token_hash
+            END,
             updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
       `).run(
@@ -392,6 +406,8 @@ function createRegistration(db, value, idempotencyKey) {
         value.churchStatus,
         value.churchRole,
         value.registrationKind === "formation" ? "in_progress" : "",
+        statusTokenHash,
+        statusTokenHash,
         existing.id,
       );
       registration = db.prepare("SELECT * FROM registrations WHERE id = ?").get(existing.id);
@@ -400,8 +416,8 @@ function createRegistration(db, value, idempotencyKey) {
         INSERT INTO registrations (
           registration_kind, activity_key, activity_name, first_name, last_name,
           phone, normalized_phone, email, address, city, district, answers_json
-          , church_status, church_role, training_status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          , church_status, church_role, training_status, formation_status_token_hash
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         value.registrationKind,
         value.activityKey,
@@ -418,6 +434,7 @@ function createRegistration(db, value, idempotencyKey) {
         value.churchStatus,
         value.churchRole,
         value.registrationKind === "formation" ? "in_progress" : "",
+        statusTokenHash,
       );
       registration = db.prepare("SELECT * FROM registrations WHERE id = ?").get(result.lastInsertRowid);
       created = true;
@@ -448,7 +465,11 @@ END`;
 
 function getAdminSummary(db) {
   const registrations = Object.fromEntries(
-    db.prepare("SELECT status, COUNT(*) AS total FROM registrations GROUP BY status")
+    db.prepare(`
+      SELECT status, COUNT(*) AS total FROM registrations
+      WHERE registration_kind = 'membership'
+      GROUP BY status
+    `)
       .all()
       .map((row) => [row.status, row.total]),
   );
@@ -595,7 +616,12 @@ export function createApp({
     origin(origin, callback) {
       callback(null, !origin || allowedOrigins.has(origin) || isAllowedLocalDevelopmentOrigin(origin));
     },
-    allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key"],
+    allowedHeaders: [
+      "Authorization",
+      "Content-Type",
+      "Idempotency-Key",
+      "X-Formation-Status-Token",
+    ],
     exposedHeaders: ["X-Video-Archive"],
     methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
   }));
@@ -611,6 +637,13 @@ export function createApp({
     standardHeaders: "draft-8",
     legacyHeaders: false,
     message: { message: "Trop de demandes. Veuillez réessayer plus tard." },
+  });
+  const formationStatusLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 60,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { message: "Trop de vérifications. Réessayez plus tard." },
   });
   const loginLimit = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -688,7 +721,9 @@ export function createApp({
       (
         current.registration_kind === "membership"
           ? hasAdminPermission(request.admin, "members")
-          : hasAdminPermission(request.admin, "registrations")
+          : current.registration_kind === "formation"
+            ? hasAdminPermission(request.admin, "training")
+            : hasAdminPermission(request.admin, "registrations")
       )
     );
     if (allowed) {
@@ -1345,8 +1380,19 @@ export function createApp({
       return;
     }
 
+    const statusToken = request.get("X-Formation-Status-Token") ?? "";
+    if (statusToken && !isFormationStatusToken(statusToken)) {
+      response.status(400).json({ message: "Jeton de suivi de formation invalide." });
+      return;
+    }
+
     const idempotencyKey = getIdempotencyKey(request) ?? randomUUID();
-    const result = createRegistration(db, parsed.value, idempotencyKey);
+    const result = createRegistration(
+      db,
+      parsed.value,
+      idempotencyKey,
+      statusToken ? hashFormationStatusToken(statusToken) : "",
+    );
     if (result.conflict === "idempotency") {
       response.status(409).json({ message: "Cette clé de demande a déjà été utilisée pour d’autres données." });
       return;
@@ -1361,6 +1407,83 @@ export function createApp({
       reused: !result.created,
       registration: publicRegistration(result.registration),
     });
+  });
+
+  app.get("/api/formations/status", formationStatusLimit, (request, response) => {
+    response.set("Cache-Control", "no-store");
+    const statusToken = request.get("X-Formation-Status-Token") ?? "";
+    if (!isFormationStatusToken(statusToken)) {
+      response.status(404).json({ message: "Suivi de formation introuvable." });
+      return;
+    }
+
+    const registration = db.prepare(`
+      SELECT activity_name, status, training_status, updated_at, cancelled_at
+      FROM registrations
+      WHERE registration_kind = 'formation'
+        AND formation_status_token_hash = ?
+    `).get(hashFormationStatusToken(statusToken));
+    if (!registration) {
+      response.status(404).json({ message: "Suivi de formation introuvable." });
+      return;
+    }
+
+    response.json({
+      activity: registration.activity_name,
+      registrationStatus: registration.cancelled_at ? "cancelled" : registration.status,
+      trainingStatus: registration.training_status,
+      updatedAt: registration.updated_at,
+    });
+  });
+
+  app.delete("/api/formations/status", formationStatusLimit, (request, response) => {
+    response.set("Cache-Control", "no-store");
+    const statusToken = request.get("X-Formation-Status-Token") ?? "";
+    if (!isFormationStatusToken(statusToken)) {
+      response.status(404).json({ message: "Suivi de formation introuvable." });
+      return;
+    }
+
+    const tokenHash = hashFormationStatusToken(statusToken);
+    const registration = db.prepare(`
+      SELECT id, status, cancelled_at FROM registrations
+      WHERE registration_kind = 'formation'
+        AND formation_status_token_hash = ?
+    `).get(tokenHash);
+    if (!registration) {
+      response.status(404).json({ message: "Suivi de formation introuvable." });
+      return;
+    }
+    if (registration.cancelled_at) {
+      response.status(204).end();
+      return;
+    }
+    if (registration.status !== "pending") {
+      response.status(409).json({
+        message: "Seules les demandes en attente peuvent être annulées.",
+      });
+      return;
+    }
+
+    const cancelled = db.prepare(`
+      UPDATE registrations
+      SET cancelled_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ? AND status = 'pending' AND cancelled_at = ''
+    `).run(registration.id);
+    if (cancelled.changes === 0) {
+      const current = db.prepare(
+        "SELECT status, cancelled_at FROM registrations WHERE id = ?",
+      ).get(registration.id);
+      if (current?.cancelled_at) {
+        response.status(204).end();
+        return;
+      }
+      response.status(409).json({
+        message: "Cette demande n’est plus en attente et ne peut pas être annulée.",
+      });
+      return;
+    }
+    response.status(204).end();
   });
 
   app.post("/api/visits", publicWriteLimit, (request, response) => {
@@ -2063,7 +2186,7 @@ export function createApp({
       response.status(400).json({ message: "Filtre de statut invalide." });
       return;
     }
-    const registrationKind = request.query.registrationKind;
+    const registrationKind = request.query.registrationKind ?? "membership";
     if (registrationKind && !["membership", "formation"].includes(registrationKind)) {
       response.status(400).json({ message: "Filtre de type d’inscription invalide." });
       return;
@@ -2148,7 +2271,7 @@ export function createApp({
     const offset = (page - 1) * limit;
     const query = db.prepare(`
         SELECT id, registration_kind, activity_name, first_name, last_name, phone,
-               email, address, city, district, status, church_status, church_role,
+               email, address, city, district, church_status, church_role,
                CASE WHEN json_valid(answers_json)
                  THEN CAST(json_extract(answers_json, '$.telephone2') AS TEXT)
                  ELSE ''
@@ -2161,7 +2284,10 @@ export function createApp({
                  THEN CAST(json_extract(answers_json, '$.bapteme') AS TEXT)
                  ELSE ''
                END AS baptism,
-               training_status, created_at, updated_at
+               training_status,
+               CASE WHEN registration_kind = 'formation' AND cancelled_at <> ''
+                 THEN 'cancelled' ELSE status END AS status,
+               created_at, updated_at
         FROM registrations ${where} ORDER BY id DESC LIMIT ? OFFSET ?
       `).all(...values, limit, offset);
     response.json({
@@ -2231,21 +2357,22 @@ export function createApp({
     const updated = db.prepare(`
       UPDATE registrations SET ${fields.join(", ")}
       WHERE id = ?${statusOnly
-        ? " AND (registration_kind = 'membership' OR status = 'pending')"
+        ? "         AND (registration_kind = 'membership' OR (status = 'pending' AND cancelled_at = ''))"
         : trainingStatusOnly
           ? " AND registration_kind = 'formation' AND status = 'confirmed'"
           : ""}
     `).run(...values);
     if (updated.changes === 0) {
       const current = db.prepare(
-        "SELECT id, status, registration_kind FROM registrations WHERE id = ?",
+        "SELECT id, status, registration_kind, cancelled_at FROM registrations WHERE id = ?",
       ).get(id);
       if (!current) {
         response.status(404).json({ message: "Inscription introuvable." });
         return;
       }
       if (statusOnly && (
-        current.registration_kind !== "membership" && current.status !== "pending"
+        current.registration_kind !== "membership" &&
+        (current.status !== "pending" || current.cancelled_at)
       )) {
         response.status(409).json({ message: "Cette inscription a déjà été traitée." });
         return;

@@ -3697,6 +3697,11 @@ html[data-theme="dark"] .personalized-plan-check input {
   color: #983e37;
 }
 
+.admin-status-cancelled {
+  background: #ececf0;
+  color: #55545f;
+}
+
 .admin-training-status-in_progress {
   background: #e8f2fc;
   color: #285d8c;
