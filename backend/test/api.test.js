@@ -1598,6 +1598,110 @@ test("pending members can log in and receive access after admin approval", async
   const memberPhotoHeaders = {
     Authorization: `Bearer ${activatedSession.token}`,
   };
+  const unauthenticatedChurchRoleRequest = await jsonRequest(
+    "/api/members/profile/church-role",
+    "POST",
+    { churchRole: "Communication" },
+  );
+  assert.equal(unauthenticatedChurchRoleRequest.status, 401);
+  const invalidChurchRoleRequest = await jsonRequest(
+    "/api/members/profile/church-role",
+    "POST",
+    { churchRole: "Trésorier" },
+    memberPhotoHeaders,
+  );
+  assert.equal(invalidChurchRoleRequest.status, 400);
+
+  const memberChurchRoleRequest = await jsonRequest(
+    "/api/members/profile/church-role",
+    "POST",
+    { churchRole: "Communication" },
+    memberPhotoHeaders,
+  );
+  assert.equal(memberChurchRoleRequest.status, 200);
+  assert.deepEqual(await memberChurchRoleRequest.json(), {
+    success: true,
+    churchRole: "Communication",
+    churchRoleStatus: "pending",
+  });
+  const pendingRoleSession = await fetch(`${baseUrl}/api/members/session`, {
+    headers: memberPhotoHeaders,
+  });
+  const pendingRoleSessionData = await pendingRoleSession.json();
+  assert.equal(pendingRoleSession.status, 200);
+  assert.equal(pendingRoleSessionData.member.churchRole, "Communication");
+  assert.equal(pendingRoleSessionData.member.churchRoleStatus, "pending");
+  assert.deepEqual(
+    { ...db.prepare(`
+      SELECT church_status, church_role, church_role_status
+      FROM registrations WHERE id = ?
+    `).get(createdMember.registration.id) },
+    {
+      church_status: "",
+      church_role: "Communication",
+      church_role_status: "pending",
+    },
+  );
+
+  const pendingServants = await fetch(
+    `${baseUrl}/api/admin/registrations?registrationKind=membership&status=confirmed&hasRole=true`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  assert.equal(pendingServants.status, 200);
+  assert.equal((await pendingServants.json()).registrations.length, 0);
+  const memberDirectory = await fetch(
+    `${baseUrl}/api/admin/registrations?registrationKind=membership&status=confirmed`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  const memberDirectoryData = await memberDirectory.json();
+  assert.equal(memberDirectory.status, 200);
+  assert.equal(
+    memberDirectoryData.registrations.find(
+      (registration) => registration.id === createdMember.registration.id,
+    ).church_role_status,
+    "pending",
+  );
+
+  const approveChurchRole = await jsonRequest(
+    `/api/admin/registrations/${createdMember.registration.id}`,
+    "PATCH",
+    { churchRoleStatus: "approved" },
+    { Authorization: `Bearer ${token}` },
+  );
+  assert.equal(approveChurchRole.status, 200);
+  assert.deepEqual(
+    { ...db.prepare(`
+      SELECT church_status, church_role, church_role_status
+      FROM registrations WHERE id = ?
+    `).get(createdMember.registration.id) },
+    {
+      church_status: "En service",
+      church_role: "Communication",
+      church_role_status: "approved",
+    },
+  );
+  const approvedServants = await fetch(
+    `${baseUrl}/api/admin/registrations?registrationKind=membership&status=confirmed&hasRole=true&churchRole=Communication`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  assert.equal(approvedServants.status, 200);
+  assert.equal((await approvedServants.json()).registrations.length, 1);
+  const updatedMemberSession = await fetch(`${baseUrl}/api/members/session`, {
+    headers: memberPhotoHeaders,
+  });
+  const updatedMemberSessionData = await updatedMemberSession.json();
+  assert.equal(updatedMemberSession.status, 200);
+  assert.equal(updatedMemberSessionData.member.churchRole, "Communication");
+  assert.equal(updatedMemberSessionData.member.churchRoleStatus, "approved");
+
+  const changeApprovedChurchRole = await jsonRequest(
+    "/api/members/profile/church-role",
+    "POST",
+    { churchRole: "Accueil" },
+    memberPhotoHeaders,
+  );
+  assert.equal(changeApprovedChurchRole.status, 409);
+
   const privateMemberPhoto = await fetch(
     `${baseUrl}/api/members/profile/photo`,
     { headers: memberPhotoHeaders },
@@ -1866,17 +1970,20 @@ test("existing registration, announcement, and testimony fields are migrated", a
       email TEXT,
       answers_json TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'pending',
+      church_status TEXT NOT NULL DEFAULT '',
+      church_role TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       UNIQUE (activity_key, normalized_phone)
     );
     INSERT INTO registrations (
       registration_kind, activity_key, activity_name, first_name, last_name,
-      phone, normalized_phone, answers_json
+      phone, normalized_phone, answers_json, church_status, church_role
     ) VALUES (
       'membership', 'membership:eglise', 'Inscription à l’église', 'Aline',
       'Mabiala', '061234567', '061234567',
-      '{"adresse":"12 rue de la Paix","ville":"Brazzaville","arrondissement":"Bacongo"}'
+      '{"adresse":"12 rue de la Paix","ville":"Brazzaville","arrondissement":"Bacongo"}',
+      'En service', 'Communication'
     );
   `);
   legacyDb.close();
@@ -1892,14 +1999,17 @@ test("existing registration, announcement, and testimony fields are migrated", a
       db.prepare("PRAGMA table_info(registrations)").all().map((column) => column.name),
     );
     assert.ok(registrationColumns.has("cancelled_at"));
+    assert.ok(registrationColumns.has("church_role_status"));
     const registration = db.prepare(
-      "SELECT address, city, district, cancelled_at FROM registrations WHERE id = 1",
+      `SELECT address, city, district, cancelled_at, church_role_status
+       FROM registrations WHERE id = 1`,
     ).get();
     assert.deepEqual({ ...registration }, {
       address: "12 rue de la Paix",
       city: "Brazzaville",
       district: "Bacongo",
       cancelled_at: "",
+      church_role_status: "approved",
     });
     const announcement = db.prepare(
       "SELECT orateur, orateur_image, show_in_carousel FROM announcements WHERE id = 1",

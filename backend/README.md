@@ -79,6 +79,11 @@ generate its public domain.
   while open so admin approval and refusal changes apply to existing sessions.
   Administrators can change a membership between pending, confirmed, and
   rejected at any time.
+- A signed-in member can request a church function with
+  `POST /api/members/profile/church-role`. The request stays pending until an
+  administrator approves or rejects it with
+  `PATCH /api/admin/registrations/:id`; only approved functions appear in the
+  servants directory. Available functions include Communication.
 - The website video archive uses the YouTube uploads playlist with pagination
   when `YOUTUBE_API_KEY` is configured. Without it, the endpoint shows the
   recent public RSS feed; the response header `X-Video-Archive: recent-only`

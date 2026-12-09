@@ -665,7 +665,10 @@ void main() {
     expect(find.byKey(const ValueKey('profile-login-submit')), findsNothing);
     expect(find.byKey(const ValueKey('profile-logout')), findsOneWidget);
     expect(find.text('Conditions générales d’utilisation'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('profile-logout')));
+    final logoutButton = find.byKey(const ValueKey('profile-logout'));
+    await tester.drag(find.byType(ListView).last, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await tester.tap(logoutButton);
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
@@ -1012,6 +1015,44 @@ void main() {
     );
     expect(find.byKey(const ValueKey('profile-login-submit')), findsNothing);
     expect(find.text('Mon courrier'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Member can request the Communication department', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      const MaterialApp(home: ProfileScreen(isMemberConnected: true)),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+
+    final churchStatus = find.byKey(const ValueKey('profile-church-status'));
+    await tester.ensureVisible(churchStatus);
+    await tester.tap(churchStatus);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Serviteur').last);
+    await tester.pumpAndSettle();
+
+    final department = find.byKey(const ValueKey('profile-church-department'));
+    await tester.ensureVisible(department);
+    await tester.tap(department);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Communication').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Communication'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.byKey(const ValueKey('profile-save-church-role')),
+          )
+          .onPressed,
+      isNotNull,
+    );
     expect(tester.takeException(), isNull);
   });
 

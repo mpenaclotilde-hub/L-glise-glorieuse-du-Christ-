@@ -2840,6 +2840,7 @@ export default function AdminDashboard() {
                     <th scope="col">Baptême</th>
                     <th scope="col">Statut dans l’église</th>
                     <th scope="col">Fonction</th>
+                    <th scope="col">Demande de serviteur</th>
                     <th scope="col">Compte</th>
                     <th scope="col">Inscription</th>
                     <th scope="col">Actions</th>
@@ -2903,6 +2904,43 @@ export default function AdminDashboard() {
                             <option key={value} value={value}>{value}</option>
                           ))}
                         </select>
+                      </td>
+                      <td>
+                        {registration.church_role_status === "pending" ? (
+                          <div className="admin-record-actions">
+                            <span>À valider · {registration.church_role}</span>
+                            <button
+                              type="button"
+                              className="admin-approve-button"
+                              aria-label={`Valider la fonction de ${registration.first_name} ${registration.last_name}`}
+                              onClick={() => updateRegistrationProfile(
+                                registration,
+                                { churchRoleStatus: "approved" },
+                              )}
+                            >
+                              Valider
+                            </button>
+                            <button
+                              type="button"
+                              className="admin-reject-button"
+                              aria-label={`Refuser la fonction de ${registration.first_name} ${registration.last_name}`}
+                              onClick={() => updateRegistrationProfile(
+                                registration,
+                                { churchRoleStatus: "rejected" },
+                              )}
+                            >
+                              Refuser
+                            </button>
+                          </div>
+                        ) : registration.church_role_status === "approved" ? (
+                          "Validée"
+                        ) : registration.church_role_status === "rejected" ? (
+                          "Refusée"
+                        ) : registration.church_role ? (
+                          "Validée"
+                        ) : (
+                          "—"
+                        )}
                       </td>
                       <td>
                         <StatusBadge status={registration.status} />

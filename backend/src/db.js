@@ -40,6 +40,8 @@ export function openDatabase(databasePath) {
         CHECK (status IN ('pending', 'confirmed', 'rejected')),
       church_status TEXT NOT NULL DEFAULT '',
       church_role TEXT NOT NULL DEFAULT '',
+      church_role_status TEXT NOT NULL DEFAULT ''
+        CHECK (church_role_status IN ('', 'pending', 'approved', 'rejected')),
       training_status TEXT NOT NULL DEFAULT ''
         CHECK (training_status IN ('', 'in_progress', 'passed', 'failed')),
       formation_status_token_hash TEXT NOT NULL DEFAULT '',
@@ -254,6 +256,17 @@ export function openDatabase(databasePath) {
     if (!registrationColumns.has(column)) {
       db.exec(`ALTER TABLE registrations ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
     }
+  }
+  if (!registrationColumns.has("church_role_status")) {
+    db.exec(`
+      ALTER TABLE registrations ADD COLUMN church_role_status TEXT NOT NULL DEFAULT ''
+      CHECK (church_role_status IN ('', 'pending', 'approved', 'rejected'))
+    `);
+    db.exec(`
+      UPDATE registrations
+      SET church_role_status = 'approved'
+      WHERE church_role <> ''
+    `);
   }
   if (!registrationColumns.has("training_status")) {
     db.exec(`

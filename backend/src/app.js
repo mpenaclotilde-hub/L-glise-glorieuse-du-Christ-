@@ -25,6 +25,17 @@ const MAX_CAROUSEL_ANNOUNCEMENTS = 7;
 const MAX_TESTIMONY_AUDIO_BYTES = 12 * 1024 * 1024;
 const MAX_PROFILE_PHOTO_BYTES = 5 * 1024 * 1024;
 const MEMBER_APP_ACTIVITY_KEY = "membership:egc-mobile";
+const MEMBER_CHURCH_ROLES = [
+  "Accueil",
+  "Chantre",
+  "Sonorisation",
+  "Sécurité",
+  "Logistique",
+  "NTIC",
+  "Administration",
+  "Communication",
+  "Traduction",
+];
 const ADMIN_PERMISSION_KEYS = [
   "overview",
   "registrations",
@@ -102,6 +113,12 @@ const memberClaimSchema = z.object({
     "Le mot de passe doit contenir au moins 8 caractères, une lettre et un chiffre.",
   ),
 }).strict();
+const memberChurchRoleSchema = z.object({
+  churchRole: z.string().trim().max(120).refine(
+    (value) => value === "" || MEMBER_CHURCH_ROLES.includes(value),
+    "Département invalide.",
+  ),
+}).strict();
 const adminMemberCreateSchema = z.object({
   firstName: z.string().trim().min(1).max(80),
   lastName: z.string().trim().min(1).max(80),
@@ -142,6 +159,7 @@ const churchProfileSchema = z.object({
   status: z.enum(["pending", "confirmed", "rejected"]).optional(),
   churchStatus: z.string().trim().max(80).optional(),
   churchRole: z.string().trim().max(120).optional(),
+  churchRoleStatus: z.enum(["approved", "rejected"]).optional(),
   trainingStatus: z.enum(["in_progress", "passed", "failed"]).optional(),
 }).strict();
 
@@ -591,7 +609,9 @@ function getAdminSummary(db) {
   const notBaptized = baptismCounts.not_baptized ?? 0;
   const servantRows = db.prepare(`
     SELECT church_role, COUNT(*) AS total FROM registrations
-    WHERE registration_kind = 'membership' AND status = 'confirmed' AND church_role <> ''
+    WHERE registration_kind = 'membership' AND status = 'confirmed'
+      AND church_role <> '' AND church_role_status <> 'pending'
+      AND church_role_status <> 'rejected'
     GROUP BY church_role
   `).all();
   const confirmedMemberships = db.prepare(`
@@ -827,7 +847,10 @@ export function createApp({
       return;
     }
     const member = db.prepare(`
-      SELECT id, first_name, last_name, phone, email, status, profile_photo_filename
+      SELECT id, first_name, last_name, phone, email, status, profile_photo_filename,
+             church_status, church_role,
+             CASE WHEN church_role <> '' AND church_role_status = ''
+               THEN 'approved' ELSE church_role_status END AS church_role_status
       FROM registrations
       WHERE id = ? AND activity_key = ?
     `).get(memberId, MEMBER_APP_ACTIVITY_KEY);
@@ -876,7 +899,8 @@ export function createApp({
       return;
     }
     const registration = db.prepare(`
-      SELECT registration_kind, church_role FROM registrations WHERE id = ?
+      SELECT registration_kind, church_role, church_role_status
+      FROM registrations WHERE id = ?
     `).get(id);
     if (!registration) {
       response.status(404).json({ message: "Inscription introuvable." });
@@ -887,6 +911,7 @@ export function createApp({
       hasAdminPermission(request.admin, permission) ||
       (registration.registration_kind === "membership" &&
         registration.church_role &&
+        !["pending", "rejected"].includes(registration.church_role_status) &&
         hasAdminPermission(request.admin, "servants")) ||
       hasAdminPermission(request.admin, "registrations")
     ) {
@@ -923,6 +948,15 @@ export function createApp({
       (current.registration_kind === "formation" && hasAdminPermission(request.admin, "training"))
     ) && (
       changes.churchRole === undefined ||
+      (
+        current.registration_kind === "membership" &&
+        (
+          hasAdminPermission(request.admin, "members") ||
+          hasAdminPermission(request.admin, "servants")
+        )
+      )
+    ) && (
+      changes.churchRoleStatus === undefined ||
       (
         current.registration_kind === "membership" &&
         (
@@ -1599,7 +1633,8 @@ export function createApp({
       return;
     }
     const activatedMember = db.prepare(`
-      SELECT id, first_name, last_name, phone, email, status
+      SELECT id, first_name, last_name, phone, email, status,
+             church_status, church_role, church_role_status
       FROM registrations WHERE id = ?
     `).get(member.id);
     const token = jwt.sign(
@@ -1617,6 +1652,9 @@ export function createApp({
         lastName: activatedMember.last_name,
         phone: activatedMember.phone,
         email: activatedMember.email,
+        churchStatus: activatedMember.church_status,
+        churchRole: activatedMember.church_role,
+        churchRoleStatus: activatedMember.church_role_status,
       },
     });
   });
@@ -1680,6 +1718,11 @@ export function createApp({
         lastName: member.last_name,
         phone: member.phone,
         email: member.email,
+        churchStatus: member.church_status,
+        churchRole: member.church_role,
+        churchRoleStatus: member.church_role_status || (
+          member.church_role ? "approved" : ""
+        ),
       },
     });
   });
@@ -1694,7 +1737,57 @@ export function createApp({
         lastName: member.last_name,
         phone: member.phone,
         email: member.email,
+        churchStatus: member.church_status,
+        churchRole: member.church_role,
+        churchRoleStatus: member.church_role_status,
       },
+    });
+  });
+
+  app.post("/api/members/profile/church-role", authenticateMember, (request, response) => {
+    const parsed = memberChurchRoleSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({
+        message: parsed.error.issues[0]?.message ?? "Département invalide.",
+      });
+      return;
+    }
+
+    const { churchRole } = parsed.data;
+    const currentRoleStatus = request.member.church_role_status || (
+      request.member.church_role ? "approved" : ""
+    );
+    if (currentRoleStatus === "approved") {
+      if (churchRole === request.member.church_role) {
+        response.json({
+          success: true,
+          churchRole,
+          churchRoleStatus: "approved",
+        });
+        return;
+      }
+      response.status(409).json({
+        message: "Votre fonction est déjà validée. Contactez l’administration pour la modifier.",
+      });
+      return;
+    }
+
+    const nextRoleStatus = churchRole ? "pending" : "";
+    const updated = db.prepare(`
+      UPDATE registrations
+      SET church_role = ?, church_role_status = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ? AND activity_key = ? AND church_role_status <> 'approved'
+    `).run(churchRole, nextRoleStatus, request.member.id, MEMBER_APP_ACTIVITY_KEY);
+    if (updated.changes !== 1) {
+      response.status(409).json({
+        message: "Votre fonction vient d’être validée. Contactez l’administration pour la modifier.",
+      });
+      return;
+    }
+    response.json({
+      success: true,
+      churchRole,
+      churchRoleStatus: nextRoleStatus,
     });
   });
 
@@ -2824,7 +2917,7 @@ export function createApp({
       values.push(registrationKind);
     }
     if (hasRole === "true") {
-      filters.push("church_role <> ''");
+      filters.push("church_role <> '' AND church_role_status <> 'pending' AND church_role_status <> 'rejected'");
       if (!status) {
         filters.push("status = 'confirmed'");
       }
@@ -2857,6 +2950,7 @@ export function createApp({
     const query = db.prepare(`
         SELECT id, registration_kind, activity_name, first_name, last_name, phone,
                email, address, city, district, church_status, church_role,
+               church_role_status,
                member_username, profile_photo_filename <> '' AS has_profile_photo,
                CASE WHEN json_valid(answers_json)
                  THEN CAST(json_extract(answers_json, '$.telephone2') AS TEXT)
@@ -2902,11 +2996,48 @@ export function createApp({
       return;
     }
 
+    const churchRoleDecisionOnly = parsed.data.churchRoleStatus !== undefined;
+    if (
+      churchRoleDecisionOnly &&
+      Object.entries(parsed.data).some(
+        ([key, value]) => key !== "churchRoleStatus" && value !== undefined,
+      )
+    ) {
+      response.status(400).json({
+        message: "La décision sur la fonction doit être envoyée séparément.",
+      });
+      return;
+    }
+
+    if (churchRoleDecisionOnly) {
+      const current = db.prepare(`
+        SELECT registration_kind, church_role, church_role_status
+        FROM registrations WHERE id = ?
+      `).get(id);
+      if (!current) {
+        response.status(404).json({ message: "Inscription introuvable." });
+        return;
+      }
+      if (current.registration_kind !== "membership" || !current.church_role) {
+        response.status(400).json({
+          message: "Cette fiche ne contient pas de demande de fonction.",
+        });
+        return;
+      }
+      if (current.church_role_status !== "pending") {
+        response.status(409).json({
+          message: "Cette demande de fonction a déjà été traitée.",
+        });
+        return;
+      }
+    }
+
     const fields = [];
     const values = [];
     const statusOnly = parsed.data.status !== undefined
       && parsed.data.churchStatus === undefined
       && parsed.data.churchRole === undefined
+      && parsed.data.churchRoleStatus === undefined
       && parsed.data.trainingStatus === undefined;
     if (parsed.data.status) {
       fields.push("status = ?");
@@ -2919,6 +3050,24 @@ export function createApp({
     if (parsed.data.churchRole !== undefined) {
       fields.push("church_role = ?");
       values.push(parsed.data.churchRole);
+      fields.push("church_role_status = ?");
+      values.push(parsed.data.churchRole ? "approved" : "");
+      fields.push(
+        "church_status = CASE WHEN ? <> '' THEN 'En service' " +
+        "WHEN church_status = 'En service' THEN '' ELSE church_status END",
+      );
+      values.push(parsed.data.churchRole);
+    }
+    if (churchRoleDecisionOnly) {
+      fields.push("church_role_status = ?");
+      values.push(parsed.data.churchRoleStatus);
+      if (parsed.data.churchRoleStatus === "approved") {
+        fields.push("church_status = 'En service'");
+      } else {
+        fields.push(
+          "church_status = CASE WHEN church_status = 'En service' THEN '' ELSE church_status END",
+        );
+      }
     }
     if (parsed.data.trainingStatus !== undefined) {
       if (parsed.data.status !== undefined) {
@@ -2944,7 +3093,8 @@ export function createApp({
     const trainingStatusOnly = parsed.data.trainingStatus !== undefined
       && parsed.data.status === undefined
       && parsed.data.churchStatus === undefined
-      && parsed.data.churchRole === undefined;
+      && parsed.data.churchRole === undefined
+      && parsed.data.churchRoleStatus === undefined;
     if (!fields.length) {
       response.status(400).json({ message: "Aucune modification fournie." });
       return;
@@ -2955,6 +3105,8 @@ export function createApp({
       UPDATE registrations SET ${fields.join(", ")}
       WHERE id = ?${statusOnly
         ? "         AND (registration_kind = 'membership' OR (status = 'pending' AND cancelled_at = ''))"
+        : churchRoleDecisionOnly
+          ? " AND registration_kind = 'membership' AND church_role_status = 'pending' AND church_role <> ''"
         : trainingStatusOnly
           ? " AND registration_kind = 'formation' AND status = 'confirmed'"
           : ""}
@@ -2978,6 +3130,12 @@ export function createApp({
         current.registration_kind !== "formation" || current.status !== "confirmed"
       )) {
         response.status(409).json({ message: "L’inscription à la formation a changé de statut." });
+        return;
+      }
+      if (churchRoleDecisionOnly) {
+        response.status(409).json({
+          message: "Cette demande de fonction a déjà été traitée.",
+        });
         return;
       }
     }

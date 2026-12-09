@@ -62,6 +62,17 @@ const _memberSessionExpiresAtPrefsKey = 'egc_member_session_expires_at';
 const _memberProfilePrefsKey = 'egc_member_profile';
 const _memberStatusPrefsKey = 'egc_member_status';
 const _memberIdPrefsKey = 'egc_member_id';
+const _memberChurchRoles = [
+  'Accueil',
+  'Chantre',
+  'Sonorisation',
+  'Sécurité',
+  'Logistique',
+  'NTIC',
+  'Administration',
+  'Communication',
+  'Traduction',
+];
 const _appSettingsPrefsKey = 'egc_app_settings_v1';
 const _formationStatusPrefsKey = 'egc_formation_status_tokens_v1';
 const _testimonyMailboxPrefsKey = 'egc_testimony_mailbox_tokens_v1';
@@ -6712,8 +6723,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _busy = false;
   bool _photoLoading = false;
   bool _photoSaving = false;
+  bool _churchRoleLoading = false;
+  bool _churchRoleSaving = false;
   Uint8List? _memberPhotoBytes;
+  String _churchRole = '';
+  String _churchRoleStatus = '';
+  String _selectedChurchStatus = 'member';
+  String _selectedChurchRole = '';
   String _feedback = '';
+  String _churchRoleFeedback = '';
 
   static const items = [
     ('Mon courrier', 'mailbox'),
@@ -6727,7 +6745,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     _restoreIdentifier();
-    if (widget.isMemberConnected) unawaited(_loadMemberPhoto());
+    if (widget.isMemberConnected) {
+      unawaited(_loadMemberPhoto());
+      unawaited(_loadMemberChurchRole());
+    }
   }
 
   @override
@@ -6735,6 +6756,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.didUpdateWidget(oldWidget);
     if (!oldWidget.isMemberConnected && widget.isMemberConnected) {
       unawaited(_loadMemberPhoto());
+      unawaited(_loadMemberChurchRole());
     }
   }
 
@@ -6841,6 +6863,256 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } finally {
       if (mounted) setState(() => _photoLoading = false);
     }
+  }
+
+  Future<void> _loadMemberChurchRole() async {
+    if (!widget.isMemberConnected) return;
+    setState(() => _churchRoleLoading = true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString(_memberSessionPrefsKey);
+      if (token == null || token.isEmpty) return;
+      final data = await _apiRequest(
+        '/api/members/session',
+        headers: {'Authorization': 'Bearer $token'},
+      );
+      if (data is! Map || data['member'] is! Map) {
+        throw const FormatException('Le profil membre est invalide.');
+      }
+      final member = data['member'] as Map;
+      if (member['churchRole'] is! String ||
+          member['churchRoleStatus'] is! String) {
+        throw const FormatException('Le statut de fonction est invalide.');
+      }
+      final role = member['churchRole'] as String;
+      final roleStatus = member['churchRoleStatus'] as String;
+      if (mounted) {
+        setState(() {
+          _churchRole = role;
+          _churchRoleStatus = roleStatus.isEmpty && role.isNotEmpty
+              ? 'approved'
+              : roleStatus;
+          _selectedChurchStatus =
+              _churchRoleStatus == 'approved' || _churchRoleStatus == 'pending'
+              ? 'servant'
+              : 'member';
+          _selectedChurchRole = role;
+          _churchRoleFeedback = '';
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _churchRoleFeedback = error.toString().replaceFirst(
+            'Exception: ',
+            '',
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _churchRoleLoading = false);
+    }
+  }
+
+  Future<void> _saveMemberChurchRole() async {
+    if (_churchRoleStatus == 'approved') return;
+    final requestedRole = _selectedChurchStatus == 'servant'
+        ? _selectedChurchRole
+        : '';
+    if (_selectedChurchStatus == 'servant' && requestedRole.isEmpty) {
+      setState(
+        () =>
+            _churchRoleFeedback = 'Sélectionnez un département pour continuer.',
+      );
+      return;
+    }
+
+    setState(() {
+      _churchRoleSaving = true;
+      _churchRoleFeedback = '';
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString(_memberSessionPrefsKey);
+      if (token == null || token.isEmpty) {
+        throw Exception('Session membre introuvable. Reconnectez-vous.');
+      }
+      final data = await _apiRequest(
+        '/api/members/profile/church-role',
+        body: {'churchRole': requestedRole},
+        headers: {'Authorization': 'Bearer $token'},
+      );
+      if (data is! Map ||
+          data['success'] != true ||
+          data['churchRole'] is! String ||
+          data['churchRoleStatus'] is! String) {
+        throw const FormatException(
+          'La réponse de mise à jour du statut est invalide.',
+        );
+      }
+      final savedRole = data['churchRole'] as String;
+      final savedStatus = data['churchRoleStatus'] as String;
+      if (mounted) {
+        setState(() {
+          _churchRole = savedRole;
+          _churchRoleStatus = savedStatus;
+          _selectedChurchRole = savedRole;
+          _selectedChurchStatus = savedRole.isEmpty ? 'member' : 'servant';
+          _churchRoleFeedback = savedStatus == 'pending'
+              ? 'Demande envoyée. Elle sera effective après validation de l’administration.'
+              : 'Demande annulée.';
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _churchRoleFeedback = error.toString().replaceFirst(
+            'Exception: ',
+            '',
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _churchRoleSaving = false);
+    }
+  }
+
+  Widget _buildChurchRoleSection(ColorScheme colors) {
+    final isApproved = _churchRoleStatus == 'approved';
+    final roleOptions = [
+      ..._memberChurchRoles,
+      if (_selectedChurchRole.isNotEmpty &&
+          !_memberChurchRoles.contains(_selectedChurchRole))
+        _selectedChurchRole,
+    ];
+    final canSave =
+        !_churchRoleLoading &&
+        !_churchRoleSaving &&
+        !isApproved &&
+        (_selectedChurchStatus == 'servant'
+            ? _selectedChurchRole.isNotEmpty &&
+                  (_churchRoleStatus != 'pending' ||
+                      _selectedChurchRole != _churchRole)
+            : _churchRoleStatus == 'pending' ||
+                  (_churchRoleStatus == 'rejected' && _churchRole.isNotEmpty));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Mon statut dans l’église',
+                style: TextStyle(
+                  color: colors.onSurface,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            IconButton(
+              key: const ValueKey('profile-refresh-church-role'),
+              tooltip: 'Actualiser mon statut',
+              onPressed: _churchRoleLoading ? null : _loadMemberChurchRole,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (_churchRoleLoading)
+          const LinearProgressIndicator()
+        else if (isApproved)
+          Text(
+            'Serviteur · $_churchRole (fonction validée par l’administration)',
+            key: const ValueKey('profile-church-role-approved'),
+            style: TextStyle(color: colors.primary),
+          )
+        else ...[
+          DropdownButtonFormField<String>(
+            key: const ValueKey('profile-church-status'),
+            initialValue: _selectedChurchStatus,
+            decoration: const InputDecoration(labelText: 'Statut'),
+            items: const [
+              DropdownMenuItem(value: 'member', child: Text('Membre')),
+              DropdownMenuItem(value: 'servant', child: Text('Serviteur')),
+            ],
+            onChanged: _churchRoleSaving
+                ? null
+                : (value) => setState(() {
+                    _selectedChurchStatus = value ?? 'member';
+                    if (value == 'member') _selectedChurchRole = '';
+                    _churchRoleFeedback = '';
+                  }),
+          ),
+          if (_selectedChurchStatus == 'servant') ...[
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              key: const ValueKey('profile-church-department'),
+              initialValue: _selectedChurchRole.isEmpty
+                  ? null
+                  : _selectedChurchRole,
+              decoration: const InputDecoration(
+                labelText: 'Fonction ou département',
+              ),
+              items: roleOptions
+                  .map(
+                    (role) => DropdownMenuItem(value: role, child: Text(role)),
+                  )
+                  .toList(),
+              onChanged: _churchRoleSaving
+                  ? null
+                  : (value) =>
+                        setState(() => _selectedChurchRole = value ?? ''),
+            ),
+          ],
+          if (_churchRoleStatus == 'pending')
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'Votre demande attend la validation de l’administration.',
+                key: ValueKey('profile-church-role-pending'),
+              ),
+            ),
+          if (_churchRoleStatus == 'rejected')
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'Votre demande a été refusée. Vous pouvez en soumettre une nouvelle.',
+                key: ValueKey('profile-church-role-rejected'),
+              ),
+            ),
+          const SizedBox(height: 10),
+          if (canSave || _churchRoleSaving)
+            FilledButton(
+              key: const ValueKey('profile-save-church-role'),
+              onPressed: canSave ? _saveMemberChurchRole : null,
+              child: Text(
+                _churchRoleSaving
+                    ? 'Envoi…'
+                    : _selectedChurchStatus == 'member'
+                    ? 'Annuler ma demande'
+                    : _churchRoleStatus == 'pending'
+                    ? 'Modifier ma demande'
+                    : 'Demander à devenir serviteur',
+              ),
+            ),
+        ],
+        if (_churchRoleFeedback.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _churchRoleFeedback,
+              key: const ValueKey('profile-church-role-feedback'),
+              style: TextStyle(
+                color: _churchRoleFeedback.startsWith('Demande ')
+                    ? colors.primary
+                    : colors.error,
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   Future<void> _changeMemberPhoto() async {
@@ -7047,6 +7319,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ),
                               ),
                             ],
+                            const SizedBox(height: 14),
+                            _buildChurchRoleSection(colors),
                             const SizedBox(height: 14),
                             Text(
                               'Votre compte est connecté.',
@@ -9660,6 +9934,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           'Logistique',
                           'NTIC',
                           'Administration',
+                          'Communication',
                           'Traduction',
                         ]
                         .map(
