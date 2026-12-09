@@ -659,7 +659,7 @@ function RegistrationRecord({
                 </select>
               </label>
               <label>
-                <span>Fonction</span>
+                <span>Modifier la fonction</span>
                 <select
                   value={registration.church_role || ""}
                   onChange={(event) => onUpdate(registration, { churchRole: event.target.value })}
@@ -2461,7 +2461,9 @@ export default function AdminDashboard() {
       }
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Mise à jour impossible.");
-      setNotice(`Fiche de ${registration.first_name} mise à jour.`);
+      setNotice(changes.churchRole !== undefined
+        ? `Fonction de ${registration.first_name} mise à jour.`
+        : `Fiche de ${registration.first_name} mise à jour.`);
       setLoading(true);
       await loadData(session.token, section, registrationPage);
     } catch (requestError) {
@@ -2839,7 +2841,7 @@ export default function AdminDashboard() {
                     <th scope="col">Naissance</th>
                     <th scope="col">Baptême</th>
                     <th scope="col">Statut dans l’église</th>
-                    <th scope="col">Fonction</th>
+                    <th scope="col">Modifier la fonction</th>
                     <th scope="col">Demande de serviteur</th>
                     <th scope="col">Compte</th>
                     <th scope="col">Inscription</th>
