@@ -681,6 +681,19 @@ export function createApp({
     }
     response.status(403).json({ message: "Vous n’avez pas accès à cette section." });
   };
+  const canManageAnnouncementType = (admin, type) =>
+    hasAdminPermission(admin, "announcements") ||
+    (type === "Formation" && hasAdminPermission(admin, "training"));
+  const requireAnnouncementManagementPermission = (request, response, next) => {
+    if (
+      hasAdminPermission(request.admin, "announcements") ||
+      hasAdminPermission(request.admin, "training")
+    ) {
+      next();
+      return;
+    }
+    response.status(403).json({ message: "Vous n’avez pas accès à cette section." });
+  };
   const authorizeRegistrationRead = (request, response, next) => {
     const permission = request.query.registrationKind === "formation"
       ? "training"
@@ -2130,7 +2143,10 @@ export function createApp({
     },
   );
 
-  app.get("/api/admin/annonces", requireAdminPermission("announcements"), (_request, response) => {
+  app.get("/api/admin/annonces", requireAnnouncementManagementPermission, (request, response) => {
+    const announcementFilter = hasAdminPermission(request.admin, "announcements")
+      ? ""
+      : "WHERE type = 'Formation'";
     const announcements = db.prepare(`
       SELECT id, title, type, date, lieu, orateur,
              orateur_image AS orateurImage, freq, contenu, image, published,
@@ -2139,7 +2155,7 @@ export function createApp({
              direct_day AS directDay,
              direct_time AS directTime,
              created_at, updated_at
-      FROM announcements ORDER BY id DESC
+      FROM announcements ${announcementFilter} ORDER BY id DESC
     `).all().map((announcement) => ({
       ...announcement,
       published: Boolean(announcement.published),
@@ -2151,7 +2167,7 @@ export function createApp({
 
   app.post(
     "/api/admin/uploads",
-    requireAdminPermission("announcements"),
+    requireAnnouncementManagementPermission,
     express.raw({ type: () => true, limit: "5mb" }),
     async (request, response, next) => {
       try {
@@ -2194,13 +2210,19 @@ export function createApp({
     },
   );
 
-  app.post("/api/admin/annonces", requireAdminPermission("announcements"), (request, response) => {
+  app.post("/api/admin/annonces", requireAnnouncementManagementPermission, (request, response) => {
     const parsed = announcementSchema.safeParse(request.body);
     if (!parsed.success) {
       response.status(400).json({ message: "Les informations de l’annonce sont invalides." });
       return;
     }
     const announcement = parsed.data;
+    if (!canManageAnnouncementType(request.admin, announcement.type)) {
+      response.status(403).json({
+        message: "Les administrateurs Formation peuvent publier uniquement des formations.",
+      });
+      return;
+    }
     if (!hasCarouselCapacity(db, announcement)) {
       response.status(400).json({
         message: "Le carrousel ne peut pas contenir plus de 7 annonces publiées.",
@@ -2231,7 +2253,7 @@ export function createApp({
     response.status(201).json({ id: result.lastInsertRowid, ...announcement });
   });
 
-  app.patch("/api/admin/annonces/:id", requireAdminPermission("announcements"), (request, response) => {
+  app.patch("/api/admin/annonces/:id", requireAnnouncementManagementPermission, (request, response) => {
     const id = Number(request.params.id);
     const parsed = announcementSchema.safeParse(request.body);
     if (!Number.isSafeInteger(id) || id < 1 || !parsed.success) {
@@ -2239,6 +2261,22 @@ export function createApp({
       return;
     }
     const announcement = parsed.data;
+    const currentAnnouncement = db.prepare(
+      "SELECT type FROM announcements WHERE id = ?",
+    ).get(id);
+    if (!currentAnnouncement) {
+      response.status(404).json({ message: "Annonce introuvable." });
+      return;
+    }
+    if (
+      !canManageAnnouncementType(request.admin, currentAnnouncement.type) ||
+      !canManageAnnouncementType(request.admin, announcement.type)
+    ) {
+      response.status(403).json({
+        message: "Les administrateurs Formation peuvent gérer uniquement des formations.",
+      });
+      return;
+    }
     if (!hasCarouselCapacity(db, announcement, id)) {
       response.status(400).json({
         message: "Le carrousel ne peut pas contenir plus de 7 annonces publiées.",
@@ -2276,10 +2314,23 @@ export function createApp({
     response.json({ id, ...announcement });
   });
 
-  app.delete("/api/admin/annonces/:id", requireAdminPermission("announcements"), (request, response) => {
+  app.delete("/api/admin/annonces/:id", requireAnnouncementManagementPermission, (request, response) => {
     const id = Number(request.params.id);
     if (!Number.isSafeInteger(id) || id < 1) {
       response.status(400).json({ message: "Identifiant d’annonce invalide." });
+      return;
+    }
+    const currentAnnouncement = db.prepare(
+      "SELECT type FROM announcements WHERE id = ?",
+    ).get(id);
+    if (!currentAnnouncement) {
+      response.status(404).json({ message: "Annonce introuvable." });
+      return;
+    }
+    if (!canManageAnnouncementType(request.admin, currentAnnouncement.type)) {
+      response.status(403).json({
+        message: "Les administrateurs Formation peuvent supprimer uniquement des formations.",
+      });
       return;
     }
     const deleted = db.prepare("DELETE FROM announcements WHERE id = ?").run(id);

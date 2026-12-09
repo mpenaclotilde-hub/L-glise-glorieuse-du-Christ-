@@ -2457,7 +2457,7 @@ export default function AdminDashboard() {
     registrations: ["Inscriptions", "Consultez et traitez les demandes d’adhésion."],
     members: ["Membres", "Retrouvez les adhésions et mettez à jour les informations des membres."],
     servants: ["Serviteurs", "Consultez les serviteurs et filtrez-les selon leur fonction."],
-    training: ["Formations", "Suivez les personnes en formation, leurs réussites et leurs résultats."],
+    training: ["Formations", "Publiez les formations proposées aux fidèles et suivez les inscriptions, validations et résultats."],
     donations: ["Dons", "Consultez les demandes de dons en attente d’activation."],
     visits: ["Visites prévues", "Consultez les demandes et préparez l’accueil des visiteurs."],
     prayers: ["Demandes de prière", "Consultez les demandes reçues dans l’application et suivez leur prise en charge."],
@@ -3319,7 +3319,14 @@ export default function AdminDashboard() {
       ) : section === "servants" ? (
         renderDirectorySection("servants")
       ) : section === "training" ? (
-        renderDirectorySection("training")
+        <>
+          <AdminAnnouncements
+            token={session.token}
+            onSessionExpired={expireSession}
+            typeFilter="Formation"
+          />
+          {renderDirectorySection("training")}
+        </>
       ) : section === "donations" ? (
         <section className="admin-content">
           <div className="admin-list-heading">

@@ -941,6 +941,7 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     adminHeaders,
   );
   assert.equal(createdSeminar.status, 201);
+  const createdSeminarData = await createdSeminar.json();
   const publicAnnouncementsWithSeminar = await (await request("/api/annonces")).json();
   assert.equal(publicAnnouncementsWithSeminar.length, 2);
   assert.equal(publicAnnouncementsWithSeminar[0].type, "Séminaire");
@@ -1010,6 +1011,71 @@ test("registrations are idempotent, validated duplicates are blocked, and donati
     adminHeaders,
   );
   assert.equal(assignTrainingAccess.status, 200);
+  const helperFormationUpload = await request("/api/admin/uploads", {
+    method: "POST",
+    headers: { ...helperHeaders, "Content-Type": "image/png" },
+    body: png,
+  });
+  assert.equal(helperFormationUpload.status, 201);
+  const helperFormationImage = await helperFormationUpload.json();
+  const helperFormationAnnouncement = {
+    ...announcement,
+    title: "Formation biblique",
+    type: "Formation",
+    countdownEnabled: false,
+    directDay: "",
+    directTime: "",
+    image: helperFormationImage.image,
+    showInCarousel: false,
+  };
+  const helperCreatedFormation = await jsonRequest(
+    "/api/admin/annonces",
+    "POST",
+    helperFormationAnnouncement,
+    helperHeaders,
+  );
+  assert.equal(helperCreatedFormation.status, 201);
+  const helperCreatedFormationData = await helperCreatedFormation.json();
+  const helperAnnouncements = await request("/api/admin/annonces", {
+    headers: helperHeaders,
+  });
+  assert.equal(helperAnnouncements.status, 200);
+  const helperAnnouncementData = await helperAnnouncements.json();
+  assert.deepEqual(
+    helperAnnouncementData.map((item) => item.type),
+    ["Formation"],
+  );
+  const helperCannotCreateCulte = await jsonRequest(
+    "/api/admin/annonces",
+    "POST",
+    announcement,
+    helperHeaders,
+  );
+  assert.equal(helperCannotCreateCulte.status, 403);
+  const helperCannotEditCulte = await jsonRequest(
+    `/api/admin/annonces/${createdSeminarData.id}`,
+    "PATCH",
+    { ...seminar, title: "Culte non autorisé" },
+    helperHeaders,
+  );
+  assert.equal(helperCannotEditCulte.status, 403);
+  const helperCannotDeleteCulte = await request(
+    `/api/admin/annonces/${createdSeminarData.id}`,
+    { method: "DELETE", headers: helperHeaders },
+  );
+  assert.equal(helperCannotDeleteCulte.status, 403);
+  const helperCannotChangeFormationType = await jsonRequest(
+    `/api/admin/annonces/${helperCreatedFormationData.id}`,
+    "PATCH",
+    { ...helperFormationAnnouncement, type: "Culte" },
+    helperHeaders,
+  );
+  assert.equal(helperCannotChangeFormationType.status, 403);
+  const helperDeleteFormation = await request(
+    `/api/admin/annonces/${helperCreatedFormationData.id}`,
+    { method: "DELETE", headers: helperHeaders },
+  );
+  assert.equal(helperDeleteFormation.status, 204);
   const helperPendingFormations = await request(
     "/api/admin/registrations?registrationKind=formation",
     { headers: helperHeaders },

@@ -30,6 +30,7 @@ const FREQUENCY_OPTIONS = [
   "3e dimanche du mois",
   "4e dimanche du mois",
 ];
+const ANNOUNCEMENT_TYPES = ["Culte", "Séminaire", "Prière", "Spéciaux", "Retraite"];
 
 async function fetchAnnouncements(token) {
   const response = await fetch(`${API}/api/admin/annonces`, {
@@ -60,9 +61,12 @@ export default function AdminAnnouncements({
   token,
   onSessionExpired,
   onViewRegistrations,
+  typeFilter,
 }) {
   const [announcements, setAnnouncements] = useState(readCachedAnnouncements);
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [form, setForm] = useState(() => (
+    typeFilter ? { ...EMPTY_FORM, type: typeFilter } : EMPTY_FORM
+  ));
   const [editingId, setEditingId] = useState(null);
   const [imageFile, setImageFile] = useState(null);
   const [speakerImageFile, setSpeakerImageFile] = useState(null);
@@ -72,19 +76,25 @@ export default function AdminAnnouncements({
   const [notice, setNotice] = useState("");
   const knownSpeakerPortrait =
     !speakerImageFile && !form.orateurImage ? getSpeakerPortrait(form.orateur) : "";
-  const publishedCount = announcements.filter((announcement) => announcement.published).length;
-  const carouselCount = announcements.filter(
+  const visibleAnnouncements = typeFilter
+    ? announcements.filter((announcement) => announcement.type === typeFilter)
+    : announcements.filter((announcement) => announcement.type !== "Formation");
+  const publishedCount = visibleAnnouncements.filter((announcement) => announcement.published).length;
+  const carouselCount = visibleAnnouncements.filter(
+    (announcement) => announcement.published && announcement.showInCarousel,
+  ).length;
+  const totalCarouselCount = announcements.filter(
     (announcement) => announcement.published && announcement.showInCarousel,
   ).length;
   const keepsCarouselSlot = announcements.some(
     (announcement) =>
       announcement.id === editingId && announcement.published && announcement.showInCarousel,
   );
-  const canAddCarouselSlide = carouselCount < 7 || keepsCarouselSlot;
-  const categoryMetrics = [...new Set(announcements.map((announcement) => announcement.type))]
+  const canAddCarouselSlide = totalCarouselCount < 7 || keepsCarouselSlot;
+  const categoryMetrics = [...new Set(visibleAnnouncements.map((announcement) => announcement.type))]
     .map((type) => ({
       label: type,
-      value: announcements.filter((announcement) => announcement.type === type).length,
+      value: visibleAnnouncements.filter((announcement) => announcement.type === type).length,
     }))
     .sort((left, right) => right.value - left.value);
   const maxCategoryCount = Math.max(...categoryMetrics.map((metric) => metric.value), 1);
@@ -131,7 +141,7 @@ export default function AdminAnnouncements({
   }, [token, onSessionExpired]);
 
   const resetForm = () => {
-    setForm(EMPTY_FORM);
+    setForm(typeFilter ? { ...EMPTY_FORM, type: typeFilter } : EMPTY_FORM);
     setImageFile(null);
     setSpeakerImageFile(null);
     setEditingId(null);
@@ -273,8 +283,16 @@ export default function AdminAnnouncements({
     <section className="admin-content">
       <div className="admin-list-heading">
         <div>
-          <h2>Gérer les événements, séminaires et carrousel</h2>
-          <p>Publiez vos activités et choisissez les images à afficher sur le carrousel d’accueil.</p>
+          <h2>
+            {typeFilter === "Formation"
+              ? "Publier et gérer les formations"
+              : "Gérer les événements et le carrousel"}
+          </h2>
+          <p>
+            {typeFilter === "Formation"
+              ? "Publiez les formations proposées aux fidèles et gérez leurs informations."
+              : "Publiez les activités de l’Église et choisissez les images du carrousel d’accueil."}
+          </p>
         </div>
         <button
           type="button"
@@ -289,11 +307,14 @@ export default function AdminAnnouncements({
       {error && <p className="admin-error" role="alert">{error}</p>}
       {notice && <p className="admin-notice" role="status">{notice}</p>}
 
-      <section className="admin-summary" aria-label="Résumé des annonces">
+      <section
+        className="admin-summary"
+        aria-label={typeFilter === "Formation" ? "Résumé des formations publiées" : "Résumé des annonces"}
+      >
         <article>
           <span className="admin-summary-icon"><Megaphone size={17} aria-hidden="true" /></span>
-          <span>Total des annonces</span>
-          <strong>{announcements.length}</strong>
+          <span>{typeFilter === "Formation" ? "Formations" : "Total des annonces"}</span>
+          <strong>{visibleAnnouncements.length}</strong>
         </article>
         <article>
           <span className="admin-summary-icon is-confirmed"><Megaphone size={17} aria-hidden="true" /></span>
@@ -303,7 +324,7 @@ export default function AdminAnnouncements({
         <article>
           <span className="admin-summary-icon is-pending"><Megaphone size={17} aria-hidden="true" /></span>
           <span>Brouillons</span>
-          <strong>{announcements.length - publishedCount}</strong>
+          <strong>{visibleAnnouncements.length - publishedCount}</strong>
         </article>
         <article>
           <span className="admin-summary-icon is-donations"><Megaphone size={17} aria-hidden="true" /></span>
@@ -312,12 +333,15 @@ export default function AdminAnnouncements({
         </article>
       </section>
 
-      <section className="admin-overview-grid" aria-label="Statistiques des annonces">
+      <section
+        className="admin-overview-grid"
+        aria-label={typeFilter === "Formation" ? "Statistiques des formations" : "Statistiques des annonces"}
+      >
         <article className="admin-analytics-card">
           <div className="admin-panel-heading">
             <div>
               <span className="admin-panel-eyebrow">CONTENU</span>
-              <h2>Répartition par catégorie</h2>
+              <h2>{typeFilter === "Formation" ? "État des formations" : "Répartition par catégorie"}</h2>
             </div>
             <span className="admin-panel-icon"><Megaphone size={17} aria-hidden="true" /></span>
           </div>
@@ -341,13 +365,13 @@ export default function AdminAnnouncements({
         </article>
         <AdminDonutCard
           eyebrow="PUBLICATION"
-          title="Annonces publiées"
+          title={typeFilter === "Formation" ? "Formations publiées" : "Annonces publiées"}
           value={publishedCount}
-          total={announcements.length}
+          total={visibleAnnouncements.length}
           centerLabel="publiées"
           metrics={[
             { label: "Publiées", value: publishedCount, className: "is-confirmed" },
-            { label: "Brouillons", value: announcements.length - publishedCount, className: "is-pending" },
+            { label: "Brouillons", value: visibleAnnouncements.length - publishedCount, className: "is-pending" },
             { label: "Dans le carrousel", value: carouselCount, className: "is-role" },
           ]}
         />
@@ -356,14 +380,14 @@ export default function AdminAnnouncements({
       <form className="admin-announcement-form" onSubmit={submit}>
         <h3>
           {editingId
-            ? "Modifier l’annonce"
+            ? typeFilter === "Formation" ? "Modifier la formation" : "Modifier l’annonce"
             : form.type === "Formation"
               ? "Nouvelle formation"
               : "Nouvelle annonce"}
         </h3>
         {form.type === "Formation" && (
           <p className="admin-announcement-file">
-            Publiez la formation et ajoutez une image au carrousel. Les demandes d’inscription seront visibles dans la rubrique Inscriptions, avec le nom de la formation.
+            La formation publiée sera proposée aux fidèles. Les demandes d’inscription et leur suivi restent dans cette rubrique.
           </p>
         )}
         <div className="admin-announcement-fields">
@@ -371,14 +395,16 @@ export default function AdminAnnouncements({
             Titre
             <input name="title" value={form.title} onChange={updateForm} maxLength={120} required />
           </label>
-          <label>
-            Catégorie
-            <select name="type" value={form.type} onChange={updateForm}>
-              {["Culte", "Formation", "Séminaire", "Prière", "Spéciaux", "Retraite"].map((type) => (
+          {!typeFilter && (
+            <label>
+              Catégorie
+              <select name="type" value={form.type} onChange={updateForm}>
+                {ANNOUNCEMENT_TYPES.map((type) => (
                 <option key={type} value={type}>{type}</option>
-              ))}
-            </select>
-          </label>
+                ))}
+              </select>
+            </label>
+          )}
           <label>
             Date
             <input name="date" value={form.date} onChange={updateForm} maxLength={80} placeholder="Ex. dimanche à 10 h" />
@@ -501,7 +527,7 @@ export default function AdminAnnouncements({
           </label>
         </div>
         <p className="admin-announcement-file">
-          Carrousel : {carouselCount}/7 images maximum, avec un défilement toutes les 5 secondes.
+          Carrousel : {totalCarouselCount}/7 images maximum, avec un défilement toutes les 5 secondes.
         </p>
         {imageFile && <p className="admin-announcement-file">Image sélectionnée : {imageFile.name}</p>}
         {!imageFile && form.image && (
@@ -531,7 +557,11 @@ export default function AdminAnnouncements({
         )}
         <div className="admin-announcement-actions">
           <button className="admin-primary-button" type="submit" disabled={saving}>
-            {saving ? "Enregistrement…" : editingId ? "Enregistrer" : "Créer l’annonce"}
+            {saving
+              ? "Enregistrement…"
+              : editingId
+                ? "Enregistrer"
+                : typeFilter === "Formation" ? "Publier la formation" : "Créer l’annonce"}
           </button>
           {editingId && (
             <button className="admin-secondary-button" type="button" onClick={resetForm}>
@@ -541,13 +571,19 @@ export default function AdminAnnouncements({
         </div>
       </form>
 
-      {loading && announcements.length === 0 ? (
-        <p className="admin-empty">Chargement des annonces…</p>
-      ) : announcements.length === 0 ? (
-        <p className="admin-empty">Aucune annonce pour le moment.</p>
+      {loading && visibleAnnouncements.length === 0 ? (
+        <p className="admin-empty">
+          {typeFilter === "Formation" ? "Chargement des formations…" : "Chargement des annonces…"}
+        </p>
+      ) : visibleAnnouncements.length === 0 ? (
+        <p className="admin-empty">
+          {typeFilter === "Formation"
+            ? "Aucune formation publiée pour le moment."
+            : "Aucune annonce pour le moment."}
+        </p>
       ) : (
         <div className="admin-record-list">
-          {announcements.map((announcement) => (
+          {visibleAnnouncements.map((announcement) => (
             <article className="admin-record" key={announcement.id}>
               <div className="admin-record-main">
                 <div className="admin-record-title">
@@ -566,7 +602,7 @@ export default function AdminAnnouncements({
                 </p>
               </div>
               <div className="admin-record-actions">
-                {announcement.type === "Formation" && (
+                {announcement.type === "Formation" && !typeFilter && onViewRegistrations && (
                   <button
                     type="button"
                     className="admin-secondary-button"
