@@ -99,8 +99,9 @@ generate its public domain.
 - The **Direct** dashboard section is reserved for administrators with the
   `live` permission. It can hide or show YouTube inside the mobile app without
   stopping the YouTube broadcast, and manage a separate LiveKit private stream
-  with camera resolutions from 320p to 1080p. Confirmed members can view that
-  stream using `POST /api/members/live/token`; unconfirmed accounts are denied.
+  with camera resolutions from 320p to 1080p. Authenticated membership
+  accounts in pending or confirmed status can view that stream using
+  `POST /api/members/live/token`; rejected accounts are denied.
   The admin status, visibility, start, publisher-token, and stop endpoints are
   under `/api/admin/live`.
 - The **Membres** dashboard provides a paginated member directory with contact

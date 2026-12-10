@@ -64,6 +64,30 @@ Future<void> _waitForReadingPassage(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('Live resolution selector reports the chosen quality', (
+    WidgetTester tester,
+  ) async {
+    String? selectedResolution;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LiveResolutionSelector(
+            value: '720p',
+            onChanged: (resolution) => selectedResolution = resolution,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('live-resolution-selector')));
+    await tester.pumpAndSettle();
+    expect(find.text('320p'), findsOneWidget);
+    await tester.tap(find.text('480p'));
+    await tester.pumpAndSettle();
+
+    expect(selectedResolution, '480p');
+  });
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     rootBundle.evict('assets/plan_lecture.json');

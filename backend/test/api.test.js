@@ -1507,7 +1507,7 @@ test("pending members can log in and receive access after admin approval", async
     {},
     { Authorization: `Bearer ${pendingSession.token}` },
   );
-  assert.equal(pendingLiveToken.status, 403);
+  assert.equal(pendingLiveToken.status, 503);
 
   const duplicate = await memberMultipartRequest("/api/members/register", {
     firstName: "Aline",
@@ -1533,6 +1533,20 @@ test("pending members can log in and receive access after admin approval", async
   });
   assert.equal(adminLogin.status, 200);
   const { token } = await adminLogin.json();
+
+  const liveStatusResponse = await jsonRequest(
+    "/api/admin/live",
+    "GET",
+    undefined,
+    { Authorization: `Bearer ${token}` },
+  );
+  assert.equal(liveStatusResponse.status, 200);
+  const liveStatus = await liveStatusResponse.json();
+  assert.ok(
+    liveStatus.privateLive.authorizedMembers.some(
+      (member) => member.status === "pending",
+    ),
+  );
 
   const profilePhotoResponse = await fetch(
     `${baseUrl}/api/admin/registrations/${registered.registration.id}/photo`,
@@ -1829,6 +1843,14 @@ test("pending members can log in and receive access after admin approval", async
   );
   assert.equal(rejectedStatus.status, 200);
   assert.equal((await rejectedStatus.json()).status, "rejected");
+
+  const rejectedLiveToken = await jsonRequest(
+    "/api/members/live/token",
+    "POST",
+    {},
+    { Authorization: `Bearer ${pendingSession.token}` },
+  );
+  assert.equal(rejectedLiveToken.status, 403);
 
   const rejectedLogin = await jsonRequest("/api/members/login", "POST", {
     identifier: "aline@example.org",

@@ -1873,8 +1873,8 @@ export function createApp({
   });
 
   app.post("/api/members/live/token", authenticateMember, async (request, response) => {
-    if (request.member.status !== "confirmed") {
-      response.status(403).json({ message: "Seuls les membres confirmés peuvent rejoindre le direct." });
+    if (!["pending", "confirmed"].includes(request.member.status)) {
+      response.status(403).json({ message: "Ce compte ne peut pas rejoindre le direct." });
       return;
     }
     if (!liveKitRoomService) {
@@ -2302,16 +2302,17 @@ export function createApp({
         .map(({ id }) => id),
     );
     const authorizedMembers = db.prepare(`
-      SELECT id, first_name, last_name
+      SELECT id, first_name, last_name, status
       FROM registrations
       WHERE registration_kind = 'membership'
         AND activity_key = ?
-        AND status = 'confirmed'
+        AND status IN ('pending', 'confirmed')
       ORDER BY last_name COLLATE NOCASE, first_name COLLATE NOCASE
     `).all(MEMBER_APP_ACTIVITY_KEY)
       .map((member) => ({
         firstName: member.first_name,
         lastName: member.last_name,
+        status: member.status,
         connected: onlineRegistrationIds.has(member.id),
       }));
     const privateViewerCount = activeParticipants === null

@@ -6400,7 +6400,11 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
   position: relative;
   display: flex;
   min-width: 0;
+  min-height: 0;
   flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: 25px 16px 18px;
   border-right: 1px solid #e6ecf5;
   border-radius: 0;
@@ -7588,12 +7592,19 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
     bottom: 0;
     left: 0;
     width: min(280px, 85vw);
-    min-height: 100dvh;
+    box-sizing: border-box;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 0;
     overflow-y: auto;
+    overscroll-behavior-y: contain;
     padding: 25px 16px 18px;
     box-shadow: 12px 0 32px rgba(35, 40, 92, 0.16);
     transform: translateX(-105%);
     transition: transform 220ms ease;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
   }
 
   .admin-sidebar.is-open {

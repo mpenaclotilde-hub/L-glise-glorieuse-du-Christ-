@@ -211,7 +211,7 @@ export default function AdminLiveStudio({
       <div className="admin-list-heading">
         <div>
           <h2>Gestion des directs</h2>
-          <p>Gérez l’affichage YouTube et diffusez un direct privé aux membres confirmés.</p>
+          <p>Gérez YouTube et diffusez un direct privé aux comptes membres connectés, y compris en attente.</p>
         </div>
         <button
           type="button"
@@ -260,7 +260,7 @@ export default function AdminLiveStudio({
             <p>
               {privateLive?.actif
                 ? `${privateLive.title} · ${privateLive.resolution}`
-                : "Visible uniquement par les membres confirmés"}
+                : "Accessible aux comptes membres connectés"}
             </p>
           </div>
           <span className={`admin-live-status${privateLive?.actif ? " is-live" : ""}`}>
@@ -350,16 +350,19 @@ export default function AdminLiveStudio({
         <div className="admin-live-card-heading">
           <div>
             <h3><Eye size={18} aria-hidden="true" /> Accès au direct privé</h3>
-            <p>{authorizedMembers.length} membre(s) confirmé(s) autorisé(s)</p>
+            <p>{authorizedMembers.length} compte(s) membre(s) autorisé(s), en attente ou confirmé(s)</p>
           </div>
         </div>
         {authorizedMembers.length === 0 ? (
-          <p className="admin-empty">Aucun membre confirmé pour le moment.</p>
+          <p className="admin-empty">Aucun compte membre autorisé pour le moment.</p>
         ) : (
           <ul className="admin-live-members">
             {authorizedMembers.map((member, index) => (
               <li key={`${member.firstName}-${member.lastName}-${index}`}>
-                <span>{member.firstName} {member.lastName}</span>
+                <span>
+                  {member.firstName} {member.lastName}
+                  {member.status === "pending" ? " · En attente" : " · Confirmé"}
+                </span>
                 <span className={member.connected ? "is-connected" : ""}>
                   {member.connected ? "Connecté" : "Autorisé"}
                 </span>

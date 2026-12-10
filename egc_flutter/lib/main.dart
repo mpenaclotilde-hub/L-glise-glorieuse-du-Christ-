@@ -194,6 +194,87 @@ Future<void> _enableImmersiveSystemUi() async {
   }
 }
 
+class _LiveFullscreenPlayer extends StatefulWidget {
+  const _LiveFullscreenPlayer({
+    required this.track,
+    required this.resolution,
+    required this.onResolutionChanged,
+  });
+
+  final RemoteVideoTrack track;
+  final String resolution;
+  final ValueChanged<String> onResolutionChanged;
+
+  @override
+  State<_LiveFullscreenPlayer> createState() => _LiveFullscreenPlayerState();
+}
+
+class _LiveFullscreenPlayerState extends State<_LiveFullscreenPlayer> {
+  late String _resolution = widget.resolution;
+
+  void _selectResolution(String resolution) {
+    setState(() => _resolution = resolution);
+    widget.onResolutionChanged(resolution);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colors.black,
+    body: SafeArea(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: VideoTrackRenderer(
+                widget.track,
+                fit: VideoViewFit.contain,
+              ),
+            ),
+          ),
+          Positioned(
+            top: 8,
+            left: 12,
+            right: 12,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                IconButton.filledTonal(
+                  tooltip: 'Quitter le plein écran',
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      const Text(
+                        'Qualité',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                      const SizedBox(width: 8),
+                      LiveResolutionSelector(
+                        value: _resolution,
+                        dark: true,
+                        onChanged: _selectResolution,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 Future<void> _initializeNotifications() async {
   tz_data.initializeTimeZones();
   final timezone = await FlutterTimezone.getLocalTimezone();
@@ -4688,6 +4769,55 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
   }
 }
 
+const _liveViewerResolutions = <String, VideoDimensions>{
+  '1080p': VideoDimensions(1920, 1080),
+  '720p': VideoDimensions(1280, 720),
+  '480p': VideoDimensions(854, 480),
+  '360p': VideoDimensions(640, 360),
+  '320p': VideoDimensions(568, 320),
+};
+
+class LiveResolutionSelector extends StatelessWidget {
+  const LiveResolutionSelector({
+    required this.value,
+    required this.onChanged,
+    this.dark = false,
+    super.key,
+  });
+
+  final String value;
+  final ValueChanged<String> onChanged;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedValue = _liveViewerResolutions.containsKey(value)
+        ? value
+        : '720p';
+    return DropdownButtonHideUnderline(
+      child: DropdownButton<String>(
+        key: const ValueKey('live-resolution-selector'),
+        value: selectedValue,
+        dropdownColor: dark ? const Color(0xFF202124) : null,
+        style: TextStyle(
+          color: dark ? Colors.white : null,
+          fontWeight: FontWeight.w700,
+        ),
+        iconEnabledColor: dark ? Colors.white : null,
+        items: _liveViewerResolutions.keys
+            .map(
+              (resolution) =>
+                  DropdownMenuItem(value: resolution, child: Text(resolution)),
+            )
+            .toList(),
+        onChanged: (resolution) {
+          if (resolution != null) onChanged(resolution);
+        },
+      ),
+    );
+  }
+}
+
 class LiveScreen extends StatefulWidget {
   const LiveScreen({super.key});
 
@@ -4700,6 +4830,8 @@ class _LiveScreenState extends State<LiveScreen> {
   Room? _room;
   EventsListener<RoomEvent>? _roomListener;
   RemoteVideoTrack? _videoTrack;
+  RemoteTrackPublication<RemoteVideoTrack>? _videoPublication;
+  String _selectedResolution = '720p';
   String _liveError = '';
   bool _joining = false;
 
@@ -4735,7 +4867,7 @@ class _LiveScreenState extends State<LiveScreen> {
       final memberToken = prefs.getString(_memberSessionPrefsKey);
       if (memberToken == null || memberToken.isEmpty) {
         throw Exception(
-          'Connectez-vous avec un compte membre confirmé pour rejoindre le direct.',
+          'Connectez-vous avec un compte membre pour rejoindre le direct.',
         );
       }
       final data = await _apiRequest(
@@ -4743,30 +4875,53 @@ class _LiveScreenState extends State<LiveScreen> {
         body: const {},
         headers: {'Authorization': 'Bearer $memberToken'},
       ) as Map<String, dynamic>;
+      final serverResolution = data['resolution']?.toString();
+      if (serverResolution != null &&
+          _liveViewerResolutions.containsKey(serverResolution)) {
+        _selectedResolution = serverResolution;
+      }
       room = Room(roomOptions: const RoomOptions(adaptiveStream: true));
       listener = room.createListener()
         ..on<TrackSubscribedEvent>((event) {
-          if (event.track is RemoteVideoTrack && mounted) {
-            setState(() => _videoTrack = event.track as RemoteVideoTrack);
+          if (event.track is RemoteVideoTrack &&
+              event.publication is RemoteTrackPublication<RemoteVideoTrack> &&
+              mounted) {
+            setState(() {
+              _videoTrack = event.track as RemoteVideoTrack;
+              _videoPublication =
+                  event.publication as RemoteTrackPublication<RemoteVideoTrack>;
+            });
+            unawaited(_setPlaybackResolution(_selectedResolution));
           }
         })
         ..on<TrackUnsubscribedEvent>((event) {
           if (identical(event.track, _videoTrack) && mounted) {
-            setState(() => _videoTrack = null);
+            setState(() {
+              _videoTrack = null;
+              _videoPublication = null;
+            });
           }
         })
         ..on<RoomDisconnectedEvent>((_) {
-          if (mounted) setState(() => _videoTrack = null);
+          if (mounted) {
+            setState(() {
+              _videoTrack = null;
+              _videoPublication = null;
+            });
+          }
         });
       await room.connect(data['serverUrl'] as String, data['token'] as String);
+      RemoteVideoTrack? videoTrack;
+      RemoteTrackPublication<RemoteVideoTrack>? videoPublication;
       for (final participant in room.remoteParticipants.values) {
         for (final publication in participant.videoTrackPublications) {
           if (publication.track case final RemoteVideoTrack track) {
-            _videoTrack = track;
+            videoTrack = track;
+            videoPublication = publication;
             break;
           }
         }
-        if (_videoTrack != null) break;
+        if (videoTrack != null) break;
       }
       if (!mounted) {
         await listener.dispose();
@@ -4776,7 +4931,12 @@ class _LiveScreenState extends State<LiveScreen> {
       setState(() {
         _room = room;
         _roomListener = listener;
+        _videoTrack = videoTrack;
+        _videoPublication = videoPublication;
       });
+      if (videoPublication != null) {
+        await _setPlaybackResolution(_selectedResolution);
+      }
     } catch (error) {
       await listener?.dispose();
       await room?.disconnect();
@@ -4790,6 +4950,74 @@ class _LiveScreenState extends State<LiveScreen> {
     }
   }
 
+  Future<void> _setPlaybackResolution(String resolution) async {
+    final dimensions = _liveViewerResolutions[resolution];
+    final publication = _videoPublication;
+    if (dimensions == null || publication == null) return;
+
+    try {
+      await publication.setVideoDimensions(dimensions);
+      if (mounted) {
+        setState(() {
+          _selectedResolution = resolution;
+          _liveError = '';
+        });
+      }
+    } on Exception catch (error, stackTrace) {
+      debugPrint(
+        'Impossible de modifier la qualité du direct : $error\n$stackTrace',
+      );
+      if (mounted) {
+        setState(() => _liveError = 'Impossible de modifier la qualité vidéo.');
+      }
+    }
+  }
+
+  Future<void> _openFullscreenPlayer() async {
+    final videoTrack = _videoTrack;
+    if (videoTrack == null) return;
+
+    try {
+      await SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => _LiveFullscreenPlayer(
+            track: videoTrack,
+            resolution: _selectedResolution,
+            onResolutionChanged: (resolution) =>
+                unawaited(_setPlaybackResolution(resolution)),
+          ),
+        ),
+      );
+    } on PlatformException catch (error, stackTrace) {
+      debugPrint(
+        'Impossible d’agrandir la vidéo du direct : $error\n$stackTrace',
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Impossible d’ouvrir le lecteur en plein écran.'),
+          ),
+        );
+      }
+    } finally {
+      try {
+        await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+      } on PlatformException catch (error, stackTrace) {
+        debugPrint(
+          'Impossible de restaurer l’orientation après le direct : '
+          '$error\n$stackTrace',
+        );
+      }
+      await _enableImmersiveSystemUi();
+    }
+  }
+
   Future<void> _leavePrivateLive() async {
     final listener = _roomListener;
     final room = _room;
@@ -4797,6 +5025,7 @@ class _LiveScreenState extends State<LiveScreen> {
       _room = null;
       _roomListener = null;
       _videoTrack = null;
+      _videoPublication = null;
     });
     await listener?.dispose();
     await room?.disconnect();
@@ -4871,10 +5100,44 @@ class _LiveScreenState extends State<LiveScreen> {
                           const SizedBox(height: 12),
                           AspectRatio(
                             aspectRatio: 16 / 9,
-                            child: VideoTrackRenderer(
-                              _videoTrack!,
-                              fit: VideoViewFit.cover,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: VideoTrackRenderer(
+                                    _videoTrack!,
+                                    fit: VideoViewFit.contain,
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 8,
+                                  right: 8,
+                                  child: IconButton.filledTonal(
+                                    tooltip: 'Agrandir la vidéo',
+                                    onPressed: _openFullscreenPlayer,
+                                    icon: const Icon(Icons.fullscreen),
+                                  ),
+                                ),
+                              ],
                             ),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              const Text('Qualité vidéo'),
+                              const Spacer(),
+                              LiveResolutionSelector(
+                                value: _selectedResolution,
+                                onChanged: (resolution) => unawaited(
+                                  _setPlaybackResolution(resolution),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const Text(
+                            'La qualité réelle dépend de la source et du réseau.',
+                            style: TextStyle(fontSize: 12),
                           ),
                         ],
                         const SizedBox(height: 12),
