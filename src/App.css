@@ -3454,6 +3454,134 @@ html[data-theme="dark"] .personalized-plan-check input {
   background: var(--app-card);
 }
 
+.admin-live-studio {
+  display: grid;
+  gap: 16px;
+}
+
+.admin-live-card {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--app-border);
+  border-radius: 16px;
+  background: var(--app-bg);
+}
+
+.admin-live-card-heading,
+.admin-live-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-live-card-heading h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.admin-live-card-heading p,
+.admin-live-card > small {
+  margin: 5px 0 0;
+  color: var(--app-muted);
+}
+
+.admin-live-status {
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #edf0f5;
+  color: #536174;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.admin-live-status.is-live {
+  background: #ffe8e8;
+  color: #b42318;
+}
+
+.admin-live-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+
+.admin-live-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.admin-live-form input,
+.admin-live-form select {
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-bg);
+  color: inherit;
+}
+
+.admin-live-preview {
+  display: grid;
+  min-height: 220px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #101828;
+  color: white;
+  text-align: center;
+}
+
+.admin-live-preview video {
+  width: 100%;
+  max-height: min(60vh, 560px);
+  object-fit: contain;
+}
+
+.admin-live-actions {
+  flex-wrap: wrap;
+}
+
+.admin-live-members {
+  display: grid;
+  max-height: 360px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.admin-live-members li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.admin-live-members li span:last-child {
+  color: var(--app-muted);
+}
+
+.admin-live-members li .is-connected {
+  color: #16834a;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .admin-live-card-heading,
+  .admin-live-actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
 .admin-list-heading {
   display: flex;
   align-items: flex-end;

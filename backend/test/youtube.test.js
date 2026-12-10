@@ -65,5 +65,41 @@ test("live endpoint returns the redirected video and prevents stale caching", as
   const response = await fetch(`${baseUrl}/api/live`);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "no-store");
-  assert.deepEqual(await response.json(), { actif: true, videoId: "livevideo01" });
+  const liveStatus = await response.json();
+  assert.equal(liveStatus.actif, true);
+  assert.equal(liveStatus.youtube.actif, true);
+  assert.equal(liveStatus.youtube.visible, true);
+  assert.equal(liveStatus.youtube.videoId, "livevideo01");
+  assert.equal(liveStatus.youtube.viewerCount, null);
+  assert.equal(liveStatus.privateLive.actif, false);
+
+  const login = await fetch(`${baseUrl}/api/admin/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD }),
+  });
+  const { token } = await login.json();
+  const adminHeaders = {
+    Authorization: `Bearer ${token}`,
+    "Content-Type": "application/json",
+  };
+  const hidden = await fetch(`${baseUrl}/api/admin/live/youtube-visibility`, {
+    method: "PATCH",
+    headers: adminHeaders,
+    body: JSON.stringify({ visible: false }),
+  });
+  assert.equal(hidden.status, 200);
+  assert.deepEqual(await hidden.json(), { success: true, visible: false });
+
+  const hiddenStatusResponse = await fetch(`${baseUrl}/api/live`);
+  const hiddenStatus = await hiddenStatusResponse.json();
+  assert.equal(hiddenStatus.actif, false);
+  assert.equal(hiddenStatus.youtube.actif, true);
+  assert.equal(hiddenStatus.youtube.visible, false);
+
+  const adminStatus = await fetch(`${baseUrl}/api/admin/live`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.equal(adminStatus.status, 200);
+  assert.equal((await adminStatus.json()).youtube.visible, false);
 });

@@ -21,6 +21,7 @@ import {
   Megaphone,
   Moon,
   RefreshCw,
+  Radio,
   Settings,
   ShieldCheck,
   Sun,
@@ -32,6 +33,7 @@ import {
   X,
 } from "lucide-react";
 import AdminAnnouncements from "./AdminAnnouncements.jsx";
+import AdminLiveStudio from "./AdminLiveStudio.jsx";
 import AdminDonutCard from "./AdminDonutCard.jsx";
 import AnimatedNumber from "./AnimatedNumber.jsx";
 import adminDarkLogo from "../assets/logoNew-transparent.png";
@@ -73,6 +75,7 @@ const ADMIN_PERMISSION_OPTIONS = [
   { key: "prayers", label: "Demandes de prière", Icon: Heart },
   { key: "testimonies", label: "Témoignages", Icon: Mic },
   { key: "announcements", label: "Annonces", Icon: Megaphone },
+  { key: "live", label: "Direct", Icon: Radio },
 ];
 const ADMIN_PERMISSION_KEYS = ADMIN_PERMISSION_OPTIONS.map(({ key }) => key);
 
@@ -2879,6 +2882,7 @@ export default function AdminDashboard() {
     prayers: ["Demandes de prière", "Consultez les demandes reçues dans l’application et suivez leur prise en charge."],
     testimonies: ["Témoignages", "Consultez et gérez les témoignages en privé."],
     announcements: ["Annonces", "Publiez et gérez les événements de la communauté."],
+    live: ["Direct", "Gérez les directs YouTube et les diffusions privées aux membres."],
     settings: ["Paramètres", "Gérez les comptes administrateurs de l’Église."],
   }[section];
   const toggleAdminTheme = () => {
@@ -3330,7 +3334,7 @@ export default function AdminDashboard() {
               <h1>{sectionCopy[0]}</h1>
               <p>{sectionCopy[1]}</p>
             </div>
-            {section !== "announcements" && section !== "settings" && (
+            {section !== "announcements" && section !== "settings" && section !== "live" && (
               <button
                 type="button"
                 className={`admin-refresh${loading ? " is-loading" : ""}`}
@@ -3360,6 +3364,14 @@ export default function AdminDashboard() {
               </button>
             )}
           </header>
+
+          <div hidden={section !== "live"}>
+            <AdminLiveStudio
+              token={session.token}
+              active={section === "live"}
+              onSessionExpired={expireSession}
+            />
+          </div>
 
           {section === "overview" && (
             <>
@@ -3670,7 +3682,7 @@ export default function AdminDashboard() {
           {error && <p className="admin-error" role="alert">{error}</p>}
           {notice && <p className="admin-notice" role="status">{notice}</p>}
 
-          {section === "overview" ? null : section === "registrations" ? (
+          {section === "overview" || section === "live" ? null : section === "registrations" ? (
         <section className="admin-content">
           <div className="admin-list-heading">
             <div>

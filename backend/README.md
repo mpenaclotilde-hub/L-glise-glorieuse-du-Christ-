@@ -42,6 +42,9 @@ does not overwrite an existing account.
    - `YOUTUBE_CHANNEL_ID=UCQi00Q-CJ5mGtbeMnrlqc4Q`
    - `YOUTUBE_API_KEY` to a YouTube Data API v3 key. Keep it on the backend
      only; it is required to load every public upload in the website archive.
+   - `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` from the LiveKit
+     Cloud project. Keep the key and secret on the backend only; without all
+     three values, private live streaming stays disabled.
 4. Deploy the service. Railway uses `railway.json` to start the API and check
    `/api/health`. Generate a public domain in the service's Networking settings;
    that HTTPS domain is the API URL.
@@ -93,6 +96,13 @@ generate its public domain.
   four Sunday services.
 - Admin login at `POST /api/admin/auth/login` with a 20-minute JWT.
 - Admin-only registration list and status changes under `/api/admin`.
+- The **Direct** dashboard section is reserved for administrators with the
+  `live` permission. It can hide or show YouTube inside the mobile app without
+  stopping the YouTube broadcast, and manage a separate LiveKit private stream
+  with camera resolutions from 320p to 1080p. Confirmed members can view that
+  stream using `POST /api/members/live/token`; unconfirmed accounts are denied.
+  The admin status, visibility, start, publisher-token, and stop endpoints are
+  under `/api/admin/live`.
 - The **Membres** dashboard provides a paginated member directory with contact
   details, address, birth date, baptism response, church status, and function.
   Baptism totals include baptized, not baptized, and unspecified responses;

@@ -15,6 +15,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:livekit_client/livekit_client.dart' hide ConnectionState;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -205,7 +206,9 @@ Future<void> _initializeNotifications() async {
 }
 
 class EgcApp extends StatefulWidget {
-  const EgcApp({super.key});
+  const EgcApp({super.key, this.networkStatusCheck});
+
+  final Future<bool> Function()? networkStatusCheck;
 
   @override
   State<EgcApp> createState() => _EgcAppState();
@@ -235,7 +238,7 @@ class _EgcAppState extends State<EgcApp> {
       theme: _buildEgcTheme(Brightness.light, _settings),
       darkTheme: _buildEgcTheme(Brightness.dark, _settings),
       themeMode: ThemeMode.system,
-      home: const HomeShell(),
+      home: HomeShell(networkStatusCheck: widget.networkStatusCheck),
       builder: (context, child) => _EgcAppSettingsScope(
         settings: _settings,
         child: MediaQuery(
@@ -1024,7 +1027,9 @@ Widget _eventInfo(String label, Object value, {bool gold = false}) => Container(
 );
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({super.key, this.networkStatusCheck});
+
+  final Future<bool> Function()? networkStatusCheck;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -1387,7 +1392,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           ]
         : _memberSessionActive
         ? <Widget>[
-            _tabNavigator(0, HomeScreen(key: _homeScreenKey)),
+            _tabNavigator(
+              0,
+              HomeScreen(
+                key: _homeScreenKey,
+                networkStatusCheck: widget.networkStatusCheck,
+              ),
+            ),
             _tabNavigator(1, BibleScreen(key: _bibleScreenKey)),
             _tabNavigator(2, const GiveScreen()),
             _tabNavigator(
@@ -1401,6 +1412,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               HomeScreen(
                 key: _homeScreenKey,
                 onSignIn: () => unawaited(_openMemberAuth()),
+                networkStatusCheck: widget.networkStatusCheck,
               ),
             ),
             _tabNavigator(1, BibleScreen(key: _bibleScreenKey)),
@@ -1622,7 +1634,7 @@ class _DirectCountdownCardState extends State<DirectCountdownCard> {
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.onSignIn});
+  const HomeScreen({super.key, this.onSignIn, this.networkStatusCheck});
 
   static const features = <(String, IconData, String, String)>[
     ('Bible', Icons.menu_book, 'bible', 'bible-reading.jpg'),
@@ -1645,6 +1657,7 @@ class HomeScreen extends StatefulWidget {
   ];
 
   final VoidCallback? onSignIn;
+  final Future<bool> Function()? networkStatusCheck;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -1920,9 +1933,14 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _checkNetworkStatus() async {
     var online = false;
     try {
-      final addresses = await InternetAddress.lookup('example.com')
-          .timeout(const Duration(seconds: 5));
-      online = addresses.any((address) => address.rawAddress.isNotEmpty);
+      final check = widget.networkStatusCheck;
+      if (check != null) {
+        online = await check();
+      } else {
+        final addresses = await InternetAddress.lookup('example.com')
+            .timeout(const Duration(seconds: 5));
+        online = addresses.any((address) => address.rawAddress.isNotEmpty);
+      }
     } on SocketException catch (error) {
       debugPrint('Accueil : aucun accès réseau détecté : $error');
     } on TimeoutException catch (error) {
@@ -4670,8 +4688,26 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
   }
 }
 
-class LiveScreen extends StatelessWidget {
+class LiveScreen extends StatefulWidget {
   const LiveScreen({super.key});
+
+  @override
+  State<LiveScreen> createState() => _LiveScreenState();
+}
+
+class _LiveScreenState extends State<LiveScreen> {
+  late Future<Map<String, dynamic>> _live;
+  Room? _room;
+  EventsListener<RoomEvent>? _roomListener;
+  RemoteVideoTrack? _videoTrack;
+  String _liveError = '';
+  bool _joining = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _live = _load();
+  }
 
   Future<Map<String, dynamic>> _load() async {
     final response = await http.get(Uri.parse('$apiUrl/api/live'));
@@ -4679,12 +4715,108 @@ class LiveScreen extends StatelessWidget {
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
+  Future<void> _refresh() async {
+    setState(() {
+      _live = _load();
+      _liveError = '';
+    });
+  }
+
+  Future<void> _joinPrivateLive() async {
+    if (_joining) return;
+    setState(() {
+      _joining = true;
+      _liveError = '';
+    });
+    Room? room;
+    EventsListener<RoomEvent>? listener;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final memberToken = prefs.getString(_memberSessionPrefsKey);
+      if (memberToken == null || memberToken.isEmpty) {
+        throw Exception(
+          'Connectez-vous avec un compte membre confirmé pour rejoindre le direct.',
+        );
+      }
+      final data = await _apiRequest(
+        '/api/members/live/token',
+        body: const {},
+        headers: {'Authorization': 'Bearer $memberToken'},
+      ) as Map<String, dynamic>;
+      room = Room(roomOptions: const RoomOptions(adaptiveStream: true));
+      listener = room.createListener()
+        ..on<TrackSubscribedEvent>((event) {
+          if (event.track is RemoteVideoTrack && mounted) {
+            setState(() => _videoTrack = event.track as RemoteVideoTrack);
+          }
+        })
+        ..on<TrackUnsubscribedEvent>((event) {
+          if (identical(event.track, _videoTrack) && mounted) {
+            setState(() => _videoTrack = null);
+          }
+        })
+        ..on<RoomDisconnectedEvent>((_) {
+          if (mounted) setState(() => _videoTrack = null);
+        });
+      await room.connect(data['serverUrl'] as String, data['token'] as String);
+      for (final participant in room.remoteParticipants.values) {
+        for (final publication in participant.videoTrackPublications) {
+          if (publication.track case final RemoteVideoTrack track) {
+            _videoTrack = track;
+            break;
+          }
+        }
+        if (_videoTrack != null) break;
+      }
+      if (!mounted) {
+        await listener.dispose();
+        await room.disconnect();
+        return;
+      }
+      setState(() {
+        _room = room;
+        _roomListener = listener;
+      });
+    } catch (error) {
+      await listener?.dispose();
+      await room?.disconnect();
+      if (mounted) {
+        setState(
+          () => _liveError = error.toString().replaceFirst('Exception: ', ''),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _joining = false);
+    }
+  }
+
+  Future<void> _leavePrivateLive() async {
+    final listener = _roomListener;
+    final room = _room;
+    setState(() {
+      _room = null;
+      _roomListener = null;
+      _videoTrack = null;
+    });
+    await listener?.dispose();
+    await room?.disconnect();
+  }
+
+  @override
+  void dispose() {
+    final listener = _roomListener;
+    final room = _room;
+    if (listener != null) unawaited(listener.dispose());
+    if (room != null) unawaited(room.disconnect());
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Direct')),
       body: FutureBuilder<Map<String, dynamic>>(
-        future: _load(),
+        future: _live,
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
             return snapshot.hasError
@@ -4692,38 +4824,130 @@ class LiveScreen extends StatelessWidget {
                 : const Center(child: CircularProgressIndicator());
           }
           final live = snapshot.data!;
-          final url = live['url']?.toString();
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.live_tv, size: 72, color: egcBlue),
-                  const SizedBox(height: 16),
-                  Text(
-                    live['actif'] == true
-                        ? 'Cultes en direct'
-                        : 'Aucun direct en cours',
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
+          final youtube = live['youtube'] is Map
+              ? Map<String, dynamic>.from(live['youtube'] as Map)
+              : const <String, dynamic>{};
+          final privateLive = live['privateLive'] is Map
+              ? Map<String, dynamic>.from(live['privateLive'] as Map)
+              : const <String, dynamic>{};
+          final youtubeVisible =
+              youtube['visible'] == true && youtube['actif'] == true;
+          final privateActive = privateLive['actif'] == true;
+          final youtubeUrl =
+              youtube['url']?.toString() ?? live['url']?.toString();
+          return ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              const Icon(Icons.live_tv, size: 64, color: egcBlue),
+              const SizedBox(height: 12),
+              Center(
+                child: Text(
+                  privateActive || youtubeVisible
+                      ? 'Cultes en direct'
+                      : 'Aucun direct en cours',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (privateActive) ...[
+                const SizedBox(height: 20),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          privateLive['title']?.toString() ??
+                              'Direct privé EGC',
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        if (_room != null && _videoTrack != null) ...[
+                          const SizedBox(height: 12),
+                          AspectRatio(
+                            aspectRatio: 16 / 9,
+                            child: VideoTrackRenderer(
+                              _videoTrack!,
+                              fit: VideoViewFit.cover,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: _joining
+                              ? null
+                              : _room != null
+                              ? _leavePrivateLive
+                              : _joinPrivateLive,
+                          icon: Icon(
+                            _room != null ? Icons.close : Icons.play_arrow,
+                          ),
+                          label: Text(
+                            _joining
+                                ? 'Connexion…'
+                                : _room != null
+                                ? 'Quitter le direct'
+                                : 'Rejoindre le direct privé',
+                          ),
+                        ),
+                        if (_room != null && _videoTrack == null)
+                          const Padding(
+                            padding: EdgeInsets.only(top: 8),
+                            child: Text('En attente de la vidéo…'),
+                          ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: url == null
-                        ? null
-                        : () => launchUrl(
-                            Uri.parse(url),
-                            mode: LaunchMode.externalApplication,
-                          ),
-                    icon: const Icon(Icons.play_arrow),
-                    label: const Text('Ouvrir YouTube'),
+                ),
+              ],
+              if (youtubeVisible && youtubeUrl != null) ...[
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () => launchUrl(
+                    Uri.parse(youtubeUrl),
+                    mode: LaunchMode.externalApplication,
                   ),
-                ],
+                  icon: const Icon(Icons.play_arrow),
+                  label: Text(
+                    youtube['viewerCount'] == null
+                        ? 'Ouvrir le direct YouTube'
+                        : 'Ouvrir YouTube · ${youtube['viewerCount']} spectateur(s)',
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const VideoArchiveScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.video_library_outlined),
+                label: const Text('Voir les prédications précédentes'),
               ),
-            ),
+              if (_liveError.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    _liveError,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: _refresh,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Actualiser'),
+              ),
+            ],
           );
         },
       ),
@@ -6671,7 +6895,7 @@ void _openFeature(BuildContext context, String feature) {
   final Widget page = switch (feature) {
     'mailbox' => const MailboxScreen(),
     'announcements' => const AnnouncementsScreen(),
-    'live' => const VideoArchiveScreen(),
+    'live' => const LiveScreen(),
     'formations' => const FormationsScreen(),
     'prayer' => const PrayerScreen(),
     'locations' => const LocationsScreen(),
@@ -6959,7 +7183,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _selectedChurchRole = savedRole;
           _selectedChurchStatus = savedRole.isEmpty ? 'member' : 'servant';
           _churchRoleFeedback = savedStatus == 'pending'
-              ? 'Demande envoyée. Elle sera effective après validation de l’administration.'
+              ? ''
               : 'Demande annulée.';
         });
       }
@@ -6979,6 +7203,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _buildChurchRoleSection(ColorScheme colors) {
     final isApproved = _churchRoleStatus == 'approved';
+    final displayedChurchRole =
+        _selectedChurchStatus == 'servant' && _selectedChurchRole.isNotEmpty
+        ? _selectedChurchRole
+        : _churchRole;
     final roleOptions = [
       ..._memberChurchRoles,
       if (_selectedChurchRole.isNotEmpty &&
@@ -7003,7 +7231,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             Expanded(
               child: Text(
-                'Mon statut dans l’église',
+                'Ma fonction',
                 style: TextStyle(
                   color: colors.onSurface,
                   fontSize: 16,
@@ -7022,81 +7250,145 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(height: 10),
         if (_churchRoleLoading)
           const LinearProgressIndicator()
-        else if (isApproved)
-          Text(
-            'Serviteur · $_churchRole (fonction validée par l’administration)',
-            key: const ValueKey('profile-church-role-approved'),
-            style: TextStyle(color: colors.primary),
-          )
         else ...[
-          DropdownButtonFormField<String>(
-            key: const ValueKey('profile-church-status'),
-            initialValue: _selectedChurchStatus,
-            decoration: const InputDecoration(labelText: 'Statut'),
-            items: const [
-              DropdownMenuItem(value: 'member', child: Text('Membre')),
-              DropdownMenuItem(value: 'servant', child: Text('Serviteur')),
-            ],
-            onChanged: _churchRoleSaving
-                ? null
-                : (value) => setState(() {
-                    _selectedChurchStatus = value ?? 'member';
-                    if (value == 'member') _selectedChurchRole = '';
-                    _churchRoleFeedback = '';
-                  }),
-          ),
-          if (_selectedChurchStatus == 'servant') ...[
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              key: const ValueKey('profile-church-department'),
-              initialValue: _selectedChurchRole.isEmpty
-                  ? null
-                  : _selectedChurchRole,
-              decoration: const InputDecoration(
-                labelText: 'Fonction ou département',
+          if (displayedChurchRole.isNotEmpty)
+            Container(
+              key: const ValueKey('profile-church-role-highlight'),
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: colors.primaryContainer,
+                borderRadius: BorderRadius.circular(14),
               ),
-              items: roleOptions
-                  .map(
-                    (role) => DropdownMenuItem(value: role, child: Text(role)),
-                  )
-                  .toList(),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.volunteer_activism_outlined,
+                    color: colors.onPrimaryContainer,
+                    size: 26,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _churchRoleStatus == 'approved'
+                              ? 'SERVITEUR'
+                              : _churchRoleStatus == 'pending'
+                              ? 'EN ATTENTE'
+                              : _churchRoleStatus == 'rejected'
+                              ? 'REFUSÉE'
+                              : 'FONCTION',
+                          style: TextStyle(
+                            color: colors.onPrimaryContainer,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                displayedChurchRole,
+                                key: const ValueKey('profile-church-role-name'),
+                                style: TextStyle(
+                                  color: colors.onPrimaryContainer,
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.15,
+                                ),
+                              ),
+                            ),
+                            if (isApproved)
+                              const Padding(
+                                padding: EdgeInsets.only(left: 6),
+                                child: Icon(
+                                  Icons.verified,
+                                  key: ValueKey('profile-church-role-verified'),
+                                  color: Color(0xFF1D9BF0),
+                                  size: 22,
+                                  semanticLabel: 'Fonction vérifiée',
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (!isApproved) ...[
+            DropdownButtonFormField<String>(
+              key: const ValueKey('profile-church-status'),
+              initialValue: _selectedChurchStatus,
+              decoration: const InputDecoration(labelText: 'Statut'),
+              items: const [
+                DropdownMenuItem(value: 'member', child: Text('Membre')),
+                DropdownMenuItem(value: 'servant', child: Text('Serviteur')),
+              ],
               onChanged: _churchRoleSaving
                   ? null
-                  : (value) =>
-                        setState(() => _selectedChurchRole = value ?? ''),
+                  : (value) => setState(() {
+                      _selectedChurchStatus = value ?? 'member';
+                      if (value == 'member') _selectedChurchRole = '';
+                      _churchRoleFeedback = '';
+                    }),
             ),
+            if (_selectedChurchStatus == 'servant') ...[
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                key: const ValueKey('profile-church-department'),
+                initialValue: _selectedChurchRole.isEmpty
+                    ? null
+                    : _selectedChurchRole,
+                decoration: const InputDecoration(labelText: 'Fonction'),
+                items: roleOptions
+                    .map(
+                      (role) =>
+                          DropdownMenuItem(value: role, child: Text(role)),
+                    )
+                    .toList(),
+                onChanged: _churchRoleSaving
+                    ? null
+                    : (value) =>
+                          setState(() => _selectedChurchRole = value ?? ''),
+              ),
+            ],
+            if (_churchRoleStatus == 'pending')
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  'En attente de validation.',
+                  key: ValueKey('profile-church-role-pending'),
+                ),
+              ),
+            if (_churchRoleStatus == 'rejected')
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  'Demande refusée.',
+                  key: ValueKey('profile-church-role-rejected'),
+                ),
+              ),
+            const SizedBox(height: 10),
+            if (canSave || _churchRoleSaving)
+              FilledButton(
+                key: const ValueKey('profile-save-church-role'),
+                onPressed: canSave ? _saveMemberChurchRole : null,
+                child: Text(
+                  _churchRoleSaving
+                      ? 'Envoi…'
+                      : _selectedChurchStatus == 'member'
+                      ? 'Annuler la demande'
+                      : _churchRoleStatus == 'pending'
+                      ? 'Modifier la demande'
+                      : 'Envoyer la demande',
+                ),
+              ),
           ],
-          if (_churchRoleStatus == 'pending')
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text(
-                'Votre demande attend la validation de l’administration.',
-                key: ValueKey('profile-church-role-pending'),
-              ),
-            ),
-          if (_churchRoleStatus == 'rejected')
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text(
-                'Votre demande a été refusée. Vous pouvez en soumettre une nouvelle.',
-                key: ValueKey('profile-church-role-rejected'),
-              ),
-            ),
-          const SizedBox(height: 10),
-          if (canSave || _churchRoleSaving)
-            FilledButton(
-              key: const ValueKey('profile-save-church-role'),
-              onPressed: canSave ? _saveMemberChurchRole : null,
-              child: Text(
-                _churchRoleSaving
-                    ? 'Envoi…'
-                    : _selectedChurchStatus == 'member'
-                    ? 'Annuler ma demande'
-                    : _churchRoleStatus == 'pending'
-                    ? 'Modifier ma demande'
-                    : 'Demander à devenir serviteur',
-              ),
-            ),
         ],
         if (_churchRoleFeedback.isNotEmpty)
           Padding(
@@ -7323,7 +7615,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             _buildChurchRoleSection(colors),
                             const SizedBox(height: 14),
                             Text(
-                              'Votre compte est connecté.',
+                              'Connecté',
                               style: TextStyle(
                                 color: colors.onSurface,
                                 fontSize: 16,
@@ -11827,8 +12119,13 @@ class _VideoArchiveScreenState extends State<VideoArchiveScreen> {
                   builder: (context, liveSnapshot) {
                     final liveData = liveSnapshot.data ?? const {};
                     final liveId = _liveVideoId(liveData);
+                    final youtubeData = liveData['youtube'] is Map
+                        ? Map<String, dynamic>.from(liveData['youtube'] as Map)
+                        : const <String, dynamic>{};
                     final liveIsActive =
-                        liveData['actif'] == true && liveId != null;
+                        youtubeData['visible'] == true &&
+                        youtubeData['actif'] == true &&
+                        liveId != null;
                     final showingLive = activeTab == 'live' && liveIsActive;
                     final selected = showingLive
                         ? <String, dynamic>{

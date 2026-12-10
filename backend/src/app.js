@@ -8,6 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import jwt from "jsonwebtoken";
+import { AccessToken, RoomServiceClient, TrackSource } from "livekit-server-sdk";
 import multer from "multer";
 import { z } from "zod";
 import { openDatabase } from "./db.js";
@@ -47,7 +48,15 @@ const ADMIN_PERMISSION_KEYS = [
   "prayers",
   "testimonies",
   "announcements",
+  "live",
 ];
+const LIVE_RESOLUTIONS = {
+  "1080p": { width: 1920, height: 1080 },
+  "720p": { width: 1280, height: 720 },
+  "480p": { width: 854, height: 480 },
+  "360p": { width: 640, height: 360 },
+  "320p": { width: 568, height: 320 },
+};
 const TESTIMONY_AUDIO_TYPES = new Map([
   ["audio/webm", { extension: "webm", contentType: "audio/webm" }],
   ["audio/ogg", { extension: "ogg", contentType: "audio/ogg" }],
@@ -86,6 +95,13 @@ const adminCreationSchema = z.object({
 }).strict();
 const adminPermissionsUpdateSchema = z.object({
   permissions: uniqueAdminPermissionsSchema(0),
+}).strict();
+const liveStartSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  resolution: z.enum(Object.keys(LIVE_RESOLUTIONS)),
+}).strict();
+const youtubeVisibilitySchema = z.object({
+  visible: z.boolean(),
 }).strict();
 
 const memberRegisterSchema = z.object({
@@ -665,6 +681,10 @@ export function createApp({
   youtubeChannelId = DEFAULT_YOUTUBE_CHANNEL_ID,
   youtubeApiKey = "",
   fetchYouTubeFeed = globalThis.fetch,
+  fetchYouTubeData = globalThis.fetch,
+  liveKitUrl = "",
+  liveKitApiKey = "",
+  liveKitApiSecret = "",
 }) {
   if (typeof jwtSecret !== "string" || jwtSecret.length < 32) {
     throw new Error("JWT_SECRET must contain at least 32 characters.");
@@ -684,6 +704,12 @@ export function createApp({
   mkdirSync(profilePhotoDirectory, { recursive: true });
   const testimonyAudioDirectory = join(dirname(resolve(databasePath)), "testimony-audio");
   mkdirSync(testimonyAudioDirectory, { recursive: true });
+  const liveKitConfigured = Boolean(liveKitUrl && liveKitApiKey && liveKitApiSecret);
+  const liveKitHttpUrl = liveKitUrl.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:");
+  const liveKitRoomService = liveKitConfigured
+    ? new RoomServiceClient(liveKitHttpUrl, liveKitApiKey, liveKitApiSecret)
+    : null;
+  let youtubeViewerCache = { videoId: "", count: null, expiresAt: 0 };
   const existingAdmin = db.prepare("SELECT id FROM admins LIMIT 1").get();
   if (!existingAdmin) {
     const passwordHash = bcrypt.hashSync(adminPassword, 12);
@@ -1349,25 +1375,127 @@ export function createApp({
     }
   });
 
-  app.get("/api/live", async (_request, response) => {
-    response.set("Cache-Control", "no-store");
+  const loadYouTubeLive = async () => {
     try {
       const channelResponse = await fetchYouTubeFeed(
         "https://www.youtube.com/@egliseglorieuseduchrist/live",
         { signal: AbortSignal.timeout(8000) },
       );
       if (!channelResponse.ok) throw new Error(`YouTube live page HTTP ${channelResponse.status}`);
-      response.json(parseLiveVideo(await channelResponse.text(), channelResponse.url) || {
+      const live = parseLiveVideo(await channelResponse.text(), channelResponse.url) || {
         actif: false,
-        url: "https://youtube.com/@egliseglorieuseduchrist/live",
-      });
+      };
+      return {
+        ...live,
+        url: live.videoId
+          ? `https://www.youtube.com/watch?v=${encodeURIComponent(live.videoId)}`
+          : "https://youtube.com/@egliseglorieuseduchrist/live",
+      };
     } catch (error) {
       console.error("Unable to load YouTube live status:", error.message);
-      response.json({
+      return {
         actif: false,
         url: "https://youtube.com/@egliseglorieuseduchrist/live",
-      });
+      };
     }
+  };
+  const loadYouTubeViewerCount = async (videoId) => {
+    if (!videoId || !youtubeApiKey) return null;
+    if (youtubeViewerCache.videoId === videoId && youtubeViewerCache.expiresAt > Date.now()) {
+      return youtubeViewerCache.count;
+    }
+    try {
+      const query = new URLSearchParams({
+        part: "liveStreamingDetails",
+        id: videoId,
+        key: youtubeApiKey,
+      });
+      const result = await fetchYouTubeData(
+        `https://www.googleapis.com/youtube/v3/videos?${query}`,
+        { signal: AbortSignal.timeout(5000) },
+      );
+      if (!result.ok) throw new Error(`YouTube Data API HTTP ${result.status}`);
+      const data = await result.json();
+      const value = data.items?.[0]?.liveStreamingDetails?.concurrentViewers;
+      const count = /^\d+$/.test(String(value ?? "")) ? Number(value) : null;
+      youtubeViewerCache = { videoId, count, expiresAt: Date.now() + 15_000 };
+      return count;
+    } catch (error) {
+      console.error("Unable to load YouTube concurrent viewers:", error.message);
+      youtubeViewerCache = { videoId, count: null, expiresAt: Date.now() + 15_000 };
+      return null;
+    }
+  };
+  const getLiveViewerCount = async (roomName) => {
+    if (!liveKitRoomService || !roomName) return null;
+    try {
+      const participants = await liveKitRoomService.listParticipants(roomName);
+      const viewerIdentities = new Set(
+        db.prepare("SELECT identity FROM live_participants WHERE room_name = ?")
+          .all(roomName)
+          .map(({ identity }) => identity),
+      );
+      return participants.filter(({ identity }) => viewerIdentities.has(identity)).length;
+    } catch (error) {
+      console.error("Unable to load private live participants:", error.message);
+      return null;
+    }
+  };
+  const createLiveToken = async ({
+    identity,
+    name,
+    roomName,
+    canPublish,
+  }) => {
+    const token = new AccessToken(liveKitApiKey, liveKitApiSecret, {
+      identity,
+      name,
+      ttl: "10m",
+    });
+    token.addGrant({
+      roomJoin: true,
+      room: roomName,
+      canPublish,
+      canPublishData: false,
+      canSubscribe: true,
+      ...(canPublish
+        ? {
+          canPublishSources: [
+            TrackSource.CAMERA,
+            TrackSource.MICROPHONE,
+          ],
+        }
+        : {}),
+    });
+    return token.toJwt();
+  };
+
+  app.get("/api/live", async (_request, response) => {
+    response.set("Cache-Control", "no-store");
+    const settings = db.prepare("SELECT * FROM live_settings WHERE id = 1").get();
+    const youtube = await loadYouTubeLive();
+    const privateLiveActive = Boolean(settings.room_name);
+    const [youtubeViewers, privateViewers] = await Promise.all([
+      youtube.actif ? loadYouTubeViewerCount(youtube.videoId) : null,
+      privateLiveActive ? getLiveViewerCount(settings.room_name) : 0,
+    ]);
+    const youtubeVisible = settings.youtube_visible === 1;
+    response.json({
+      actif: privateLiveActive || (youtubeVisible && youtube.actif),
+      youtube: {
+        ...youtube,
+        visible: youtubeVisible,
+        viewerCount: youtubeViewers,
+      },
+      privateLive: {
+        actif: privateLiveActive,
+        title: privateLiveActive ? settings.title : "",
+        resolution: privateLiveActive ? settings.resolution : "",
+        viewerCount: privateViewers,
+      },
+      url: youtube.url,
+      ...(youtube.videoId ? { videoId: youtube.videoId } : {}),
+    });
   });
 
   app.post("/api/admin/auth/login", loginLimit, async (request, response) => {
@@ -1744,6 +1872,47 @@ export function createApp({
     });
   });
 
+  app.post("/api/members/live/token", authenticateMember, async (request, response) => {
+    if (request.member.status !== "confirmed") {
+      response.status(403).json({ message: "Seuls les membres confirmés peuvent rejoindre le direct." });
+      return;
+    }
+    if (!liveKitRoomService) {
+      response.status(503).json({ message: "Le service de direct n’est pas encore configuré." });
+      return;
+    }
+    const settings = db.prepare(`
+      SELECT room_name, title, resolution FROM live_settings WHERE id = 1
+    `).get();
+    if (!settings.room_name) {
+      response.status(409).json({ message: "Aucun live EGC n’est en cours." });
+      return;
+    }
+
+    const identity = randomUUID();
+    try {
+      const token = await createLiveToken({
+        identity,
+        name: "Membre",
+        roomName: settings.room_name,
+        canPublish: false,
+      });
+      db.prepare(`
+        INSERT INTO live_participants (identity, registration_id, room_name)
+        VALUES (?, ?, ?)
+      `).run(identity, request.member.id, settings.room_name);
+      response.json({
+        serverUrl: liveKitUrl,
+        token,
+        title: settings.title,
+        resolution: settings.resolution,
+      });
+    } catch (error) {
+      console.error("Unable to create member live token:", error.message);
+      response.status(502).json({ message: "Impossible de rejoindre le direct." });
+    }
+  });
+
   app.post("/api/members/profile/church-role", authenticateMember, (request, response) => {
     const parsed = memberChurchRoleSchema.safeParse(request.body);
     if (!parsed.success) {
@@ -2103,6 +2272,212 @@ export function createApp({
   });
 
   app.use("/api/admin", adminLimit, authenticateAdmin);
+
+  app.get("/api/admin/live", requireAdminPermission("live"), async (_request, response) => {
+    const settings = db.prepare("SELECT * FROM live_settings WHERE id = 1").get();
+    const youtube = await loadYouTubeLive();
+    let activeParticipants = null;
+    if (settings.room_name && liveKitRoomService) {
+      try {
+        activeParticipants = await liveKitRoomService.listParticipants(settings.room_name);
+      } catch (error) {
+        console.error("Unable to load admin live participants:", error.message);
+      }
+    }
+
+    const participantIdentities = new Set(
+      (activeParticipants ?? []).map(({ identity }) => identity),
+    );
+    const registeredViewers = settings.room_name
+      ? db.prepare(`
+        SELECT p.identity, r.id, r.first_name, r.last_name
+        FROM live_participants p
+        JOIN registrations r ON r.id = p.registration_id
+        WHERE p.room_name = ?
+      `).all(settings.room_name)
+      : [];
+    const onlineRegistrationIds = new Set(
+      registeredViewers
+        .filter(({ identity }) => participantIdentities.has(identity))
+        .map(({ id }) => id),
+    );
+    const authorizedMembers = db.prepare(`
+      SELECT id, first_name, last_name
+      FROM registrations
+      WHERE registration_kind = 'membership'
+        AND activity_key = ?
+        AND status = 'confirmed'
+      ORDER BY last_name COLLATE NOCASE, first_name COLLATE NOCASE
+    `).all(MEMBER_APP_ACTIVITY_KEY)
+      .map((member) => ({
+        firstName: member.first_name,
+        lastName: member.last_name,
+        connected: onlineRegistrationIds.has(member.id),
+      }));
+    const privateViewerCount = activeParticipants === null
+      ? null
+      : onlineRegistrationIds.size;
+
+    response.json({
+      liveKitConfigured,
+      youtube: {
+        actif: youtube.actif,
+        url: youtube.url,
+        videoId: youtube.videoId ?? "",
+        visible: settings.youtube_visible === 1,
+        viewerCount: youtube.actif
+          ? await loadYouTubeViewerCount(youtube.videoId)
+          : null,
+      },
+      privateLive: {
+        actif: Boolean(settings.room_name),
+        title: settings.title,
+        resolution: settings.resolution,
+        startedAt: settings.started_at,
+        viewerCount: privateViewerCount,
+        authorizedCount: authorizedMembers.length,
+        authorizedMembers,
+      },
+    });
+  });
+
+  app.patch(
+    "/api/admin/live/youtube-visibility",
+    requireAdminPermission("live"),
+    (request, response) => {
+      const parsed = youtubeVisibilitySchema.safeParse(request.body);
+      if (!parsed.success) {
+        response.status(400).json({ message: "Visibilité YouTube invalide." });
+        return;
+      }
+      db.prepare("UPDATE live_settings SET youtube_visible = ? WHERE id = 1")
+        .run(parsed.data.visible ? 1 : 0);
+      response.json({ success: true, visible: parsed.data.visible });
+    },
+  );
+
+  app.post(
+    "/api/admin/live/start",
+    requireAdminPermission("live"),
+    async (request, response) => {
+      const parsed = liveStartSchema.safeParse(request.body);
+      if (!parsed.success) {
+        response.status(400).json({ message: "Titre ou qualité vidéo invalide." });
+        return;
+      }
+      if (!liveKitRoomService) {
+        response.status(503).json({
+          message: "Le service LiveKit n’est pas encore configuré sur l’API.",
+        });
+        return;
+      }
+      const settings = db.prepare("SELECT room_name FROM live_settings WHERE id = 1").get();
+      if (settings.room_name) {
+        response.status(409).json({ message: "Un live EGC est déjà en cours." });
+        return;
+      }
+
+      const roomName = `egc-live-${randomUUID()}`;
+      try {
+        await liveKitRoomService.createRoom({
+          name: roomName,
+          emptyTimeout: 300,
+          departureTimeout: 30,
+          maxParticipants: 2000,
+          metadata: JSON.stringify({
+            title: parsed.data.title,
+            resolution: parsed.data.resolution,
+          }),
+        });
+        const startedAt = new Date().toISOString();
+        db.prepare(`
+          UPDATE live_settings
+          SET room_name = ?, title = ?, resolution = ?, started_by = ?, started_at = ?
+          WHERE id = 1
+        `).run(roomName, parsed.data.title, parsed.data.resolution, request.admin.id, startedAt);
+        const token = await createLiveToken({
+          identity: `host-${randomUUID()}`,
+          name: "Équipe EGC",
+          roomName,
+          canPublish: true,
+        });
+        response.status(201).json({
+          success: true,
+          serverUrl: liveKitUrl,
+          token,
+          roomName,
+          title: parsed.data.title,
+          resolution: parsed.data.resolution,
+          dimensions: LIVE_RESOLUTIONS[parsed.data.resolution],
+        });
+      } catch (error) {
+        console.error("Unable to start private EGC live:", error.message);
+        db.prepare(`
+          UPDATE live_settings
+          SET room_name = '', title = '', resolution = '', started_by = NULL, started_at = ''
+          WHERE id = 1 AND room_name = ?
+        `).run(roomName);
+        response.status(502).json({ message: "Impossible de démarrer le live." });
+      }
+    },
+  );
+
+  app.post(
+    "/api/admin/live/token",
+    requireAdminPermission("live"),
+    async (_request, response) => {
+      if (!liveKitRoomService) {
+        response.status(503).json({ message: "Le service LiveKit n’est pas configuré." });
+        return;
+      }
+      const settings = db.prepare("SELECT room_name FROM live_settings WHERE id = 1").get();
+      if (!settings.room_name) {
+        response.status(409).json({ message: "Aucun live EGC n’est en cours." });
+        return;
+      }
+      try {
+        const token = await createLiveToken({
+          identity: `host-${randomUUID()}`,
+          name: "Équipe EGC",
+          roomName: settings.room_name,
+          canPublish: true,
+        });
+        response.json({ serverUrl: liveKitUrl, token, roomName: settings.room_name });
+      } catch (error) {
+        console.error("Unable to create private live publisher token:", error.message);
+        response.status(502).json({ message: "Impossible de rejoindre le live." });
+      }
+    },
+  );
+
+  app.post(
+    "/api/admin/live/stop",
+    requireAdminPermission("live"),
+    async (_request, response) => {
+      const settings = db.prepare("SELECT room_name FROM live_settings WHERE id = 1").get();
+      if (!settings.room_name) {
+        response.json({ success: true, actif: false });
+        return;
+      }
+      if (!liveKitRoomService) {
+        response.status(503).json({ message: "Le service LiveKit n’est pas configuré." });
+        return;
+      }
+      try {
+        await liveKitRoomService.deleteRoom(settings.room_name);
+        db.prepare(`
+          UPDATE live_settings
+          SET room_name = '', title = '', resolution = '', started_by = NULL, started_at = ''
+          WHERE id = 1
+        `).run();
+        db.prepare("DELETE FROM live_participants WHERE room_name = ?").run(settings.room_name);
+        response.json({ success: true, actif: false });
+      } catch (error) {
+        console.error("Unable to stop private EGC live:", error.message);
+        response.status(502).json({ message: "Impossible d’arrêter le live." });
+      }
+    },
+  );
 
   app.get("/api/admin/auth/me", (request, response) => {
     response.json({

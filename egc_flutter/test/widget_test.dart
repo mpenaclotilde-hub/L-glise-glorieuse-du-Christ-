@@ -76,7 +76,7 @@ void main() {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
-    await tester.pumpWidget(const EgcApp());
+    await tester.pumpWidget(EgcApp(networkStatusCheck: () async => false));
     await tester.pump();
 
     final theme = Theme.of(tester.element(find.byType(HomeShell)));
@@ -661,7 +661,7 @@ void main() {
     expect(find.byKey(const ValueKey('shell-tab-logout')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('shell-tab-3')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Votre compte est connecté.'), findsOneWidget);
+    expect(find.text('Connecté'), findsOneWidget);
     expect(find.byKey(const ValueKey('profile-login-submit')), findsNothing);
     expect(find.byKey(const ValueKey('profile-logout')), findsOneWidget);
     expect(find.text('Conditions générales d’utilisation'), findsOneWidget);
@@ -872,7 +872,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('shell-tab-2')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Votre compte est connecté.'), findsOneWidget);
+    expect(find.text('Connecté'), findsOneWidget);
     expect(find.byKey(const ValueKey('profile-login-submit')), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -1007,7 +1007,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Votre compte est connecté.'), findsOneWidget);
+    expect(find.text('Connecté'), findsOneWidget);
     expect(find.byKey(const ValueKey('profile-logout')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('profile-change-member-photo')),
@@ -1044,7 +1044,13 @@ void main() {
     await tester.tap(find.text('Communication').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Communication'), findsOneWidget);
+    final roleName = find.byKey(const ValueKey('profile-church-role-name'));
+    expect(roleName, findsOneWidget);
+    expect(tester.widget<Text>(roleName).style?.fontSize, 26);
+    expect(
+      find.byKey(const ValueKey('profile-church-role-verified')),
+      findsNothing,
+    );
     expect(
       tester
           .widget<FilledButton>(

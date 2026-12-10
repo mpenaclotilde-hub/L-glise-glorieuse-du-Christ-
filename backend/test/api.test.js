@@ -25,6 +25,7 @@ const ADMIN_PERMISSION_KEYS = [
   "prayers",
   "testimonies",
   "announcements",
+  "live",
 ];
 const key = (lastDigit) => `d5a4e5f0-1200-4000-8000-00000000000${lastDigit}`;
 
@@ -1500,6 +1501,14 @@ test("pending members can log in and receive access after admin approval", async
   assert.equal(pendingStatus.status, 200);
   assert.equal((await pendingStatus.json()).status, "pending");
 
+  const pendingLiveToken = await jsonRequest(
+    "/api/members/live/token",
+    "POST",
+    {},
+    { Authorization: `Bearer ${pendingSession.token}` },
+  );
+  assert.equal(pendingLiveToken.status, 403);
+
   const duplicate = await memberMultipartRequest("/api/members/register", {
     firstName: "Aline",
     lastName: "Moké",
@@ -1795,6 +1804,14 @@ test("pending members can log in and receive access after admin approval", async
   );
   assert.equal(approvedStatus.status, 200);
   assert.equal((await approvedStatus.json()).status, "confirmed");
+
+  const confirmedLiveToken = await jsonRequest(
+    "/api/members/live/token",
+    "POST",
+    {},
+    { Authorization: `Bearer ${pendingSession.token}` },
+  );
+  assert.equal(confirmedLiveToken.status, 503);
 
   const reject = await jsonRequest(
     `/api/admin/registrations/${registered.registration.id}`,

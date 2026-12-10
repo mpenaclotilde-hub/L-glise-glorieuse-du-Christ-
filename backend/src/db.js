@@ -22,6 +22,26 @@ export function openDatabase(databasePath) {
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 
+    CREATE TABLE IF NOT EXISTS live_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      youtube_visible INTEGER NOT NULL DEFAULT 1 CHECK (youtube_visible IN (0, 1)),
+      room_name TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL DEFAULT '',
+      resolution TEXT NOT NULL DEFAULT '',
+      started_by INTEGER,
+      started_at TEXT NOT NULL DEFAULT '',
+      FOREIGN KEY (started_by) REFERENCES admins(id) ON DELETE SET NULL
+    );
+    INSERT OR IGNORE INTO live_settings (id) VALUES (1);
+
+    CREATE TABLE IF NOT EXISTS live_participants (
+      identity TEXT PRIMARY KEY,
+      registration_id INTEGER NOT NULL,
+      room_name TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (registration_id) REFERENCES registrations(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS registrations (
       id INTEGER PRIMARY KEY,
       registration_kind TEXT NOT NULL CHECK (registration_kind IN ('membership', 'formation')),
