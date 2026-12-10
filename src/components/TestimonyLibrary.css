@@ -1,0 +1,1252 @@
+.prayer-request-page {
+  --prayer-page-bg: #f5f7fb;
+  --prayer-card-bg: #fff;
+  --prayer-card-alt: #f7f9fc;
+  --prayer-text: #102a50;
+  --prayer-muted: #607080;
+  --prayer-border: #dce3ed;
+  --prayer-input-text: #173b70;
+  box-sizing: border-box;
+  min-height: 70vh;
+  padding: clamp(28px, 5vw, 56px) 18px 72px;
+  background: var(--prayer-page-bg);
+  color: var(--prayer-text);
+}
+
+.prayer-request-page.is-dark {
+  --prayer-page-bg: #0c1725;
+  --prayer-card-bg: #1b2636;
+  --prayer-card-alt: #101722;
+  --prayer-text: #f3f6fb;
+  --prayer-muted: #c0cad8;
+  --prayer-border: #35445a;
+  --prayer-input-text: #f3f6fb;
+}
+
+.prayer-request-layout {
+  width: min(100%, 1120px);
+  margin: 0 auto;
+}
+
+.prayer-request-hero {
+  display: grid;
+  min-height: 370px;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  overflow: hidden;
+  border: 1px solid rgba(201, 168, 76, 0.28);
+  border-radius: 26px;
+  background: linear-gradient(135deg, #102a50, #173b70);
+  box-shadow: 0 18px 48px rgba(8, 24, 39, 0.2);
+}
+
+.prayer-request-intro {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  flex-direction: column;
+  padding: clamp(28px, 5vw, 60px);
+  color: #fff;
+}
+
+.prayer-request-eyebrow {
+  color: #e5c978;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.prayer-request-intro h1 {
+  max-width: 430px;
+  margin: 13px 0 12px;
+  color: #fff;
+  font-size: clamp(32px, 4.5vw, 52px);
+  font-weight: 850;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+
+.prayer-request-intro p {
+  max-width: 430px;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.prayer-request-hero-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 23px;
+  padding: 0 17px;
+  border-radius: 999px;
+  background: #c9a84c;
+  color: #102a50;
+  font-size: 12px;
+  font-weight: 850;
+  text-decoration: none;
+  transition: transform 160ms ease, background 160ms ease;
+}
+
+.prayer-request-hero-link:hover {
+  transform: translateY(-2px);
+  background: #e5c978;
+}
+
+.prayer-request-hero-link:focus-visible,
+.prayer-request-submit:focus-visible {
+  outline: 3px solid #e5c978;
+  outline-offset: 3px;
+}
+
+.prayer-request-hero-image {
+  position: relative;
+  min-height: 370px;
+  overflow: hidden;
+  background: #173b70;
+  isolation: isolate;
+}
+
+.prayer-request-hero-image::after {
+  position: absolute;
+  z-index: 1;
+  background: linear-gradient(0deg, rgba(8, 24, 39, 0.62), transparent 58%);
+  content: "";
+  inset: 0;
+  pointer-events: none;
+}
+
+.prayer-request-hero-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 450ms ease;
+}
+
+.prayer-request-hero:hover .prayer-request-hero-image img {
+  transform: scale(1.035);
+}
+
+.prayer-request-hero-image > span {
+  position: absolute;
+  z-index: 2;
+  right: 24px;
+  bottom: 22px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 750;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+}
+
+.prayer-request-panels {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  width: min(980px, calc(100% - 72px));
+  grid-template-columns: minmax(0, 1.35fr) minmax(230px, 0.75fr);
+  align-items: start;
+  gap: 15px;
+  margin: -42px auto 0;
+}
+
+.prayer-request-form,
+.prayer-request-support {
+  min-width: 0;
+  border: 1px solid var(--prayer-border);
+  border-radius: 20px;
+  background: var(--prayer-card-bg);
+  box-shadow: 0 16px 38px rgba(8, 24, 39, 0.18);
+}
+
+.prayer-request-form {
+  padding: clamp(20px, 3vw, 32px);
+}
+
+.prayer-request-form-heading {
+  margin-bottom: 19px;
+}
+
+.prayer-request-form-heading h2 {
+  margin: 7px 0 6px;
+  color: var(--prayer-text);
+  font-size: clamp(21px, 2.5vw, 28px);
+  font-weight: 820;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
+.prayer-request-form-heading p {
+  margin: 0;
+  color: var(--prayer-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.prayer-request-anonymous {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 16px;
+  color: var(--prayer-text);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.prayer-request-anonymous input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: #c9a84c;
+}
+
+.prayer-request-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 13px;
+}
+
+.prayer-request-field {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  color: var(--prayer-text);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.prayer-request-field input,
+.prayer-request-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--prayer-border);
+  border-radius: 12px;
+  outline: none;
+  background: var(--prayer-card-alt);
+  color: var(--prayer-input-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 450;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.prayer-request-field input {
+  min-height: 44px;
+  padding: 10px 12px;
+}
+
+.prayer-request-field textarea {
+  min-height: 126px;
+  padding: 12px;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.prayer-request-field input::placeholder,
+.prayer-request-field textarea::placeholder {
+  color: var(--prayer-muted);
+  opacity: 0.78;
+}
+
+.prayer-request-field input:focus,
+.prayer-request-field textarea:focus {
+  border-color: #c9a84c;
+  box-shadow: 0 0 0 3px rgba(201, 168, 76, 0.17);
+}
+
+.prayer-request-submit {
+  display: inline-flex;
+  width: 100%;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 14px;
+  border: 0;
+  border-radius: 12px;
+  background: #c9a84c;
+  color: #102a50;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 850;
+  cursor: pointer;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.prayer-request-submit:hover {
+  transform: translateY(-1px);
+  background: #e5c978;
+}
+
+.prayer-request-status {
+  margin: 13px 0 0;
+  color: var(--prayer-text);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.prayer-request-support {
+  padding: 24px 21px;
+}
+
+.prayer-request-support h2 {
+  margin: 0;
+  color: var(--prayer-text);
+  font-size: 17px;
+  font-weight: 820;
+  letter-spacing: -0.02em;
+}
+
+.prayer-request-support p {
+  margin: 7px 0 16px;
+  color: var(--prayer-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.prayer-request-support ul {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--prayer-border);
+  color: var(--prayer-muted);
+  font-size: 11px;
+  line-height: 1.5;
+  list-style: none;
+}
+
+.prayer-request-support li {
+  position: relative;
+  padding-left: 17px;
+}
+
+.prayer-request-support li::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: #c9a84c;
+  content: "✓";
+  font-weight: 900;
+}
+
+@media (max-width: 760px) {
+  .prayer-request-page {
+    padding: 24px 14px 48px;
+  }
+
+  .prayer-request-hero {
+    grid-template-columns: 1fr;
+    border-radius: 19px;
+  }
+
+  .prayer-request-intro {
+    padding: 26px 22px;
+  }
+
+  .prayer-request-intro h1 {
+    font-size: clamp(30px, 8vw, 42px);
+  }
+
+  .prayer-request-intro p {
+    font-size: 12px;
+  }
+
+  .prayer-request-hero-link {
+    min-height: 42px;
+    margin-top: 17px;
+  }
+
+  .prayer-request-hero-image {
+    min-height: 0;
+    aspect-ratio: 16 / 10;
+  }
+
+  .prayer-request-hero-image > span {
+    right: 16px;
+    bottom: 15px;
+    font-size: 11px;
+  }
+
+  .prayer-request-panels {
+    width: calc(100% - 22px);
+    grid-template-columns: 1fr;
+    gap: 11px;
+    margin-top: -22px;
+  }
+
+  .prayer-request-form,
+  .prayer-request-support {
+    border-radius: 16px;
+  }
+
+  .prayer-request-support {
+    padding: 19px;
+  }
+}
+
+@media (max-width: 520px) {
+  .prayer-request-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prayer-request-hero-image img,
+  .prayer-request-hero-link,
+  .prayer-request-submit {
+    transition: none;
+  }
+}
+
+.testimony-page {
+  min-height: 70vh;
+  padding: clamp(30px, 5vw, 58px) 18px 56px;
+  color: #24213b;
+  background:
+    radial-gradient(ellipse at 86% 0%, rgba(128, 87, 205, 0.1), transparent 34rem),
+    #f7f6fb;
+}
+
+.testimony-layout {
+  width: min(100%, 980px);
+  margin: 0 auto;
+}
+
+.testimony-hero {
+  max-width: 700px;
+  margin: 0 auto 38px;
+  text-align: center;
+}
+
+.testimony-hero-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.testimony-brand-logo {
+  display: block;
+  flex: 0 0 auto;
+  width: 58px;
+  height: 58px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 16px;
+  object-fit: cover;
+  box-shadow: 0 6px 16px rgba(25, 21, 86, 0.2);
+}
+
+.testimony-eyebrow,
+.testimony-section-kicker {
+  color: #7550b4;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.14em;
+}
+
+.testimony-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.testimony-hero h1 {
+  margin: 12px 0 10px;
+  color: #29233f;
+  font-size: clamp(32px, 6vw, 48px);
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+
+.testimony-hero p {
+  max-width: 570px;
+  margin: 0 auto;
+  color: #777287;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.testimony-library {
+  margin-bottom: 32px;
+}
+
+.testimony-section-heading,
+.testimony-form-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.testimony-section-heading {
+  margin-bottom: 16px;
+}
+
+.testimony-section-icon,
+.testimony-form-icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 14px;
+  color: #6841a8;
+  background: #eee8f8;
+}
+
+.testimony-section-heading h2,
+.testimony-form-heading h2 {
+  margin: 3px 0 0;
+  color: #29233f;
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+
+.testimony-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 15px;
+}
+
+.testimony-story-card {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  padding: 23px 21px 19px;
+  border: 1px solid #e8e3f0;
+  border-radius: 19px;
+  background: #fff;
+  box-shadow: 0 8px 26px rgba(48, 34, 79, 0.045);
+}
+
+.testimony-story-card::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, #7651b5, #b79ae2);
+  content: "";
+}
+
+.testimony-quote-mark {
+  display: block;
+  height: 26px;
+  color: #b7a2d4;
+  font-family: Georgia, serif;
+  font-size: 42px;
+  line-height: 1;
+}
+
+.testimony-story-card h3 {
+  margin: 9px 0;
+  color: #302748;
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.testimony-story-card > p {
+  margin: 0 0 17px;
+  color: #716d7e;
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.testimony-audio-player {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 13px 0 16px;
+  accent-color: #7550b4;
+}
+
+.testimony-story-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 13px;
+  border-top: 1px solid #f0edf4;
+  color: #6a4b9b;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.testimony-story-meta time {
+  color: #9590a1;
+  font-weight: 500;
+}
+
+.testimony-form-card {
+  padding: clamp(20px, 4vw, 34px);
+  border: 1px solid #e7e1ef;
+  border-radius: 23px;
+  background: #fff;
+  box-shadow: 0 14px 40px rgba(48, 34, 79, 0.07);
+}
+
+.testimony-form-heading {
+  align-items: flex-start;
+  margin-bottom: 23px;
+}
+
+.testimony-form-heading p {
+  margin: 6px 0 0;
+  color: #777287;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.testimony-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.testimony-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 15px;
+  color: #403a50;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.testimony-field small {
+  color: #918c9c;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.testimony-field input,
+.testimony-field textarea {
+  width: 100%;
+  min-height: 47px;
+  padding: 12px 14px;
+  border: 1px solid #e5e1eb;
+  border-radius: 12px;
+  outline: 0;
+  color: #302b3d;
+  background: #fbfafd;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 450;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+
+.testimony-field textarea {
+  min-height: 132px;
+  resize: vertical;
+  line-height: 1.65;
+}
+
+.testimony-field input:focus,
+.testimony-field textarea:focus {
+  border-color: #9272c5;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(117, 80, 180, 0.12);
+}
+
+.testimony-field input::placeholder,
+.testimony-field textarea::placeholder {
+  color: #a19cac;
+}
+
+.testimony-recording-box {
+  display: grid;
+  gap: 14px;
+  padding: 17px;
+  border: 1px solid #e8e1f1;
+  border-radius: 16px;
+  background: #fbf9fe;
+}
+
+.testimony-recording-copy {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.testimony-recording-icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 37px;
+  height: 37px;
+  place-items: center;
+  border-radius: 12px;
+  color: #7048ac;
+  background: #eee8f8;
+}
+
+.testimony-recording-copy strong,
+.testimony-anonymous-option strong {
+  display: block;
+  color: #393248;
+  font-size: 13px;
+}
+
+.testimony-recording-copy small,
+.testimony-anonymous-option small {
+  display: block;
+  margin-top: 3px;
+  color: #898494;
+  font-size: 12px;
+  font-weight: 450;
+  line-height: 1.45;
+}
+
+.testimony-record-button,
+.testimony-remove-audio {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  border: 1px solid #dcd0ed;
+  border-radius: 11px;
+  color: #6841a8;
+  background: #f2edf9;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.testimony-record-button {
+  justify-self: start;
+  padding: 0 15px;
+}
+
+.testimony-record-button:hover,
+.testimony-remove-audio:hover {
+  background: #e9e0f5;
+}
+
+.testimony-record-button:active,
+.testimony-submit-button:active {
+  transform: translateY(1px);
+}
+
+.testimony-record-button.is-recording {
+  border-color: #e3c3cf;
+  color: #9b3b58;
+  background: #fff0f3;
+}
+
+.testimony-audio-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.testimony-audio-preview audio {
+  width: 100%;
+  min-width: 0;
+  accent-color: #7550b4;
+}
+
+.testimony-remove-audio {
+  flex: 0 0 auto;
+  width: 42px;
+  padding: 0;
+  color: #9b3b58;
+  border-color: #f0d7df;
+  background: #fff7f9;
+}
+
+.testimony-anonymous-option,
+.testimony-consent-option {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin-top: 16px;
+  color: #575164;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.testimony-anonymous-option {
+  padding: 13px;
+  border: 1px solid #ece6f3;
+  border-radius: 13px;
+  background: #fcfbfe;
+}
+
+.testimony-anonymous-option input,
+.testimony-consent-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.testimony-checkbox-mark {
+  display: grid;
+  flex: 0 0 auto;
+  width: 19px;
+  height: 19px;
+  margin-top: 1px;
+  place-items: center;
+  border: 1px solid #cfc7db;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.testimony-anonymous-option input:checked + .testimony-checkbox-mark {
+  border-color: #7550b4;
+  background: #7550b4;
+}
+
+.testimony-anonymous-option input:checked + .testimony-checkbox-mark::after {
+  width: 8px;
+  height: 5px;
+  border-bottom: 2px solid #fff;
+  border-left: 2px solid #fff;
+  content: "";
+  transform: translateY(-1px) rotate(-45deg);
+}
+
+.testimony-anonymous-option input:focus-visible + .testimony-checkbox-mark,
+.testimony-consent-option input:focus-visible {
+  outline: 3px solid rgba(117, 80, 180, 0.3);
+  outline-offset: 2px;
+}
+
+.testimony-consent-option {
+  align-items: center;
+  margin-top: 14px;
+  color: #777287;
+}
+
+.testimony-consent-option input {
+  position: static;
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: #7550b4;
+  opacity: 1;
+}
+
+.testimony-submit-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  margin-top: 20px;
+  padding: 0 19px;
+  border: 0;
+  border-radius: 12px;
+  color: #fff;
+  background: linear-gradient(135deg, #7954b8, #6541a2);
+  box-shadow: 0 7px 16px rgba(101, 65, 162, 0.2);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.testimony-submit-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.testimony-submit-status,
+.testimony-empty,
+.testimony-alert {
+  margin: 13px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.testimony-submit-status,
+.testimony-empty {
+  color: #777287;
+}
+
+.testimony-alert {
+  color: #9b3b58;
+}
+
+.testimony-page.is-dark {
+  color: #f4effb;
+  background:
+    radial-gradient(ellipse at 86% 0%, rgba(128, 87, 205, 0.17), transparent 34rem),
+    #171421;
+}
+
+.is-dark .testimony-hero h1,
+.is-dark .testimony-section-heading h2,
+.is-dark .testimony-form-heading h2,
+.is-dark .testimony-story-card h3,
+.is-dark .testimony-recording-copy strong,
+.is-dark .testimony-anonymous-option strong {
+  color: #f4effb;
+}
+
+.is-dark .testimony-hero p,
+.is-dark .testimony-form-heading p,
+.is-dark .testimony-story-card > p,
+.is-dark .testimony-empty,
+.is-dark .testimony-submit-status {
+  color: #bbb4c8;
+}
+
+.is-dark .testimony-story-card,
+.is-dark .testimony-form-card {
+  border-color: #373044;
+  background: #211d2b;
+}
+
+.is-dark .testimony-story-meta {
+  border-color: #393345;
+}
+
+.is-dark .testimony-form-card {
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.2);
+}
+
+.is-dark .testimony-field {
+  color: #e1dbea;
+}
+
+.is-dark .testimony-field input,
+.is-dark .testimony-field textarea {
+  border-color: #40384d;
+  color: #f4effb;
+  background: #191622;
+}
+
+.is-dark .testimony-field input:focus,
+.is-dark .testimony-field textarea:focus {
+  border-color: #9272c5;
+  background: #191622;
+}
+
+.is-dark .testimony-recording-box,
+.is-dark .testimony-anonymous-option {
+  border-color: #40384d;
+  background: #1d1927;
+}
+
+.is-dark .testimony-recording-copy small,
+.is-dark .testimony-anonymous-option small,
+.is-dark .testimony-consent-option {
+  color: #b8b0c5;
+}
+
+.testimony-audio-download {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  margin-top: 18px;
+  padding: 22px 24px;
+  border: 1px solid rgba(229, 201, 120, 0.3);
+  border-radius: 18px;
+  background: linear-gradient(120deg, #102a50, #173b70);
+  color: #fff;
+}
+
+.testimony-audio-download-kicker {
+  color: #f0d887;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.14em;
+}
+
+.testimony-audio-download h2 {
+  margin: 7px 0 5px;
+  color: #fff;
+  font-size: clamp(17px, 2.4vw, 22px);
+  line-height: 1.3;
+}
+
+.testimony-audio-download p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.testimony-audio-download a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border-radius: 11px;
+  background: #e5c978;
+  color: #102a50;
+  font-size: 12px;
+  font-weight: 850;
+  text-align: center;
+  text-decoration: none;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.testimony-audio-download a:hover {
+  transform: translateY(-1px);
+  background: #f0d887;
+}
+
+.testimony-audio-download a:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+@media (max-width: 620px) {
+  .testimony-form-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .testimony-recording-box {
+    padding: 14px;
+  }
+
+  .testimony-record-button {
+    width: 100%;
+  }
+
+  .testimony-submit-button {
+    width: 100%;
+  }
+
+  .testimony-audio-download {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 18px;
+  }
+
+  .testimony-audio-download a {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}
+
+.testimony-page.is-native {
+  min-height: 70vh;
+  padding: clamp(18px, 4vw, 36px) 14px 42px;
+  color: #f7f5ff;
+  background:
+    radial-gradient(ellipse at 92% 0%, rgba(132, 119, 255, 0.38), transparent 35rem),
+    linear-gradient(155deg, #5b48d2 0%, #4936bd 55%, #3b2ca8 100%);
+}
+
+.testimony-page.is-native.is-dark {
+  color: #f7f5ff;
+  background:
+    radial-gradient(ellipse at 92% 0%, rgba(132, 119, 255, 0.3), transparent 35rem),
+    linear-gradient(155deg, #4739b4 0%, #382a96 100%);
+}
+
+.testimony-page.is-native .testimony-layout {
+  padding: clamp(20px, 4vw, 38px);
+}
+
+.testimony-page.is-native .testimony-hero {
+  margin: 0 0 30px;
+  text-align: left;
+}
+
+.testimony-page.is-native .testimony-hero-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.testimony-page.is-native .testimony-brand-logo {
+  display: block;
+  flex: 0 0 auto;
+  width: 58px;
+  height: 58px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 16px;
+  object-fit: cover;
+  box-shadow: 0 6px 16px rgba(25, 21, 86, 0.2);
+}
+
+.testimony-page.is-native .testimony-eyebrow,
+.testimony-page.is-native .testimony-section-kicker {
+  color: #d3d1ff;
+}
+
+.testimony-page.is-native .testimony-hero h1 {
+  margin: 5px 0 0;
+  color: #fff;
+  font-size: clamp(25px, 5vw, 36px);
+}
+
+.testimony-page.is-native .testimony-hero p {
+  margin: 0;
+  color: #e0ddff;
+}
+
+.testimony-page.is-native .testimony-section-icon,
+.testimony-page.is-native .testimony-form-icon {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #64d9ef;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.testimony-page.is-native .testimony-section-heading h2,
+.testimony-page.is-native .testimony-form-heading h2,
+.testimony-page.is-native .testimony-story-card h3,
+.testimony-page.is-native .testimony-recording-copy strong,
+.testimony-page.is-native .testimony-anonymous-option strong {
+  color: #fff;
+}
+
+.testimony-page.is-native .testimony-story-card {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.11);
+  box-shadow: 0 8px 24px rgba(33, 25, 105, 0.14);
+}
+
+.testimony-page.is-native .testimony-story-card::before {
+  background: linear-gradient(90deg, #64d9ef, #8b84ff);
+}
+
+.testimony-page.is-native .testimony-quote-mark {
+  color: #63dcef;
+}
+
+.testimony-page.is-native .testimony-story-card > p,
+.testimony-page.is-native .testimony-form-heading p {
+  color: #e0ddf8;
+}
+
+.testimony-page.is-native .testimony-audio-player,
+.testimony-page.is-native .testimony-audio-preview audio {
+  accent-color: #5bd8ed;
+}
+
+.testimony-page.is-native .testimony-story-meta {
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #d5d2ff;
+}
+
+.testimony-page.is-native .testimony-story-meta time {
+  color: #c3c1e8;
+}
+
+.testimony-page.is-native .testimony-form-card {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(124, 112, 235, 0.23);
+  box-shadow: 0 14px 34px rgba(31, 24, 104, 0.16);
+}
+
+.testimony-page.is-native .testimony-field {
+  color: #f4f2ff;
+}
+
+.testimony-page.is-native .testimony-field small,
+.testimony-page.is-native .testimony-recording-copy small,
+.testimony-page.is-native .testimony-anonymous-option small {
+  color: #d2cff0;
+}
+
+.testimony-page.is-native .testimony-field input,
+.testimony-page.is-native .testimony-field textarea {
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  background: rgba(37, 30, 119, 0.34);
+}
+
+.testimony-page.is-native .testimony-field input:focus,
+.testimony-page.is-native .testimony-field textarea:focus {
+  border-color: #63dcef;
+  background: rgba(37, 30, 119, 0.48);
+  box-shadow: 0 0 0 3px rgba(99, 220, 239, 0.17);
+}
+
+.testimony-page.is-native .testimony-field input::placeholder,
+.testimony-page.is-native .testimony-field textarea::placeholder {
+  color: #d2cff0;
+}
+
+.testimony-page.is-native .testimony-recording-box {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.testimony-page.is-native .testimony-recording-icon {
+  color: #63dcef;
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.testimony-page.is-native .testimony-record-button,
+.testimony-page.is-native .testimony-remove-audio {
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.testimony-page.is-native .testimony-record-button:hover,
+.testimony-page.is-native .testimony-remove-audio:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.testimony-page.is-native .testimony-remove-audio {
+  color: #ffd5e0;
+  border-color: rgba(255, 213, 224, 0.32);
+  background: rgba(155, 59, 88, 0.22);
+}
+
+.testimony-page.is-native .testimony-anonymous-option {
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #f0eeff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.testimony-page.is-native .testimony-checkbox-mark {
+  border-color: rgba(255, 255, 255, 0.48);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.testimony-page.is-native .testimony-anonymous-option input:checked + .testimony-checkbox-mark {
+  border-color: #5bd8ed;
+  background: #5bd8ed;
+}
+
+.testimony-page.is-native .testimony-anonymous-option input:focus-visible + .testimony-checkbox-mark,
+.testimony-page.is-native .testimony-consent-option input:focus-visible {
+  outline-color: rgba(91, 216, 237, 0.35);
+}
+
+.testimony-page.is-native .testimony-consent-option {
+  color: #e0ddf8;
+}
+
+.testimony-page.is-native .testimony-consent-option input {
+  accent-color: #5bd8ed;
+}
+
+.testimony-page.is-native .testimony-submit-button {
+  color: #182b62;
+  background: linear-gradient(135deg, #73e5f2, #36c7e0);
+  box-shadow: 0 7px 16px rgba(34, 199, 224, 0.22);
+}
+
+.testimony-page.is-native .testimony-submit-status,
+.testimony-page.is-native .testimony-empty {
+  color: #e0ddf8;
+}
+
+.testimony-page.is-native .testimony-alert {
+  color: #ffd0dc;
+}

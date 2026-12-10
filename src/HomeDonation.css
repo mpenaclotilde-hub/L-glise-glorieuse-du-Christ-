@@ -1,0 +1,897 @@
+.app-web .home-donation-section {
+  width: min(1180px, calc(100% - 48px));
+  margin: 0 auto 68px;
+}
+
+.app-web .egc-site-dashboard > .home-section.home-news {
+  margin-bottom: 18px;
+}
+
+.home-donation-section .home-section-heading {
+  margin-bottom: 16px;
+}
+
+.home-donation-banner-link {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(23, 59, 112, 0.12);
+  border-radius: 20px;
+  background: #102a50;
+  cursor: pointer;
+  text-align: left;
+}
+
+.home-donation-banner-link:focus-visible {
+  outline: 3px solid #c9a84c;
+  outline-offset: 4px;
+}
+
+.home-donation-banner {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #102a50;
+  object-fit: cover;
+  transition: transform 300ms ease;
+}
+
+.home-donation-banner-link:hover .home-donation-banner {
+  transform: scale(1.025);
+}
+
+.home-donation-banner-message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px clamp(24px, 6vw, 72px);
+  background: linear-gradient(90deg, rgba(5, 23, 58, 0.74), rgba(5, 23, 58, 0.14));
+  color: #fff;
+  text-align: left;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+}
+
+.home-donation-banner-message span {
+  max-width: 100%;
+  opacity: 0;
+  animation: home-donation-message-appear 700ms ease-out forwards;
+}
+
+.home-donation-banner-message span:first-child {
+  font-size: clamp(26px, 5vw, 52px);
+  font-weight: 900;
+  animation-delay: 150ms;
+}
+
+.home-donation-banner-message span:nth-child(2) {
+  font-size: clamp(16px, 2.4vw, 28px);
+  font-weight: 700;
+  animation-delay: 450ms;
+}
+
+.home-donation-banner-message span:nth-child(3) {
+  margin-top: 4px;
+  color: #ffe08a;
+  font-size: clamp(14px, 2vw, 21px);
+  font-weight: 700;
+  animation-delay: 750ms;
+}
+
+@keyframes home-donation-message-appear {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.app-web .home-service-invitation {
+  width: min(1180px, calc(100% - 48px));
+  margin: 0 auto 68px;
+}
+
+.home-service-image {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #102a50;
+  color: inherit;
+  isolation: isolate;
+  text-decoration: none;
+}
+
+.home-service-image:focus-visible {
+  outline: 3px solid #c9a84c;
+  outline-offset: 4px;
+}
+
+.home-service-image::after {
+  position: absolute;
+  z-index: 1;
+  background: linear-gradient(90deg, rgba(5, 23, 58, 0.72), rgba(5, 23, 58, 0.05));
+  content: "";
+  inset: 0;
+  pointer-events: none;
+}
+
+.home-service-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: home-service-photo-zoom 12s ease-in-out infinite alternate;
+}
+
+.home-service-message {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: clamp(24px, 6vw, 72px);
+  max-width: min(62%, 620px);
+  margin: 0;
+  color: #fff;
+  font-size: clamp(24px, 4vw, 48px);
+  font-weight: 900;
+  line-height: 1.12;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.7);
+  transform: translateY(-50%);
+}
+
+@keyframes home-service-photo-zoom {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.09);
+  }
+}
+
+.app-web .home-prayer-invitation {
+  width: min(1180px, calc(100% - 48px));
+  margin: 0 auto 68px;
+}
+
+.home-prayer-hero {
+  display: grid;
+  min-height: 390px;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  overflow: hidden;
+  border: 1px solid rgba(201, 168, 76, 0.22);
+  border-radius: 26px;
+  background: #f5f7fb;
+  box-shadow: 0 18px 48px rgba(8, 24, 39, 0.12);
+}
+
+.home-prayer-copy {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  flex-direction: column;
+  padding: clamp(28px, 5vw, 64px);
+}
+
+.home-prayer-eyebrow,
+.home-prayer-panel-eyebrow {
+  color: #a58228;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.home-prayer-copy h2 {
+  max-width: 470px;
+  margin: 14px 0 12px;
+  color: #081827;
+  font-size: clamp(30px, 4vw, 50px);
+  font-weight: 850;
+  letter-spacing: -0.045em;
+  line-height: 1.06;
+}
+
+.home-prayer-copy p {
+  max-width: 440px;
+  margin: 0;
+  color: #596779;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.home-prayer-primary,
+.home-prayer-panel-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+}
+
+.home-prayer-primary {
+  min-height: 46px;
+  margin-top: 24px;
+  padding: 0 19px;
+  border-radius: 999px;
+  background: #173b70;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 8px 20px rgba(23, 59, 112, 0.2);
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.home-prayer-primary:hover {
+  transform: translateY(-2px);
+  background: #0d2b54;
+}
+
+.home-prayer-primary:focus-visible,
+.home-prayer-request-panel:focus-visible {
+  outline: 3px solid #c9a84c;
+  outline-offset: 4px;
+}
+
+.home-prayer-visual {
+  position: relative;
+  min-height: 390px;
+  overflow: hidden;
+  background: #173b70;
+  isolation: isolate;
+}
+
+.home-prayer-visual::after {
+  position: absolute;
+  z-index: 1;
+  background: linear-gradient(0deg, rgba(8, 24, 39, 0.72), transparent 58%);
+  content: "";
+  inset: 0;
+  pointer-events: none;
+}
+
+.home-prayer-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 450ms ease;
+}
+
+.home-prayer-hero:hover .home-prayer-photo {
+  transform: scale(1.035);
+}
+
+.home-prayer-image-caption {
+  position: absolute;
+  z-index: 2;
+  right: 24px;
+  bottom: 24px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+}
+
+.home-prayer-panels {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  width: min(790px, calc(100% - 80px));
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 14px;
+  margin: -38px 5% 0 auto;
+}
+
+.home-prayer-request-panel,
+.home-prayer-support-panel {
+  min-height: 148px;
+  padding: 20px 22px;
+  border: 1px solid rgba(23, 59, 112, 0.08);
+  border-radius: 18px;
+  box-shadow: 0 14px 34px rgba(8, 24, 39, 0.14);
+}
+
+.home-prayer-request-panel {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  background: #173b70;
+  color: #fff;
+  text-decoration: none;
+}
+
+.home-prayer-request-panel .home-prayer-panel-eyebrow {
+  color: #f0d887;
+  font-size: 9px;
+}
+
+.home-prayer-request-panel > strong {
+  max-width: 280px;
+  margin-top: 8px;
+  font-size: 17px;
+  line-height: 1.22;
+}
+
+.home-prayer-panel-action {
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 14px;
+  color: #f0d887;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.home-prayer-support-panel {
+  background: #fff;
+  color: #081827;
+}
+
+.home-prayer-support-panel h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.home-prayer-support-panel ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  color: #596779;
+  font-size: 11px;
+  line-height: 1.4;
+  list-style: none;
+}
+
+.home-prayer-support-panel li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.home-prayer-support-panel li > span {
+  color: #a58228;
+  font-weight: 900;
+}
+
+.app-web .home-testimony-invitation {
+  width: min(1180px, calc(100% - 48px));
+  margin: 0 auto 68px;
+}
+
+.home-testimony-card {
+  position: relative;
+  display: flex;
+  min-height: 390px;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(201, 168, 76, 0.3);
+  border-radius: 26px;
+  background: #081827;
+  isolation: isolate;
+}
+
+.home-testimony-card::after {
+  position: absolute;
+  z-index: 1;
+  background:
+    linear-gradient(90deg, rgba(5, 17, 34, 0.88) 0%, rgba(5, 17, 34, 0.68) 46%, rgba(5, 17, 34, 0.08) 100%),
+    linear-gradient(0deg, rgba(5, 17, 34, 0.3), transparent 55%);
+  content: "";
+  inset: 0;
+  pointer-events: none;
+}
+
+.home-testimony-photo {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 48%;
+  transition: transform 450ms ease;
+}
+
+.home-testimony-card:hover .home-testimony-photo {
+  transform: scale(1.025);
+}
+
+.home-testimony-content {
+  position: relative;
+  z-index: 2;
+  width: min(650px, 72%);
+  padding: clamp(30px, 6vw, 72px);
+  color: #fff;
+}
+
+.home-testimony-eyebrow {
+  color: #f0d887;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.15em;
+}
+
+.home-testimony-content h2 {
+  max-width: 600px;
+  margin: 15px 0 12px;
+  color: #fff;
+  font-size: clamp(32px, 5vw, 58px);
+  font-weight: 850;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+
+.home-testimony-content p {
+  max-width: 480px;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.home-testimony-action {
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 23px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: #e5c978;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.2);
+  color: #102a50;
+  font-size: 13px;
+  font-weight: 850;
+  text-decoration: none;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.home-testimony-action:hover {
+  transform: translateY(-2px);
+  background: #f0d887;
+}
+
+.home-testimony-action:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .home-testimony-action {
+  background: #293fe8;
+  color: #ffffff;
+  box-shadow: none;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .home-testimony-action:hover {
+  background: #293fe8;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .home-testimony-action:focus-visible {
+  outline-color: #293fe8;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web :is(
+  .home-salvation-disclosure > summary,
+  .home-salvation-action
+) {
+  background: #293fe8;
+  color: #ffffff;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web :is(
+  .home-salvation-disclosure > summary:hover,
+  .home-salvation-action:hover
+) {
+  background: #293fe8;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web :is(
+  .home-salvation-disclosure > summary:focus-visible,
+  .home-salvation-action:focus-visible
+) {
+  outline-color: #293fe8;
+}
+
+.app-web .home-salvation-prayer {
+  width: min(1180px, calc(100% - 48px));
+  margin: 0 auto 68px;
+}
+
+.home-salvation-card {
+  display: grid;
+  min-height: 390px;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  overflow: hidden;
+  border: 1px solid rgba(201, 168, 76, 0.28);
+  border-radius: 26px;
+  background: linear-gradient(145deg, #102a50, #081827);
+  box-shadow: 0 18px 48px rgba(8, 24, 39, 0.16);
+}
+
+.home-salvation-copy {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  flex-direction: column;
+  padding: clamp(26px, 5vw, 58px);
+  color: #fff;
+}
+
+.home-salvation-eyebrow {
+  color: #f0d887;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.14em;
+}
+
+.home-salvation-copy h2 {
+  margin: 12px 0;
+  color: #fff;
+  font-size: clamp(30px, 4vw, 46px);
+  font-weight: 850;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+}
+
+.home-salvation-copy > p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.home-salvation-disclosure {
+  margin-top: 16px;
+}
+
+.home-salvation-disclosure > summary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: #e5c978;
+  color: #102a50;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 850;
+  list-style: none;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.home-salvation-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.home-salvation-disclosure > summary::after {
+  width: 7px;
+  height: 7px;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  content: "";
+  transform: rotate(45deg);
+  transition: transform 160ms ease;
+}
+
+.home-salvation-disclosure[open] > summary {
+  margin-bottom: 14px;
+}
+
+.home-salvation-disclosure[open] > summary::after {
+  transform: rotate(135deg);
+}
+
+.home-salvation-disclosure > summary:hover {
+  transform: translateY(-2px);
+  background: #f0d887;
+}
+
+.home-salvation-disclosure > summary:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+}
+
+.home-salvation-copy blockquote {
+  margin: 16px 0 0;
+  padding-left: 14px;
+  border-left: 2px solid #e5c978;
+  color: #fff;
+  font-size: 14px;
+  font-style: italic;
+  line-height: 1.7;
+}
+
+.home-salvation-copy blockquote p {
+  margin: 0;
+}
+
+.home-salvation-copy blockquote p + p {
+  margin-top: 12px;
+}
+
+.home-salvation-action {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 20px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #e5c978;
+  color: #102a50;
+  font-size: 12px;
+  font-weight: 850;
+  text-decoration: none;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.home-salvation-action:hover {
+  transform: translateY(-2px);
+  background: #f0d887;
+}
+
+.home-salvation-action:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+}
+
+.home-salvation-visual {
+  position: relative;
+  min-height: 390px;
+  overflow: hidden;
+  background: #173b70;
+}
+
+.home-salvation-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.home-donation-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 16px;
+}
+
+.home-donation-copy p {
+  margin: 0;
+  color: var(--app-muted, #687386);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.home-donation-copy button {
+  display: inline-flex;
+  min-height: 46px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #173b70;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.home-donation-copy button:hover {
+  background: #102a50;
+  transform: translateY(-1px);
+}
+
+.home-donation-copy button:focus-visible {
+  outline: 3px solid #c9a84c;
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .app-web .home-donation-section {
+    width: calc(100% - 32px);
+    margin-bottom: 44px;
+  }
+
+  .app-web .home-service-invitation {
+    width: calc(100% - 32px);
+    margin-bottom: 44px;
+  }
+
+  .app-web .home-prayer-invitation {
+    width: calc(100% - 32px);
+    margin-bottom: 44px;
+  }
+
+  .app-web .home-testimony-invitation {
+    width: calc(100% - 32px);
+    margin-bottom: 44px;
+  }
+
+  .app-web .home-salvation-prayer {
+    width: calc(100% - 32px);
+    margin-bottom: 44px;
+  }
+
+  .home-salvation-card {
+    grid-template-columns: 1fr;
+    border-radius: 18px;
+  }
+
+  .home-salvation-copy {
+    padding: 25px 22px;
+  }
+
+  .home-salvation-copy h2 {
+    font-size: clamp(29px, 8vw, 38px);
+  }
+
+  .home-salvation-copy blockquote {
+    font-size: 13px;
+  }
+
+  .home-salvation-visual {
+    min-height: 0;
+    aspect-ratio: 16 / 10;
+  }
+
+  .home-testimony-card {
+    min-height: 410px;
+    align-items: flex-end;
+    border-radius: 18px;
+  }
+
+  .home-testimony-card::after {
+    background:
+      linear-gradient(0deg, rgba(5, 17, 34, 0.9) 0%, rgba(5, 17, 34, 0.68) 47%, rgba(5, 17, 34, 0.04) 100%);
+  }
+
+  .home-testimony-content {
+    width: 100%;
+    padding: 22px;
+  }
+
+  .home-testimony-content h2 {
+    font-size: clamp(29px, 8vw, 40px);
+  }
+
+  .home-testimony-content p {
+    font-size: 13px;
+  }
+
+  .home-prayer-hero {
+    grid-template-columns: 1fr;
+    border-radius: 18px;
+  }
+
+  .home-prayer-copy {
+    padding: 26px 22px;
+  }
+
+  .home-prayer-copy h2 {
+    max-width: 100%;
+    font-size: clamp(28px, 8vw, 38px);
+  }
+
+  .home-prayer-copy p {
+    font-size: 12px;
+  }
+
+  .home-prayer-primary {
+    min-height: 42px;
+    margin-top: 18px;
+  }
+
+  .home-prayer-visual {
+    min-height: 0;
+    aspect-ratio: 16 / 10;
+  }
+
+  .home-prayer-image-caption {
+    right: 16px;
+    bottom: 16px;
+    font-size: 11px;
+  }
+
+  .home-prayer-panels {
+    width: calc(100% - 24px);
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin: -22px auto 0;
+  }
+
+  .home-prayer-request-panel,
+  .home-prayer-support-panel {
+    min-height: auto;
+    padding: 17px;
+    border-radius: 15px;
+  }
+
+  .home-prayer-request-panel > strong {
+    max-width: none;
+  }
+
+  .home-prayer-panel-action {
+    padding-top: 10px;
+  }
+
+  .home-donation-banner-link {
+    border-radius: 14px;
+  }
+
+  .home-service-image {
+    border-radius: 14px;
+  }
+
+  .home-service-message {
+    left: 20px;
+    max-width: 72%;
+    font-size: clamp(20px, 5vw, 30px);
+  }
+
+  .home-donation-banner-message {
+    gap: 5px;
+    padding: 14px;
+  }
+
+  .home-donation-copy {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .home-donation-banner-link {
+  border-color: #293fe8;
+  background: #293fe8;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .home-donation-copy button {
+  background: #293fe8;
+  color: #ffffff;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .home-donation-copy button:hover {
+  background: #293fe8;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .home-donation-banner-link:focus-visible,
+html[data-theme="light"][data-platform="web"] .app-web .home-donation-copy button:focus-visible {
+  outline-color: #293fe8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-donation-banner,
+  .home-donation-banner-message span,
+  .home-service-photo,
+  .home-prayer-photo,
+  .home-testimony-photo,
+  .home-prayer-primary {
+    animation: none;
+    transition: none;
+    opacity: 1;
+    transform: none;
+  }
+}

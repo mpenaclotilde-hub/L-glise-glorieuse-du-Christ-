@@ -1,0 +1,499 @@
+.locations-page {
+  --locations-page: #f4f7fa;
+  --locations-surface: #ffffff;
+  --locations-text: #173b70;
+  --locations-muted: #68778a;
+  --locations-border: #dce5ed;
+  --locations-soft: #d9efeb;
+  --locations-accent: #155b4c;
+  --locations-accent-hover: #104c40;
+  --locations-shadow: 0 16px 42px rgba(23, 59, 112, 0.08);
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 38px clamp(16px, 4vw, 48px) 96px;
+  background: var(--locations-page);
+  color: var(--locations-text);
+}
+
+.locations-page *,
+.locations-page *::before,
+.locations-page *::after {
+  box-sizing: border-box;
+}
+
+.locations-page.is-dark {
+  --locations-page: #151d29;
+  --locations-surface: #202b39;
+  --locations-text: #edf4fc;
+  --locations-muted: #b6c2d0;
+  --locations-border: #39485a;
+  --locations-soft: #243f43;
+  --locations-accent: #3a9279;
+  --locations-accent-hover: #317b66;
+  --locations-shadow: 0 16px 42px rgba(0, 0, 0, 0.2);
+}
+
+.locations-intro,
+.locations-chooser,
+.locations-hero,
+.locations-breadcrumb,
+.locations-detail-grid,
+.locations-share-card,
+.locations-coordinate-note {
+  width: min(1120px, 100%);
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.locations-intro {
+  margin-bottom: 22px;
+}
+
+.locations-eyebrow {
+  display: block;
+  color: var(--locations-accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.locations-intro h1 {
+  margin: 8px 0 6px;
+  color: var(--locations-text);
+  font-size: clamp(29px, 4vw, 40px);
+  line-height: 1.12;
+}
+
+.locations-intro > p {
+  margin: 0;
+  color: var(--locations-muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.locations-chooser {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+  overflow-x: auto;
+}
+
+.locations-chooser-button {
+  display: inline-flex;
+  min-height: 42px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 15px;
+  border: 1px solid var(--locations-border);
+  border-radius: 999px;
+  background: var(--locations-surface);
+  color: var(--locations-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.locations-chooser-button:hover,
+.locations-chooser-button.is-selected {
+  border-color: var(--locations-accent);
+  background: var(--locations-accent);
+  color: #ffffff;
+}
+
+.locations-chooser-button:focus-visible,
+.locations-page a:focus-visible {
+  outline: 3px solid #e4b83f;
+  outline-offset: 3px;
+}
+
+.locations-hero {
+  display: grid;
+  min-height: 340px;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  overflow: hidden;
+  border: 1px solid var(--locations-border);
+  border-radius: 20px;
+  background: var(--locations-surface);
+  box-shadow: var(--locations-shadow);
+}
+
+.locations-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(26px, 4vw, 48px);
+}
+
+.locations-hero-copy h2 {
+  margin: 10px 0 3px;
+  color: var(--locations-text);
+  font-size: clamp(30px, 3.5vw, 42px);
+  line-height: 1.1;
+}
+
+.locations-church-title {
+  margin: 0 0 20px;
+  color: var(--locations-muted);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.locations-address {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin-bottom: 22px;
+  color: var(--locations-accent);
+}
+
+.locations-address > svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.locations-address div {
+  display: grid;
+  gap: 4px;
+}
+
+.locations-address strong {
+  color: var(--locations-text);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.locations-address span {
+  color: var(--locations-muted);
+  font-size: 13px;
+}
+
+.locations-primary-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border-radius: 5px;
+  background: var(--locations-accent);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.locations-primary-button:hover {
+  transform: translateY(-1px);
+  background: var(--locations-accent-hover);
+}
+
+.locations-phone-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  color: var(--locations-text);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.locations-hero-image {
+  min-height: 340px;
+  overflow: hidden;
+  background: #e7edf3;
+}
+
+.locations-hero-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 340px;
+  object-fit: cover;
+  object-position: center 43%;
+}
+
+.locations-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin-top: 20px;
+  margin-bottom: 22px;
+  color: var(--locations-muted);
+  font-size: 13px;
+}
+
+.locations-breadcrumb strong {
+  color: var(--locations-text);
+}
+
+.locations-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(250px, 0.92fr) minmax(0, 1.08fr);
+  gap: 22px;
+}
+
+.locations-hours-card,
+.locations-map-card,
+.locations-share-card {
+  overflow: hidden;
+  border: 1px solid var(--locations-border);
+  border-radius: 14px;
+  background: var(--locations-surface);
+  box-shadow: 0 8px 24px rgba(23, 59, 112, 0.05);
+}
+
+.locations-hours-card {
+  min-height: 300px;
+  padding: clamp(22px, 3vw, 32px);
+  background: var(--locations-soft);
+}
+
+.locations-section-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--locations-accent);
+}
+
+.locations-section-heading > svg {
+  flex: 0 0 auto;
+  margin-top: 3px;
+}
+
+.locations-section-heading span,
+.locations-map-heading span {
+  display: block;
+  color: var(--locations-muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.locations-section-heading h2,
+.locations-map-heading h2 {
+  margin: 5px 0 0;
+  color: var(--locations-text);
+  font-size: 19px;
+  line-height: 1.25;
+}
+
+.locations-hours-card > p {
+  max-width: 390px;
+  margin: 28px 0 24px;
+  color: var(--locations-muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.locations-hours-card > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--locations-accent);
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.locations-map-card {
+  min-width: 0;
+}
+
+.locations-map-heading {
+  display: flex;
+  min-height: 68px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 18px;
+}
+
+.locations-map-heading a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--locations-accent);
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.locations-map-card iframe {
+  display: block;
+  width: 100%;
+  height: 232px;
+  border: 0;
+  background: #e8edf2;
+}
+
+.locations-share-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 22px;
+  padding: 24px clamp(20px, 3vw, 32px);
+}
+
+.locations-share-card h2 {
+  margin: 7px 0 5px;
+  color: var(--locations-text);
+  font-size: 18px;
+}
+
+.locations-share-card p {
+  max-width: 560px;
+  margin: 0;
+  color: var(--locations-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.locations-share-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.locations-share-button {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border: 1px solid var(--locations-border);
+  border-radius: 8px;
+  background: var(--locations-surface);
+  color: var(--locations-text);
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: transform 160ms ease, border-color 160ms ease;
+}
+
+.locations-share-button:hover {
+  transform: translateY(-1px);
+  border-color: currentColor;
+}
+
+.locations-share-button.is-whatsapp {
+  color: #16794c;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .locations-page {
+  --locations-page: #ffffff;
+  --locations-surface: #ffffff;
+  --locations-text: #173b70;
+  --locations-muted: #173b70;
+  --locations-border: #293fe8;
+  --locations-soft: #ffffff;
+  --locations-accent: #293fe8;
+  --locations-accent-hover: #293fe8;
+  --locations-shadow: none;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .locations-page :is(.locations-chooser-button, a):focus-visible {
+  outline-color: #293fe8;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .locations-page :is(.locations-hero-image, .locations-map-card iframe) {
+  background: #ffffff;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .locations-page .locations-share-button {
+  color: #293fe8;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web .locations-page :is(
+  .locations-eyebrow,
+  .locations-section-heading span,
+  .locations-map-heading span
+) {
+  color: #7a6124;
+}
+
+.locations-share-button.is-facebook {
+  color: #1877f2;
+}
+
+.locations-share-button.is-gmail {
+  color: #b54747;
+}
+
+.locations-coordinate-note {
+  margin-top: 12px;
+  color: var(--locations-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+@media (max-width: 820px) {
+  .locations-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .locations-hero-image {
+    min-height: 260px;
+  }
+
+  .locations-hero-image img {
+    min-height: 260px;
+    max-height: 340px;
+  }
+
+  .locations-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .locations-hours-card {
+    min-height: 0;
+  }
+
+  .locations-share-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 520px) {
+  .locations-page {
+    padding: 28px 16px 72px;
+  }
+
+  .locations-chooser {
+    margin-right: -16px;
+    padding-right: 16px;
+  }
+
+  .locations-hero-copy {
+    padding: 26px 22px;
+  }
+
+  .locations-hero-image,
+  .locations-hero-image img {
+    min-height: 220px;
+  }
+
+  .locations-map-card iframe {
+    height: 250px;
+  }
+
+  .locations-share-actions {
+    width: 100%;
+  }
+
+  .locations-share-button {
+    flex: 1 1 0;
+  }
+
+}
