@@ -1,4 +1,5 @@
 import React from "react";
+import { FaBookBible } from "react-icons/fa6";
 import { Link, useNavigate } from "react-router-dom";
 import { FUTURE_FEATURES } from "./homeConfig.js";
 import bibleReadingImage from "../assets/bible-reading.jpg";
@@ -8,6 +9,10 @@ import bibleReadingImage from "../assets/bible-reading.jpg";
 // ============================================================
 
 export const Icon = ({ name, size = 24, color = "currentColor" }) => {
+  if (name === "bible") {
+    return <FaBookBible size={size} color={color} aria-hidden="true" focusable="false" />;
+  }
+
   const icons = {
     home: (
       <path
@@ -36,19 +41,6 @@ export const Icon = ({ name, size = 24, color = "currentColor" }) => {
           stroke={color}
           strokeWidth="1.8"
           fill="none"
-        />
-      </>
-    ),
-
-    bible: (
-      <>
-        <path
-          d="M4 4h16v16H4zM9 4v16M9 9h7M9 13h5"
-          stroke={color}
-          strokeWidth="1.8"
-          fill="none"
-          strokeLinecap="round"
-          strokeLinejoin="round"
         />
       </>
     ),

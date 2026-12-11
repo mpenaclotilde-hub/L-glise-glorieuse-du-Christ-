@@ -130,18 +130,18 @@ html[data-theme="light"] .app-web {
   --egc-gold: #bd9643;
   --egc-gold-strong: #7a6124;
   --egc-gold-light: #e8d79e;
-  --egc-cream: #f7f6f2;
+  --egc-cream: #bdbdbd;
   --egc-ink: #173b70;
-  --egc-muted: #56657c;
-  --egc-line: #d7dfe9;
-  --egc-card: #fbfaf6;
+  --egc-muted: #36445a;
+  --egc-line: #adadad;
+  --egc-card: #d8d8d8;
 }
 
 html[data-theme="light"][data-platform="web"],
 html[data-theme="light"][data-platform="web"] body,
 html[data-theme="light"][data-platform="web"] #root {
   color: #14284c;
-  background: #f3f1eb;
+  background: #bdbdbd;
 }
 
 .app-web :is(button, a, input, select, textarea):focus-visible {
@@ -17591,12 +17591,12 @@ html[data-theme] .app-web.app-video-design-preview .give-intro-page .give-intro-
 }
 
 html[data-theme="light"] .app-web :is(input, textarea)::placeholder {
-  color: #56657c !important;
+  color: #36445a !important;
   opacity: 1 !important;
 }
 
 html[data-theme="light"] .app-web .events-site-search-field input::placeholder {
-  color: #56657c !important;
+  color: #36445a !important;
   opacity: 1 !important;
 }
 
@@ -17650,7 +17650,7 @@ html[data-theme="light"] .app-web .events-site-search-field input::placeholder {
 }
 
 .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard {
-  background: #f7f5ef !important;
+  background: #c9c9c9 !important;
 }
 
 .app-web.app-shell-home.app-video-design-preview-dark .egc-site-dashboard {
@@ -17828,23 +17828,37 @@ html[data-theme] .app-web.app-video-design-preview .egc-site-hero h1 em {
 }
 
 html[data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) {
-  --app-bg: #f0eee8 !important;
-  --app-card: #f7f5ef !important;
-  --app-card-alt: #ece9e0 !important;
+  --app-bg: #bdbdbd !important;
+  --app-card: #d8d8d8 !important;
+  --app-card-alt: #b7b7b7 !important;
   --app-text: #14284c !important;
-  --app-muted: #56657c !important;
-  --app-border: #d7dfe9 !important;
+  --app-muted: #36445a !important;
+  --app-border: #adadad !important;
   --app-accent: #bd9643 !important;
   --app-primary: #3268b2 !important;
   color: #14284c !important;
-  background: #f0eee8 !important;
+  background: #bdbdbd !important;
   color-scheme: light;
 }
 
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .app-header {
-  border-color: #d7dfe9 !important;
-  background: rgba(247, 245, 239, 0.96) !important;
+  border-bottom: 0 !important;
+  border-color: #adadad !important;
+  background: transparent !important;
   color: #14284c !important;
+}
+
+.app-web.app-video-design-preview:not(.app-video-design-preview-dark) .app-header .web-brand-link .app-logo {
+  width: 72px;
+  height: 64px;
+  object-fit: contain;
+}
+
+.app-web.app-video-design-preview:not(.app-video-design-preview-dark) .app-header .web-brand-name {
+  display: block !important;
+  max-width: none;
+  transform: translateY(6px);
+  white-space: nowrap;
 }
 
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .app-header .web-brand-name,
@@ -17855,7 +17869,7 @@ html[data-platform="web"] .app-web.app-video-design-preview:not(.app-video-desig
 
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .app-header .web-site-nav button:hover,
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .app-header .web-nav-group > button:hover {
-  background: #e6edf7 !important;
+  background: #b7b7b7 !important;
   color: #3268b2 !important;
 }
 
@@ -17865,8 +17879,8 @@ html[data-platform="web"] .app-web.app-video-design-preview:not(.app-video-desig
 }
 
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .app-header .web-menu-toggle {
-  border-color: #cbd6e5 !important;
-  background: #f7f5ef !important;
+  border-color: #adadad !important;
+  background: #d8d8d8 !important;
 }
 
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .app-header .web-menu-toggle span {
@@ -17874,28 +17888,26 @@ html[data-platform="web"] .app-web.app-video-design-preview:not(.app-video-desig
 }
 
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .app-video-preview-theme-toggle {
-  border-color: #cbd6e5 !important;
-  background: #f7f5ef !important;
+  border-color: #adadad !important;
+  background: #d8d8d8 !important;
   color: #3268b2 !important;
 }
 
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .app-scroll {
-  background:
-    radial-gradient(ellipse at 12% 0%, rgba(50, 104, 178, 0.1), transparent 42%),
-    linear-gradient(160deg, #f0eee8 0%, #ebe8df 58%, #e5e1d7 100%) !important;
+  background: #bdbdbd !important;
 }
 
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard {
-  --app-bg: #f7f5ef !important;
-  --app-card: #fbfaf6 !important;
-  --app-card-alt: #ece9e0 !important;
+  --app-bg: #c9c9c9 !important;
+  --app-card: #d8d8d8 !important;
+  --app-card-alt: #c2c2c2 !important;
   --app-text: #14284c !important;
-  --app-muted: #56657c !important;
-  --app-border: #d7dfe9 !important;
+  --app-muted: #36445a !important;
+  --app-border: #adadad !important;
   --app-accent: #bd9643 !important;
   --app-primary: #3268b2 !important;
-  border-color: #d7dfe9 !important;
-  background: #f7f5ef !important;
+  border-color: #adadad !important;
+  background: #c9c9c9 !important;
   color: #14284c !important;
 }
 
@@ -17913,7 +17925,7 @@ html[data-theme] .app-web.app-video-design-preview:not(.app-video-design-preview
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero-focus,
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero-content p,
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-countdown span {
-  color: #56657c !important;
+  color: #36445a !important;
 }
 
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero-focus strong,
@@ -17924,8 +17936,8 @@ html[data-theme] .app-web.app-video-design-preview:not(.app-video-design-preview
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-countdown,
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-hero-search,
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-finder {
-  border-color: #d7dfe9 !important;
-  background: #edf1f6 !important;
+  border-color: #bdbdbd !important;
+  background: #c2c2c2 !important;
   color: #14284c !important;
 }
 
@@ -17943,14 +17955,14 @@ html[data-theme] .app-web.app-video-design-preview:not(.app-video-design-preview
 }
 
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-finder-tags button {
-  border-color: #d1dce9 !important;
-  background: #fbfaf6 !important;
+  border-color: #adadad !important;
+  background: #d8d8d8 !important;
   color: #14284c !important;
 }
 
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame {
-  border-color: #d7dfe9 !important;
-  background: #f6f4ee !important;
+  border-color: #adadad !important;
+  background: #c9c9c9 !important;
   color: #14284c !important;
 }
 
@@ -17959,14 +17971,14 @@ html[data-theme] .app-web.app-video-design-preview:not(.app-video-design-preview
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard > .home-section,
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .events-site-card,
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .events-site-search {
-  border-color: #d7dfe9 !important;
-  background: #fbfaf6 !important;
+  border-color: #adadad !important;
+  background: #d8d8d8 !important;
   color: #14284c !important;
 }
 
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .plan-visit-page,
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .locations-page {
-  background: #f6f4ee !important;
+  background: #bdbdbd !important;
 }
 
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame :is(
@@ -17975,7 +17987,7 @@ html[data-theme] .app-web.app-video-design-preview:not(.app-video-design-preview
   .plan-visit-map-section,
   .plan-visit-faq-list details
 ) {
-  background: #fbfaf6 !important;
+  background: #d8d8d8 !important;
 }
 
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame :is(
@@ -17983,7 +17995,7 @@ html[data-theme] .app-web.app-video-design-preview:not(.app-video-design-preview
   textarea,
   select
 ) {
-  background: #fcfbf7 !important;
+  background: #dddddd !important;
 }
 
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-service-card > strong,
@@ -18007,7 +18019,7 @@ html[data-theme] .app-web.app-video-design-preview:not(.app-video-design-preview
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-about-values small,
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .home-section :is(p, li, small),
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .events-site-card-meta {
-  color: #56657c !important;
+  color: #36445a !important;
 }
 
 .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .events-site-hero {
@@ -18456,5 +18468,1437 @@ html[data-theme="light"] .app-web.app-video-design-preview:not(.app-video-design
 
   .app-web.app-video-design-preview-dark .events-site-hero {
     background: #000000 !important;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .bible-page.is-dark {
+    --bible-card: #111111;
+    --bible-border: #333333;
+    --bible-accent-contrast: #000000;
+    --bible-accent-soft: #242424;
+    background: #000000 !important;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .bible-page.is-dark .bible-daily-verse {
+    border: 1px solid #333333;
+    background: #111111;
+    box-shadow: 0 16px 34px rgba(0, 0, 0, 0.4);
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .bible-page.is-dark .bible-resource-primary {
+    border-color: #333333 !important;
+    background: linear-gradient(140deg, #111111, #1a1a1a) !important;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .bible-page.is-dark :is(
+    .bible-button-primary,
+    .bible-hero-note-icon,
+    .bible-cta
+  ) {
+    border-color: #333333 !important;
+    background: #111111 !important;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .locations-page.is-dark {
+    --locations-page: #000000;
+    --locations-surface: #111111;
+    --locations-text: #f0f0f0;
+    --locations-muted: #c2c2c2;
+    --locations-border: #333333;
+    --locations-soft: #181818;
+    background: #000000 !important;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .locations-page.is-dark :is(
+    .locations-hero,
+    .locations-hours-card,
+    .locations-share-card
+  ) {
+    border-color: #333333 !important;
+    background: #111111 !important;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .give-payment-choice-heading {
+    max-width: 100%;
+    margin: 18px auto 14px;
+    padding: 0 14px;
+    font-size: clamp(23px, 7vw, 30px) !important;
+    line-height: 1.12;
+    text-wrap: balance;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .give-payment-carousel {
+    height: clamp(340px, calc(100svh - 300px), 500px);
+    min-height: 340px;
+    flex: 0 0 auto;
+    border-radius: 24px;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .give-payment-card {
+    height: min(326px, calc(100% - 24px));
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .give-payment-carousel-arrow {
+    color: #000000;
+  }
+}
+
+html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame :is(
+  .bible-page,
+  .locations-page,
+  .plan-visit-page,
+  .give-payment-page
+) {
+  background: #bdbdbd !important;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .bible-page {
+  --bible-card: #d8d8d8;
+  --bible-border: #adadad;
+  --bible-accent-soft: #b7b7b7;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .locations-page {
+  --locations-page: #bdbdbd;
+  --locations-surface: #d8d8d8;
+  --locations-border: #adadad;
+  --locations-soft: #b7b7b7;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .give-payment-carousel {
+  border-color: #adadad !important;
+  background: #b7b7b7 !important;
+  box-shadow: 0 18px 44px rgba(35, 40, 48, 0.1) !important;
+}
+
+html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .give-payment-carousel::before,
+html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .give-payment-carousel::after {
+  border-color: rgba(120, 120, 120, 0.2);
+}
+
+@media (max-width: 600px) {
+  .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .app-header .web-brand-link .app-logo {
+    width: 58px;
+    height: 54px;
+  }
+
+  .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .app-header .web-brand-name {
+    font-size: clamp(10px, 3.2vw, 13px);
+  }
+}
+
+.app-web.app-video-design-preview:not(.app-video-design-preview-dark) {
+  font-family: "Segoe UI", "Aptos", system-ui, sans-serif;
+}
+
+.app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero {
+  background:
+    radial-gradient(ellipse at 82% 14%, rgba(255, 255, 255, 0.52), transparent 36%),
+    linear-gradient(135deg, #dce9ea 0%, #c9dadd 54%, #d8e6e7 100%) !important;
+  border-radius: 0 0 84px 84px !important;
+}
+
+.app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero h1 {
+  max-width: 12ch;
+  font-size: clamp(48px, 5.7vw, 78px);
+  letter-spacing: -0.055em;
+  line-height: 1.02;
+}
+
+.app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero-right {
+  min-height: clamp(460px, 58vh, 640px);
+}
+
+.app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-video-hero-collage {
+  width: min(100%, 680px);
+  height: clamp(420px, 44vw, 540px);
+}
+
+.app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-video-hero-card {
+  border: 6px solid rgba(255, 255, 255, 0.92);
+  border-radius: 28px;
+  box-shadow: 0 24px 54px rgba(20, 40, 76, 0.2);
+}
+
+.app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-countdown {
+  border-color: rgba(50, 104, 178, 0.2) !important;
+  border-radius: 18px !important;
+  background: rgba(255, 255, 255, 0.62) !important;
+  box-shadow: 0 12px 32px rgba(20, 40, 76, 0.07);
+}
+
+.app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero-actions button + button {
+  border-color: rgba(20, 40, 76, 0.24) !important;
+  background: rgba(255, 255, 255, 0.42) !important;
+}
+
+.app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-finder {
+  border: 1px solid rgba(50, 104, 178, 0.12) !important;
+  border-radius: 24px !important;
+  background: #d8e5e6 !important;
+  box-shadow: 0 14px 34px rgba(20, 40, 76, 0.06);
+}
+
+.app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-popular {
+  padding: clamp(22px, 4vw, 44px);
+  border: 1px solid rgba(50, 104, 178, 0.12);
+  border-radius: 34px;
+  background: #d3e1e3;
+}
+
+.app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-service-card {
+  min-height: 360px !important;
+  border-color: rgba(50, 104, 178, 0.14) !important;
+  border-radius: 26px !important;
+  background: #e0e9e9 !important;
+  box-shadow: 0 16px 34px rgba(20, 40, 76, 0.08) !important;
+}
+
+.app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-service-image {
+  height: 190px;
+  border-radius: 20px;
+}
+
+.app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-about {
+  border: 1px solid rgba(50, 104, 178, 0.14) !important;
+  border-radius: 36px !important;
+  background: #d5e3e5 !important;
+}
+
+.app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard > footer {
+  border-color: rgba(50, 104, 178, 0.16) !important;
+  border-radius: 32px 32px 0 0;
+  background: #d5e3e5 !important;
+  color: #14284c !important;
+}
+
+.app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame:not(.site-page-frame-give):not(.site-page-frame-live):not(.site-page-frame-events) {
+  width: min(1280px, calc(100% - 32px)) !important;
+  margin: 24px auto 48px !important;
+  padding: clamp(20px, 3.6vw, 48px) !important;
+  border: 1px solid rgba(50, 104, 178, 0.14) !important;
+  border-radius: 32px !important;
+  background: #d2e0e2 !important;
+  box-shadow: 0 20px 52px rgba(20, 40, 76, 0.08) !important;
+}
+
+.app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame :is(
+  .bible-hero,
+  .locations-hero,
+  .plan-visit-hero,
+  .events-site-hero,
+  .web-live-cover,
+  .member-login-hero,
+  .prayer-request-hero,
+  .testimony-hero
+) {
+  border-radius: 30px;
+  overflow: hidden;
+}
+
+.app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame article:not(.give-payment-card) {
+  border-color: rgba(50, 104, 178, 0.15) !important;
+  border-radius: 24px !important;
+  background: #dce6e7 !important;
+  box-shadow: 0 12px 30px rgba(20, 40, 76, 0.07) !important;
+}
+
+@media (min-width: 1100px) {
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-service-grid {
+    grid-template-columns: 1.12fr 0.94fr 0.94fr;
+    gap: 22px !important;
+  }
+}
+
+@media (max-width: 760px) {
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero {
+    min-height: auto !important;
+    padding: 104px 20px 36px !important;
+    border-radius: 0 0 40px 40px !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero h1 {
+    max-width: 15ch;
+    font-size: clamp(40px, 10vw, 58px);
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-popular {
+    width: calc(100% - 24px);
+    padding: 22px 16px;
+    border-radius: 26px;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-service-card {
+    min-height: 0 !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-about {
+    width: calc(100% - 24px) !important;
+    border-radius: 28px !important;
+  }
+
+  .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame:not(.site-page-frame-give):not(.site-page-frame-live):not(.site-page-frame-events) {
+    width: calc(100% - 16px) !important;
+    margin: 12px auto 30px !important;
+    padding: 16px 12px 28px !important;
+    border-radius: 24px !important;
+  }
+
+  .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame :is(
+    .bible-hero,
+    .locations-hero,
+    .plan-visit-hero,
+    .events-site-hero,
+    .web-live-cover,
+    .member-login-hero,
+    .prayer-request-hero,
+    .testimony-hero
+  ) {
+    border-radius: 22px;
+  }
+
+  .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame article:not(.give-payment-card) {
+    border-radius: 20px !important;
+  }
+}
+
+@media (min-width: 1100px) {
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard {
+    --app-bg: #f8f7f2 !important;
+    --app-card: #ffffff !important;
+    --app-card-alt: #f0eee7 !important;
+    --app-text: #1d2925 !important;
+    --app-muted: #5e6a63 !important;
+    --app-border: #e6e2d8 !important;
+    --app-accent: #6f2b87 !important;
+    --app-primary: #5b1f73 !important;
+    background: #f8f7f2 !important;
+    color: #1d2925 !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .app-header {
+    top: 14px !important;
+    width: min(calc(100% - 48px), 1824px) !important;
+    min-height: 80px !important;
+    padding: 8px 32px 8px 8px !important;
+    border: 0 !important;
+    border-radius: 0;
+    background: transparent !important;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview .app-header .web-brand-link {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 12px !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview .app-header .web-brand-name {
+    align-self: center;
+    white-space: nowrap;
+    transform: translateY(6px) !important;
+  }
+
+  html[data-theme="light"] .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .app-header :is(
+    .web-brand-name,
+    .web-site-nav button,
+    .web-nav-group > button
+  ) {
+    color: #ffffff !important;
+    text-shadow: 0 1px 5px rgba(24, 8, 36, 0.78);
+  }
+
+  html[data-theme="light"] .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .app-header :is(
+    .web-site-nav button:hover,
+    .web-site-nav button.is-active,
+    .web-nav-group > button:hover,
+    .web-nav-group > button[aria-expanded="true"]
+  ) {
+    background: rgba(48, 18, 68, 0.78) !important;
+    color: #ffffff !important;
+  }
+
+  html[data-theme="light"] .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .web-nav-dropdown {
+    border-color: #315b78 !important;
+    background: #022a4e !important;
+    box-shadow: 0 18px 42px rgba(2, 14, 30, 0.4) !important;
+  }
+
+  html[data-theme="light"] .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .web-nav-dropdown button {
+    color: #ffffff !important;
+  }
+
+  html[data-theme="light"] .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .web-nav-dropdown button:hover {
+    background: #9f46be !important;
+    color: #ffffff !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .app-header .web-brand-link .app-logo {
+    width: 72px !important;
+    height: 64px !important;
+    object-fit: contain;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .app-header .web-brand-name {
+    transform: translateY(6px) !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .app-header .web-donate-button {
+    background: #5b1f73 !important;
+    color: #ffffff !important;
+    transform: none !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview .egc-site-masthead {
+    display: none !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero {
+    position: relative;
+    display: grid;
+    width: 100% !important;
+    height: clamp(580px, 76vh, 720px) !important;
+    min-height: clamp(580px, 76vh, 720px) !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    justify-items: start !important;
+    align-content: start !important;
+    margin: 0 !important;
+    padding: 150px max(48px, calc((100% - 1180px) / 2)) 112px !important;
+    overflow: visible;
+    background:
+      linear-gradient(90deg, rgba(63, 24, 82, 0.62) 0%, rgba(96, 42, 121, 0.44) 32%, rgba(120, 50, 148, 0.18) 54%, rgba(34, 20, 72, 0.06) 100%),
+      url("./assets/egc-hero-pastor.jpeg") -100% 28% / 108% auto no-repeat !important;
+    background-color: #8b43a8 !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero::before {
+    position: absolute;
+    z-index: 0;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 34%;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(151, 97, 170, 0.1) 28%,
+      rgba(181, 129, 196, 0.28) 44%,
+      rgba(119, 74, 145, 0.1) 68%,
+      transparent 100%
+    );
+    content: "";
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(9px) saturate(1.08);
+    backdrop-filter: blur(9px) saturate(1.08);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 66%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 66%, transparent 100%);
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero::after {
+    position: absolute;
+    z-index: 0;
+    bottom: 0;
+    left: 0;
+    width: min(30vw, 430px);
+    height: min(30vh, 260px);
+    background: radial-gradient(
+      ellipse at 0% 100%,
+      rgba(194, 145, 211, 0.26) 0%,
+      rgba(151, 97, 170, 0.12) 48%,
+      transparent 100%
+    );
+    content: "";
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(10px) saturate(1.1);
+    backdrop-filter: blur(10px) saturate(1.1);
+    -webkit-mask-image: radial-gradient(ellipse at 0% 100%, #000 0%, transparent 100%);
+    mask-image: radial-gradient(ellipse at 0% 100%, #000 0%, transparent 100%);
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero-content {
+    position: static !important;
+    z-index: 1;
+    width: min(100%, 650px) !important;
+    max-width: 650px !important;
+    padding: 28px 0 !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero-content > span,
+  .app-web.app-shell-home.app-video-design-preview-dark .egc-site-hero-content > span {
+    display: none !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero-content > span {
+    color: #ffffff !important;
+    font-size: 10px !important;
+    letter-spacing: 0.18em;
+    text-shadow: 0 1px 4px rgba(24, 8, 36, 0.78);
+  }
+
+  html[data-theme="light"] .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero h1 {
+    max-width: 15ch;
+    margin: 18px 0 16px !important;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(58px, 5.6vw, 76px) !important;
+    font-weight: 500;
+    line-height: 1.04 !important;
+    letter-spacing: -0.055em !important;
+    text-shadow: 0 2px 8px rgba(24, 8, 36, 0.62);
+  }
+
+  html[data-theme="light"] .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero h1 em {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    font-family: Georgia, "Times New Roman", serif !important;
+    font-style: normal !important;
+    font-weight: 500 !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero-focus,
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero-content > p {
+    color: #ffffff !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero-content > p {
+    max-width: 500px;
+    font-size: 15px !important;
+    line-height: 1.7;
+    text-shadow: 0 1px 4px rgba(24, 8, 36, 0.78);
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-countdown {
+    border-color: rgba(255, 255, 255, 0.5) !important;
+    background: rgba(48, 18, 68, 0.86) !important;
+    color: #ffffff !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-countdown span,
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-countdown strong,
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero-focus strong,
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero-focus {
+    color: #ffffff !important;
+    text-shadow: 0 1px 4px rgba(24, 8, 36, 0.78);
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero-actions button:first-child {
+    border-color: #5b1f73 !important;
+    background: #5b1f73 !important;
+    color: #ffffff !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero-actions button + button {
+    border-color: rgba(255, 255, 255, 0.72) !important;
+    background: rgba(48, 18, 68, 0.72) !important;
+    color: #ffffff !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-countdown strong,
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-hero-focus strong {
+    color: #ffffff !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview .egc-site-hero-right,
+  .app-web.app-shell-home.app-video-design-preview .egc-mobile-finder {
+    display: none !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-hero-search {
+    position: absolute;
+    z-index: 3;
+    bottom: -34px;
+    left: 50%;
+    display: none !important;
+    width: min(920px, calc(100vw - 96px)) !important;
+    min-height: 72px !important;
+    margin: 0 !important;
+    padding: 10px 12px 10px 22px;
+    transform: translateX(-50%);
+    border: 1px solid #e8e5dc !important;
+    border-radius: 18px !important;
+    background: #fff !important;
+    box-shadow: 0 18px 44px rgba(29, 41, 37, 0.13) !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-hero-search input {
+    color: #1d2925;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-hero-search button {
+    min-width: 138px;
+    border-radius: 12px;
+    background: #173c35 !important;
+    color: #fff !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-finder {
+    width: min(1180px, calc(100% - 96px)) !important;
+    min-height: 72px;
+    margin: 66px auto 58px !important;
+    padding: 12px 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-finder-trending {
+    color: #8b6c32 !important;
+    font-size: 11px;
+    font-weight: 800;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-finder-tags button {
+    border-color: #e3dfd4 !important;
+    border-radius: 999px;
+    background: #fff !important;
+    color: #35433d !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-popular {
+    width: min(1180px, calc(100% - 96px)) !important;
+    margin: 0 auto 72px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-heading {
+    margin-bottom: 22px;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-heading h2 {
+    color: #1d2925 !important;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(30px, 3.2vw, 42px) !important;
+    font-weight: 500 !important;
+    letter-spacing: -0.035em;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-heading > div > span {
+    color: #8b6c32 !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-service-card {
+    min-height: 360px !important;
+    padding: 12px !important;
+    border: 1px solid #e8e5dc !important;
+    border-radius: 18px !important;
+    background: #fff !important;
+    color: #1d2925 !important;
+    box-shadow: 0 12px 32px rgba(29, 41, 37, 0.07) !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview .egc-service-image {
+    display: block;
+    width: 100%;
+    height: 190px !important;
+    flex: 0 0 auto;
+    margin-bottom: 15px;
+    overflow: hidden;
+    border-radius: 12px !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview .egc-service-image img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-service-icon {
+    display: none;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-service-eyebrow {
+    color: #8b6c32 !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview .egc-service-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-service-card > strong {
+    color: #1d2925 !important;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 21px !important;
+    font-weight: 600;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-service-description {
+    color: #5e6a63 !important;
+    font-size: 12px !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-service-action {
+    color: #173c35 !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-about {
+    width: min(1180px, calc(100% - 96px)) !important;
+    min-height: 300px;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    margin: 0 auto 76px !important;
+    padding: 34px !important;
+    border: 0 !important;
+    border-radius: 20px !important;
+    background: #173c35 !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-about::before {
+    background: linear-gradient(90deg, rgba(8, 24, 20, 0.32), rgba(8, 24, 20, 0.82)) !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview .egc-site-about-gallery {
+    min-height: 220px !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-about-copy > span {
+    color: #e4c57f !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard > footer {
+    border-color: #e6e2d8 !important;
+    background: #f1efe8 !important;
+    color: #1d2925 !important;
+  }
+}
+
+@media (min-width: 1100px) {
+  .app-web.app-shell-home.app-video-design-preview-dark .egc-site-dashboard {
+    --app-bg: #022a4e !important;
+    --app-card: #0a3559 !important;
+    --app-card-alt: #154667 !important;
+    --app-text: #f2f5f8 !important;
+    --app-muted: #bfd0de !important;
+    --app-border: #315b78 !important;
+    --app-accent: #d7b76f !important;
+    --app-primary: #9f46be !important;
+    background: #022a4e !important;
+    color: #f2f5f8 !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark .app-scroll {
+    background:
+      radial-gradient(ellipse at 82% 0%, rgba(159, 70, 190, 0.18), transparent 44%),
+      linear-gradient(160deg, #022a4e 0%, #083254 58%, #123e60 100%) !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark :is(
+    .egc-site-countdown,
+    .egc-site-finder,
+    .egc-service-card,
+    .egc-site-about,
+    .egc-site-about-copy,
+    .egc-site-dashboard > .home-section,
+    .home-feature,
+    .home-news-card,
+    .home-prayer-support-panel,
+    .home-testimony-card,
+    .home-salvation-card,
+    .home-prayer-request-panel,
+    .home-prayer-hero
+  ) {
+    border-color: #315b78 !important;
+    background-color: #0a3559 !important;
+    color: #f2f5f8 !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark :is(
+    .egc-site-hero-content > span,
+    .egc-site-heading > div > span,
+    .egc-site-about-copy > span,
+    .egc-site-hero-focus strong,
+    .egc-site-countdown strong,
+    .egc-finder-trending,
+    .egc-service-action,
+    .egc-service-eyebrow,
+    .home-testimony-content :is(span, strong),
+    .home-prayer-panel-eyebrow,
+    .home-salvation-eyebrow,
+    .home-prayer-support-panel li span
+  ) {
+    color: #d7bce8 !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark :is(
+    .egc-site-hero-focus,
+    .egc-site-hero-content > p,
+    .egc-site-countdown span,
+    .egc-service-description,
+    .egc-site-about-copy > p,
+    .egc-site-about-values small,
+    .home-section :is(p, li, small),
+    .home-donation-copy p,
+    .home-prayer-copy p,
+    .home-testimony-content p,
+    .home-salvation-copy p
+  ) {
+    color: #bfd0de !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark :is(
+    .egc-site-hero-actions button + button,
+    .egc-finder-tags button
+  ) {
+    border-color: #547b97 !important;
+    background: #154667 !important;
+    color: #f2f5f8 !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark :is(
+    .egc-site-hero-actions button + button:hover,
+    .egc-finder-tags button:hover
+  ) {
+    background: #20577b !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark .egc-site-about-values article > span {
+    background: #20577b !important;
+    color: #d7bce8 !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark .egc-site-dashboard > footer {
+    border-color: #315b78 !important;
+    background: #021d37 !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark .app-header {
+    top: 14px !important;
+    width: min(calc(100% - 48px), 1824px) !important;
+    min-height: 80px !important;
+    padding: 8px 32px 8px 8px !important;
+    border: 0 !important;
+    border-radius: 0;
+    background: transparent !important;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark .app-header .web-brand-link .app-logo {
+    width: 72px !important;
+    height: 64px !important;
+    object-fit: contain;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark .app-header :is(
+    .web-site-nav button:hover,
+    .web-site-nav button.is-active,
+    .web-nav-group > button:hover,
+    .web-nav-group > button[aria-expanded="true"]
+  ) {
+    background: #2c2340 !important;
+    color: #d7b76f !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark .app-video-preview-theme-toggle {
+    border-color: #315b78 !important;
+    background: #0a3559 !important;
+    color: #d7bce8 !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark .app-video-preview-theme-toggle:hover {
+    border-color: #d7bce8 !important;
+    background: #20577b !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark .egc-site-masthead {
+    display: none !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark .egc-site-hero {
+    height: clamp(580px, 76vh, 720px) !important;
+    min-height: clamp(580px, 76vh, 720px) !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    justify-items: start !important;
+    margin: 0 !important;
+    padding: 150px max(48px, calc((100% - 1180px) / 2)) 112px !important;
+    overflow: visible;
+    background:
+      linear-gradient(90deg, #38134e 0%, rgba(56, 19, 78, 0.96) 7%, rgba(82, 39, 103, 0.78) 12%, rgba(113, 64, 133, 0.34) 18%, rgba(113, 64, 133, 0) 26%),
+      linear-gradient(90deg, rgba(33, 18, 53, 0.94) 0%, rgba(48, 22, 68, 0.84) 38%, rgba(36, 20, 60, 0.32) 70%, rgba(16, 12, 43, 0.12) 100%),
+      url("./assets/egc-hero-pastor.jpeg") -100% 28% / 108% auto no-repeat !important;
+    background-color: #38134e !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark .egc-site-hero::before {
+    position: absolute;
+    z-index: 0;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 34%;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(88, 42, 109, 0.2) 28%,
+      rgba(155, 103, 175, 0.42) 44%,
+      rgba(103, 52, 124, 0.18) 68%,
+      transparent 100%
+    );
+    content: "";
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(9px) saturate(1.08);
+    backdrop-filter: blur(9px) saturate(1.08);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 66%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 66%, transparent 100%);
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark .egc-site-hero::after {
+    position: absolute;
+    z-index: 0;
+    bottom: 0;
+    left: 0;
+    width: min(30vw, 430px);
+    height: min(30vh, 260px);
+    background: radial-gradient(
+      ellipse at 0% 100%,
+      rgba(164, 101, 185, 0.3) 0%,
+      rgba(91, 48, 113, 0.16) 48%,
+      transparent 100%
+    );
+    content: "";
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(10px) saturate(1.1);
+    backdrop-filter: blur(10px) saturate(1.1);
+    -webkit-mask-image: radial-gradient(ellipse at 0% 100%, #000 0%, transparent 100%);
+    mask-image: radial-gradient(ellipse at 0% 100%, #000 0%, transparent 100%);
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark .egc-site-hero-content {
+    position: static !important;
+    z-index: 1;
+    width: min(100%, 650px) !important;
+    max-width: 650px !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark .egc-site-hero h1 {
+    max-width: 15ch;
+    font-size: clamp(58px, 5.6vw, 76px) !important;
+    line-height: 1.04 !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark .egc-hero-search {
+    position: absolute;
+    z-index: 3;
+    bottom: -34px;
+    left: 50%;
+    display: none !important;
+    width: min(920px, calc(100vw - 96px)) !important;
+    min-height: 72px !important;
+    margin: 0 !important;
+    transform: translateX(-50%);
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark .egc-site-hero h1,
+  .app-web.app-shell-home.app-video-design-preview-dark .egc-site-hero-content {
+    color: #f3f1e8 !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark .egc-site-hero h1 em {
+    color: #d7b76f !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark .egc-site-hero-right,
+  .app-web.app-shell-home.app-video-design-preview-dark .egc-mobile-finder {
+    display: none !important;
+  }
+
+  .app-web.app-shell-home.app-video-design-preview-dark .egc-service-card {
+    background: #0a3559 !important;
+    color: #f2f5f8 !important;
+  }
+}
+
+@media (min-width: 1100px) {
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) {
+    --app-bg: #f0e9f4 !important;
+    --app-card: #ffffff !important;
+    --app-card-alt: #f7f2f9 !important;
+    --app-text: #022a4e !important;
+    --app-muted: #40556a !important;
+    --app-border: #e1d4e9 !important;
+    --app-accent: #9f46be !important;
+    --app-primary: #5b1f73 !important;
+    background: #f0e9f4 !important;
+    color: #022a4e !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .app-scroll {
+    background: #f0e9f4 !important;
+    color: #022a4e !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .app-header :is(
+    .web-menu-toggle,
+    .app-video-preview-theme-toggle
+  ) {
+    border-color: #e1d4e9 !important;
+    background: #ffffff !important;
+    color: #6f2b87 !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .app-header .web-donate-button {
+    border-color: #5b1f73 !important;
+    background: #5b1f73 !important;
+    color: #ffffff !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard {
+    --app-bg: #f7f2f9 !important;
+    --app-card: #ffffff !important;
+    --app-card-alt: #eee3f3 !important;
+    --app-text: #022a4e !important;
+    --app-muted: #40556a !important;
+    --app-border: #e1d4e9 !important;
+    --app-accent: #9f46be !important;
+    --app-primary: #5b1f73 !important;
+    border-color: #e1d4e9 !important;
+    background: #f7f2f9 !important;
+    color: #022a4e !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard :is(
+    .egc-site-heading h2,
+    .home-section h2,
+    .home-section h3,
+    .egc-service-card > strong
+  ) {
+    color: #022a4e !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard :is(
+    .egc-site-heading > div > span,
+    .egc-service-eyebrow,
+    .egc-service-action,
+    .egc-finder-trending
+  ) {
+    color: #6f2b87 !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard > .home-section,
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard :is(
+    .egc-service-card,
+    .events-site-card,
+    .events-site-search,
+    .egc-site-finder,
+    .egc-site-countdown
+  ) {
+    border-color: #e1d4e9 !important;
+    background: #ffffff !important;
+    color: #022a4e !important;
+    box-shadow: 0 12px 32px rgba(2, 42, 78, 0.08) !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard .egc-site-about {
+    border-color: #315b78 !important;
+    background: #022a4e !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard .egc-site-about::before {
+    background: linear-gradient(90deg, rgba(2, 42, 78, 0.32), rgba(31, 16, 48, 0.82)) !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard .egc-site-about-copy {
+    border-color: #315b78 !important;
+    background: rgba(2, 42, 78, 0.78) !important;
+    color: #f2f5f8 !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard .egc-site-about-copy :is(h2, p, strong, small) {
+    color: #f2f5f8 !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard .egc-site-about-copy > span {
+    color: #d7bce8 !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard > footer {
+    border-color: #e1d4e9 !important;
+    background: #eee3f3 !important;
+    color: #022a4e !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard > footer :is(h3, p, span, a) {
+    color: #022a4e !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame:not(.site-page-frame-give):not(.site-page-frame-live):not(.site-page-frame-events) {
+    border-color: rgba(111, 43, 135, 0.18) !important;
+    background: #fbf8fd !important;
+    box-shadow: 0 20px 52px rgba(2, 42, 78, 0.1) !important;
+    color: #022a4e !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame-give {
+    background: #fbf8fd !important;
+    color: #022a4e !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame-live {
+    border-color: #315b78 !important;
+    background: #022a4e !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame :is(h1, h2, h3) {
+    color: #022a4e !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame :is(p, li, label, small) {
+    color: #40556a !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame article:not(.give-payment-card) {
+    border-color: #e1d4e9 !important;
+    background: #ffffff !important;
+    box-shadow: 0 12px 30px rgba(2, 42, 78, 0.07) !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame :is(
+    .bible-page,
+    .plan-visit-page,
+    .give-payment-page
+  ) {
+    background: #f7f2f9 !important;
+    color: #022a4e !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .bible-page:not(.is-dark) {
+    --bible-card: #ffffff !important;
+    --bible-text: #022a4e !important;
+    --bible-muted: #40556a !important;
+    --bible-border: #e1d4e9 !important;
+    --bible-accent: #6f2b87 !important;
+    --bible-accent-contrast: #ffffff !important;
+    --bible-accent-soft: #eee3f3 !important;
+    background: radial-gradient(ellipse at 90% 0%, rgba(159, 70, 190, 0.08), transparent 24rem), #f7f2f9 !important;
+    color: #022a4e !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .locations-page:not(.is-dark) {
+    --locations-page: #f7f2f9 !important;
+    --locations-surface: #ffffff !important;
+    --locations-text: #022a4e !important;
+    --locations-muted: #40556a !important;
+    --locations-border: #e1d4e9 !important;
+    --locations-soft: #eee3f3 !important;
+    --locations-accent: #6f2b87 !important;
+    --locations-accent-hover: #5b1f73 !important;
+    --locations-shadow: 0 16px 42px rgba(2, 42, 78, 0.1) !important;
+    background: #f7f2f9 !important;
+    color: #022a4e !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .plan-visit-page:not(.is-dark) {
+    --visit-ink: #022a4e !important;
+    --visit-muted: #40556a !important;
+    --visit-line: #e1d4e9 !important;
+    --visit-paper: #ffffff !important;
+    --visit-blue: #6f2b87 !important;
+    --visit-gold: #9f46be !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame :is(
+    .plan-visit-form,
+    .plan-visit-info-card,
+    .plan-visit-map-section,
+    .plan-visit-faq-list details,
+    .locations-hero,
+    .locations-hours-card,
+    .locations-map-card,
+    .locations-share-card
+  ) {
+    border-color: #e1d4e9 !important;
+    background-color: #ffffff !important;
+    color: #022a4e !important;
+    box-shadow: 0 12px 30px rgba(2, 42, 78, 0.07) !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .locations-hours-card {
+    background: #eee3f3 !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .locations-page:not(.is-dark) :is(
+    .locations-eyebrow,
+    .locations-section-heading span,
+    .locations-map-heading span,
+    .locations-share-button:not(.is-facebook):not(.is-gmail):not(.is-whatsapp)
+  ) {
+    color: #6f2b87 !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .locations-page:not(.is-dark) :is(.locations-chooser-button, a):focus-visible {
+    outline-color: #9f46be !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) :is(.events-site-page, .events-site-content) {
+    color: #022a4e !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .events-site-hero {
+    background: linear-gradient(130deg, #f7f2f9 0%, #eee3f3 58%, #f0e9f4 100%) !important;
+    color: #022a4e !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .events-site-hero :is(h1, p) {
+    color: #022a4e !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .events-site-hero :is(.events-site-eyebrow, .events-site-hero-content > span) {
+    color: #6f2b87 !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .events-site-search {
+    border-color: #e1d4e9 !important;
+    background: #ffffff !important;
+    box-shadow: 0 12px 30px rgba(2, 42, 78, 0.08) !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .events-site-search-field {
+    border-color: #e1d4e9 !important;
+    color: #40556a !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .events-site-search-field :is(input, select) {
+    color: #022a4e !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .events-site-search-field input::placeholder {
+    color: #68798a !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .events-site-search-icon {
+    color: #6f2b87 !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .events-site-search-submit {
+    background: #5b1f73 !important;
+    color: #ffffff !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) :is(
+    .events-site-section-heading > span,
+    .events-site-card-meta > span,
+    .events-site-card-footer strong
+  ) {
+    color: #6f2b87 !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) :is(
+    .events-site-hero-content > p,
+    .events-site-section-heading p,
+    .events-site-card-meta,
+    .events-site-card-footer small,
+    .events-site-empty-state
+  ) {
+    color: #40556a !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) :is(
+    .events-site-card-title,
+    .events-site-section-heading h2
+  ) {
+    color: #022a4e !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .events-site-card {
+    border-color: #e1d4e9 !important;
+    background: #ffffff !important;
+    box-shadow: 0 10px 28px rgba(2, 42, 78, 0.07) !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .events-site-card-footer {
+    border-color: #e1d4e9 !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .events-site-card-category {
+    background: rgba(2, 42, 78, 0.88) !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .events-site-card-arrow {
+    background: #eee3f3 !important;
+    color: #5b1f73 !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .events-site-more {
+    border-color: #e1d4e9 !important;
+    background: #ffffff !important;
+    color: #5b1f73 !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame :is(
+    input:not([type="checkbox"]),
+    textarea,
+    select
+  ) {
+    border-color: #e1d4e9 !important;
+    background: #ffffff !important;
+    color: #022a4e !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame :is(
+    input:focus,
+    textarea:focus,
+    select:focus
+  ) {
+    border-color: #9f46be !important;
+    outline-color: rgba(159, 70, 190, 0.22) !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .cat-btn.active {
+    border-color: #6f2b87 !important;
+    background: #6f2b87 !important;
+    color: #ffffff !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .web-back-button {
+    border-color: #e1d4e9 !important;
+    background: #ffffff !important;
+    color: #5b1f73 !important;
+  }
+
+}
+
+.app-web.app-video-design-preview .site-page-frame .testimony-audio-download a {
+  background: #e5c978 !important;
+  color: #022a4e !important;
+}
+
+@media (min-width: 1100px) {
+  html[data-theme] .app-web.app-video-design-preview .home-service-invitation .home-service-message {
+    color: #ffffff !important;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8) !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard .home-service-invitation .home-service-message {
+    color: #ffffff !important;
+  }
+
+  .app-web.app-video-design-preview-dark .egc-service-card.is-3 .egc-service-description {
+    color: #e6e8ed !important;
+  }
+
+  .app-web.app-video-design-preview-dark .egc-service-card.is-3 .egc-service-action {
+    color: #e5c978 !important;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .bible-page.is-dark .bible-step {
+    border-color: #333333 !important;
+    background: #141414 !important;
+    color: #f0f0f0 !important;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .bible-page.is-dark .bible-step-number {
+    color: #cbd5e1 !important;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .bible-page.is-dark .bible-step h3 {
+    color: #f0f0f0 !important;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .bible-page.is-dark .bible-step p {
+    color: #c2c2c2 !important;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .plan-visit-page.is-dark .plan-visit-info-card {
+    border-color: #333333 !important;
+    background: #141414 !important;
+    color: #f0f0f0 !important;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .plan-visit-page.is-dark .plan-visit-info-card h3 {
+    color: #f0f0f0 !important;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .plan-visit-page.is-dark .plan-visit-info-card p {
+    color: #c2c2c2 !important;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .plan-visit-page.is-dark .plan-visit-info-card a {
+    color: #e5c978 !important;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .locations-page.is-dark .locations-share-button.is-whatsapp {
+    color: #70e1a1 !important;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .locations-page.is-dark .locations-share-button.is-facebook {
+    color: #91bcff !important;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .locations-page.is-dark .locations-share-button.is-gmail {
+    color: #ff9999 !important;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .testimony-page.is-dark :is(
+    .testimony-eyebrow,
+    .testimony-section-kicker
+  ) {
+    color: #d7bce8 !important;
+  }
+
+  .app-web.app-video-design-preview-dark .site-page-frame .prayer-request-page .prayer-request-hero-link {
+    color: #102a50 !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .bible-cta :is(h2, p) {
+    color: #ffffff !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .bible-daily-verse p {
+    color: #ffffff !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .bible-step-number {
+    color: #6f2b87 !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .plan-visit-form-intro .plan-visit-eyebrow {
+    color: #ffffff !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .prayer-request-form-heading .prayer-request-eyebrow {
+    color: #6f2b87 !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .site-page-frame .prayer-request-page .prayer-request-hero-link,
+  html[data-theme="dark"] .app-web.app-video-design-preview .site-page-frame .prayer-request-page .prayer-request-hero-link {
+    color: #102a50 !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .web-live-page .web-live-cover h1,
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .web-live-page .web-live-cover-copy p {
+    color: #ffffff !important;
+  }
+
+  html[data-theme] .app-web.app-video-design-preview .web-live-page .web-live-video-card > span > span:last-child {
+    color: #d4dce8 !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .web-live-page .web-live-library :is(h2, h3, h4) {
+    color: #f5f5f5 !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .web-live-page .web-live-library p {
+    color: #c9c9c9 !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard .home-testimony-invitation .home-testimony-content h2,
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard .home-salvation-prayer .home-salvation-copy h2 {
+    color: #ffffff !important;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8) !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard .home-testimony-invitation .home-testimony-content p,
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard .home-salvation-prayer .home-salvation-copy > p {
+    color: #f2f5f8 !important;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.75) !important;
+  }
+
+  html[data-theme="light"][data-platform="web"] .app-web.app-video-design-preview:not(.app-video-design-preview-dark) .egc-site-dashboard .home-salvation-prayer .home-salvation-eyebrow {
+    color: #f0d887 !important;
   }
 }

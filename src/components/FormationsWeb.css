@@ -514,6 +514,7 @@
   .formation-web-intro {
     display: block;
     min-height: 390px;
+    margin-bottom: 16px;
     border-radius: 20px;
   }
 
@@ -539,12 +540,16 @@
   }
 
   .formation-web-intro-pagination {
-    margin-top: 20px;
+    display: none;
   }
 
   .formation-web-curriculum {
     padding: 22px 16px 18px;
     border-radius: 22px;
+  }
+
+  .formation-web-curriculum + .formation-web-curriculum {
+    margin-top: 16px;
   }
 
   .formation-web-curriculum-heading {
@@ -711,4 +716,47 @@
 .app-web .formation-screen.is-web.is-dark .formation-modal-card.is-web .formation-modal-cancel {
   border-color: #35516d !important;
   color: #f5f2e9 !important;
+}
+
+@media (max-width: 600px) {
+  .app-web .formation-screen.is-web.is-dark :is(
+    .formation-web-intro,
+    .formation-web-intro-copy,
+    .formation-web-intro-visual,
+    .formation-web-curriculum
+  ) {
+    border-color: #333333;
+    background: #000000 !important;
+    box-shadow: none;
+  }
+
+  .app-web .formation-screen.is-web.is-dark .formation-web-intro-visual::after {
+    background:
+      linear-gradient(90deg, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.7)),
+      linear-gradient(0deg, rgba(0, 0, 0, 0.55), transparent);
+  }
+
+  .app-web .formation-screen.is-web.is-dark :is(
+    .formation-web-published-card,
+    .formation-web-course-card,
+    .formation-modal-card.is-web
+  ) {
+    border-color: #333333;
+    background: #111111 !important;
+    box-shadow: none;
+  }
+
+  .app-web .formation-screen.is-web.is-dark :is(
+    .formation-web-published-placeholder,
+    .formation-web-course-icon,
+    .formation-web-course-action > span
+  ) {
+    border-color: #333333;
+    background: #181818 !important;
+  }
+
+  .app-web .formation-screen.is-web.is-dark .formation-modal-card.is-web .formation-modal-input {
+    border-color: #444444 !important;
+    background: #181818 !important;
+  }
 }
