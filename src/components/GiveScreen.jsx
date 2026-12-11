@@ -3,11 +3,15 @@ import { useEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { API_URL as URL } from "../services/apiConfig";
 import egcLogo from "../assets/logoNew-transparent.png";
-import donationImage from "../assets/egc-donation-service.jpg";
+import donationImage from "../assets/egc-donation-intro.jpeg";
 import airtelPaymentCard from "../assets/airtel-payment-card.png";
 import paypalPaymentCard from "../assets/paypal-payment-card.png";
 import mtnPaymentCard from "../assets/mtn-payment-card.png";
 import visaPaymentCard from "../assets/visa-payment-card.png";
+import airtelPaymentCardMsisdn from "../assets/airtel-payment-card-msisdn.png";
+import paypalPaymentCardBlank from "../assets/paypal-payment-card-blank.png";
+import mtnPaymentCardMsisdn from "../assets/mtn-payment-card-msisdn.png";
+import visaPaymentCardBlank from "../assets/visa-payment-card-blank.png";
 import {
   addDonationHistoryEntry,
   readDonationHistory,
@@ -646,7 +650,7 @@ const NativeUnavailableMethod = ({
   );
 };
 
-const GivePaymentCard = ({ method, index, total, position }) => {
+const GivePaymentCard = ({ method, index, total, position, onSelect }) => {
   const isCurrent = position === "current";
 
   return (
@@ -664,14 +668,59 @@ const GivePaymentCard = ({ method, index, total, position }) => {
           </div>
         </div>
       </div>
+      {isCurrent && (
+        <button className="give-payment-card-choose" type="button" onClick={onSelect}>
+          Choisir ce moyen
+        </button>
+      )}
     </article>
   );
 };
 
-const DonationRequestForm = ({ method, index, total, dark }) => {
+const SelectedGivePaymentCard = ({ method, phone }) => {
+  const [isFlipped, setIsFlipped] = useState(false);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setIsFlipped(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+
+  const formattedPhone = phone.replace(/(\d{3})(?=\d)/g, "$1 ");
+
+  return (
+    <div
+      className={`give-selected-payment-card-stage is-${method.id}`}
+      role="group"
+      aria-label={`${method.label}, carte sélectionnée`}
+    >
+      <div className={`give-selected-payment-card${isFlipped ? " is-flipped" : ""}`}>
+        <div
+          className="give-selected-payment-card-face give-selected-payment-card-back"
+          style={{
+            "--give-donation-accent": method.accent,
+            "--give-donation-accent-text": method.accentText,
+          }}
+          aria-hidden="true"
+        >
+          <span>EGC</span>
+          <small>{method.label}</small>
+        </div>
+        <div className="give-selected-payment-card-face give-selected-payment-card-front">
+          <img src={method.selectedCardImage} alt="" draggable="false" />
+          {(method.id === "mtn" || method.id === "airtel") && (
+            <span className={`give-selected-payment-card-number is-${method.id}`} aria-live="polite">
+              {formattedPhone || "••• ••• •••"}
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const DonationRequestForm = ({ method, index, total, dark, phone, onPhoneChange }) => {
   const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
   const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState("");
   const [feedback, setFeedback] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -717,7 +766,7 @@ const DonationRequestForm = ({ method, index, total, dark }) => {
 
       setFeedback({ type: "success", message: data.message });
       setFullName("");
-      setPhone("");
+      onPhoneChange("");
       setAmount("");
       setIdempotencyKey(createIdempotencyKey());
     } catch (error) {
@@ -782,7 +831,7 @@ const DonationRequestForm = ({ method, index, total, dark }) => {
             required
             value={phone}
             disabled={loading}
-            onChange={(event) => updateField(setPhone, event.target.value.replace(/\D/g, "").slice(0, 9))}
+            onChange={(event) => updateField(onPhoneChange, event.target.value.replace(/\D/g, "").slice(0, 9))}
           />
         </label>
         <label className="give-donation-form-field" htmlFor={`give-donor-amount-${method.id}`}>
@@ -869,18 +918,14 @@ const DonationIntro = () => (
 const GiveScreen = ({ dark = false }) => {
   const [modal, setModal] = useState(null);
   const [activePaymentSlide, setActivePaymentSlide] = useState(0);
-  const [settledPaymentSlide, setSettledPaymentSlide] = useState(0);
+  const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState(null);
+  const [previewPhone, setPreviewPhone] = useState("");
   const [showDonationIntro, setShowDonationIntro] = useState(true);
   const isAndroidApp = Capacitor.getPlatform() === "android";
   useEffect(() => {
     const introTimeout = window.setTimeout(() => setShowDonationIntro(false), 5000);
     return () => window.clearTimeout(introTimeout);
   }, []);
-  useEffect(() => {
-    const settleTimeout = window.setTimeout(() => setSettledPaymentSlide(activePaymentSlide), 420);
-    return () => window.clearTimeout(settleTimeout);
-  }, [activePaymentSlide]);
-
   const [historyState, setHistoryState] = useState(() => {
     if (!isAndroidApp) return { entries: [], error: false };
     try {
@@ -1068,6 +1113,7 @@ const GiveScreen = ({ dark = false }) => {
       label: "MTN Mobile Money",
       sub: "Mobile Money · Congo",
       cardImage: mtnPaymentCard,
+      selectedCardImage: mtnPaymentCardMsisdn,
       accent: "#FFCC00",
       accentText: "#1a1a1a",
     },
@@ -1076,6 +1122,7 @@ const GiveScreen = ({ dark = false }) => {
       label: "Airtel Money",
       sub: "Airtel · Congo",
       cardImage: airtelPaymentCard,
+      selectedCardImage: airtelPaymentCardMsisdn,
       accent: "#E30613",
       accentText: "#fff",
     },
@@ -1084,6 +1131,7 @@ const GiveScreen = ({ dark = false }) => {
       label: "Visa / Mastercard",
       sub: "Carte bancaire internationale",
       cardImage: visaPaymentCard,
+      selectedCardImage: visaPaymentCardBlank,
       accent: "#0057A6",
       accentText: "#fff",
     },
@@ -1092,11 +1140,15 @@ const GiveScreen = ({ dark = false }) => {
       label: "PayPal",
       sub: "Paiement en ligne",
       cardImage: paypalPaymentCard,
+      selectedCardImage: paypalPaymentCardBlank,
       accent: "#003087",
       accentText: "#fff",
     },
   ];
-  const settledMethod = paymentMethods[settledPaymentSlide];
+  const selectedMethod = paymentMethods.find(({ id }) => id === selectedPaymentMethodId) || null;
+  const selectedMethodIndex = selectedMethod
+    ? paymentMethods.findIndex(({ id }) => id === selectedMethod.id)
+    : -1;
   const visiblePaymentSlides = [-1, 0, 1].map((offset) => {
     const index = (activePaymentSlide + offset + paymentMethods.length) % paymentMethods.length;
     return {
@@ -1108,64 +1160,96 @@ const GiveScreen = ({ dark = false }) => {
 
   return (
     <main className={`give-payment-page${dark ? " is-dark" : ""}`}>
-      <section className="give-payment-carousel" aria-label="Moyens de paiement">
-        <button
-          className="give-payment-carousel-arrow is-prev"
-          type="button"
-          aria-label="Moyen de paiement précédent"
-          onClick={() =>
-            setActivePaymentSlide((current) => (current - 1 + paymentMethods.length) % paymentMethods.length)
-          }
-        >
-          <span aria-hidden="true">‹</span>
-        </button>
-        {visiblePaymentSlides.map(({ method, index, position }) => (
-          <GivePaymentCard
-            key={method.id}
-            method={method}
-            index={index}
-            total={paymentMethods.length}
-            position={position}
-          />
-        ))}
-        <button
-          className="give-payment-carousel-arrow is-next"
-          type="button"
-          aria-label="Moyen de paiement suivant"
-          onClick={() =>
-            setActivePaymentSlide((current) => (current + 1) % paymentMethods.length)
-          }
-        >
-          <span aria-hidden="true">›</span>
-        </button>
-      </section>
-      <div className="give-payment-carousel-dots" aria-label="Position dans le carrousel">
-        {paymentMethods.map((method, index) => (
-          <button
-            key={method.id}
-            type="button"
-            className={index === activePaymentSlide ? "is-active" : ""}
-            aria-label={`Afficher ${method.label}`}
-            aria-current={index === activePaymentSlide ? "true" : undefined}
-            onClick={() => setActivePaymentSlide(index)}
-          />
-        ))}
-      </div>
-      {settledMethod.id === "visa" || settledMethod.id === "paypal" ? (
-        <InactivePaymentPreview
-          method={settledMethod}
-          index={settledPaymentSlide}
-          total={paymentMethods.length}
-          dark={dark}
-        />
+      {selectedMethod ? (
+        <div className="give-selected-payment-layout">
+          <section className="give-selected-payment-card-column" aria-label="Moyen de paiement sélectionné">
+            <button
+              className="give-selected-payment-back"
+              type="button"
+              onClick={() => {
+                setSelectedPaymentMethodId(null);
+                setPreviewPhone("");
+              }}
+            >
+              ‹ Choisir un autre moyen
+            </button>
+            <SelectedGivePaymentCard method={selectedMethod} phone={previewPhone} />
+            {(selectedMethod.id === "mtn" || selectedMethod.id === "airtel") && (
+              <p className="give-selected-payment-hint">
+                Le numéro saisi apparaîtra sur la carte.
+              </p>
+            )}
+          </section>
+          {selectedMethod.id === "visa" || selectedMethod.id === "paypal" ? (
+            <InactivePaymentPreview
+              method={selectedMethod}
+              index={selectedMethodIndex}
+              total={paymentMethods.length}
+              dark={dark}
+            />
+          ) : (
+            <DonationRequestForm
+              key={selectedMethod.id}
+              method={selectedMethod}
+              index={selectedMethodIndex}
+              total={paymentMethods.length}
+              dark={dark}
+              phone={previewPhone}
+              onPhoneChange={setPreviewPhone}
+            />
+          )}
+        </div>
       ) : (
-        <DonationRequestForm
-          key={settledMethod.id}
-          method={settledMethod}
-          index={settledPaymentSlide}
-          total={paymentMethods.length}
-          dark={dark}
-        />
+        <>
+          <h1 className="give-payment-choice-heading">Choisissez votre moyen de paiement</h1>
+          <section className="give-payment-carousel" aria-label="Moyens de paiement">
+            <button
+              className="give-payment-carousel-arrow is-prev"
+              type="button"
+              aria-label="Moyen de paiement précédent"
+              onClick={() =>
+                setActivePaymentSlide((current) => (current - 1 + paymentMethods.length) % paymentMethods.length)
+              }
+            >
+              <span aria-hidden="true">‹</span>
+            </button>
+            {visiblePaymentSlides.map(({ method, index, position }) => (
+              <GivePaymentCard
+                key={method.id}
+                method={method}
+                index={index}
+                total={paymentMethods.length}
+                position={position}
+                onSelect={() => {
+                  setSelectedPaymentMethodId(method.id);
+                  setPreviewPhone("");
+                }}
+              />
+            ))}
+            <button
+              className="give-payment-carousel-arrow is-next"
+              type="button"
+              aria-label="Moyen de paiement suivant"
+              onClick={() =>
+                setActivePaymentSlide((current) => (current + 1) % paymentMethods.length)
+              }
+            >
+              <span aria-hidden="true">›</span>
+            </button>
+          </section>
+          <div className="give-payment-carousel-dots" aria-label="Position dans le carrousel">
+            {paymentMethods.map((method, index) => (
+              <button
+                key={method.id}
+                type="button"
+                className={index === activePaymentSlide ? "is-active" : ""}
+                aria-label={`Afficher ${method.label}`}
+                aria-current={index === activePaymentSlide ? "true" : undefined}
+                onClick={() => setActivePaymentSlide(index)}
+              />
+            ))}
+          </div>
+        </>
       )}
 
 {/* ── Verset ───────────────────────────────────── */}

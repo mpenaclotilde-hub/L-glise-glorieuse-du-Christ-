@@ -1,4 +1,12 @@
-import { lazy, Suspense, useState, useEffect, useRef, useCallback } from "react";
+import {
+  lazy,
+  Suspense,
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useCallback,
+} from "react";
 import { Link, Navigate, Routes, Route, useNavigate, useLocation } from "react-router-dom";
 import "./HomeDonation.css";
 import { Capacitor } from "@capacitor/core";
@@ -37,7 +45,7 @@ const AdminDashboard = RAILWAY_ADMIN_ENABLED
   ? lazy(() => import("./components/AdminDashboard"))
   : null;
 import logo from "./assets/logoNew-transparent.png";
-import themeLightLogo from "./assets/egc-theme-light-logo.png";
+import lightModeLogo from "./assets/egc-logo-light.png";
 import communityPoster from "./assets/egc-community-poster.jpg";
 import donationBanner from "./assets/donation-section-banner.jpeg";
 import joinServiceImage from "./assets/join-service.jpeg";
@@ -99,6 +107,13 @@ const SITE_HERO_FEATURES = [
   "Les annonces EGC",
   "Votre assemblée",
   "Invitez vos proches",
+];
+const HOME_QUICK_LINKS = [
+  ["Culte du dimanche", "/events"],
+  ["Prière", "/prayer"],
+  ["Lire la Bible", "/bible"],
+  ["Trouver une assemblée", "/localisation"],
+  ["Faire un don", "/give"],
 ];
 const PLATFORM_DEMOS = [
   {
@@ -774,6 +789,7 @@ export default function EgliseFoiVictoire() {
   });
   const [panelTransitionReady, setPanelTransitionReady] = useState(false);
   const [navVisible, setNavVisible] = useState(true);
+  const [showLiveScrollBack, setShowLiveScrollBack] = useState(false);
   const [activeFeature, setActiveFeature] = useState(null);
   const [activeHomeRowId, setActiveHomeRowId] = useState("quick-0");
   const lastScrollY = useRef(0);
@@ -874,6 +890,8 @@ export default function EgliseFoiVictoire() {
   // ── React Router ──────────────────────────────────────────────────────────
   const navigate = useNavigate();
   const location = useLocation();
+  const isVideoStyleDesign = !isNativeApp;
+  const [isDarkDesign, setIsDarkDesign] = useState(dark);
   const handleWebBack = () => {
     const historyIndex = window.history.state?.idx;
     if (typeof historyIndex === "number" && historyIndex > 0) {
@@ -886,10 +904,110 @@ export default function EgliseFoiVictoire() {
   const hideLayout =
     location.pathname === "/connexion" ||
     (location.pathname === "/admin" && isRailwayWeb);
+  const webDesignClass =
+    isVideoStyleDesign && location.pathname !== "/admin"
+      ? ` app-video-design-preview${isDarkDesign ? " app-video-design-preview-dark" : ""}`
+      : "";
 
   // Déduit l'onglet actif depuis l'URL  ( "/" → "home", "/bible" → "bible" … )
   const activeNav = location.pathname.replace("/", "") || "home";
   // ─────────────────────────────────────────────────────────────────────────
+
+  useLayoutEffect(() => {
+    if (
+      isNativeApp ||
+      !isVideoStyleDesign ||
+      hideLayout ||
+      location.pathname === "/admin" ||
+      typeof IntersectionObserver === "undefined"
+    ) {
+      return undefined;
+    }
+
+    const root = scrollRef.current;
+    if (!root) return undefined;
+
+    const selector = "section, article, h1, h2, h3, p, img, [class*='card' i]";
+    const observedTargets = new WeakSet();
+    const revealObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          const revealState = entry.isIntersecting ? "visible" : "pending";
+          if (entry.target.getAttribute("data-scroll-reveal") !== revealState) {
+            entry.target.setAttribute("data-scroll-reveal", revealState);
+          }
+        });
+      },
+      {
+        root,
+        rootMargin: "0px 0px -12% 0px",
+        threshold: 0.04,
+      },
+    );
+
+    const observeTarget = (element) => {
+      if (
+        !(element instanceof Element) ||
+        !element.matches(selector) ||
+        element.closest(
+          '[role="dialog"], [aria-modal="true"], .give-intro-page, .native-give-page-intro',
+        ) ||
+        element.getAttribute("data-scroll-reveal") === "visible" ||
+        observedTargets.has(element)
+      ) {
+        return;
+      }
+
+      const isCardContainer =
+        element.matches("[class*='card' i]") &&
+        !element.matches("article, img, h1, h2, h3, p");
+      if (
+        isCardContainer &&
+        element.parentElement?.closest("article, [class*='card' i]")
+      ) {
+        return;
+      }
+
+      observedTargets.add(element);
+      const revealKind = element.matches("img")
+        ? "image"
+        : element.matches("h1, h2, h3, p")
+          ? "text"
+          : element.matches("article, [class*='card' i]")
+            ? "card"
+            : "block";
+      const siblingIndex = Array.from(element.parentElement?.children || [])
+        .filter((sibling) => sibling.matches(selector))
+        .indexOf(element);
+      const delayStep = revealKind === "text" ? 110 : revealKind === "image" ? 130 : 90;
+      element.style.setProperty(
+        "--scroll-reveal-delay",
+        `${Math.max(0, Math.min(siblingIndex, 5)) * delayStep}ms`,
+      );
+      element.setAttribute("data-scroll-reveal-kind", revealKind);
+      element.setAttribute("data-scroll-reveal", "pending");
+      revealObserver.observe(element);
+    };
+
+    const observeTree = (node) => {
+      if (!(node instanceof Element)) return;
+      observeTarget(node);
+      node.querySelectorAll(selector).forEach(observeTarget);
+    };
+
+    observeTree(root);
+    const mutationObserver = new MutationObserver((records) => {
+      records.forEach((record) => {
+        record.addedNodes.forEach(observeTree);
+      });
+    });
+    mutationObserver.observe(root, { childList: true, subtree: true });
+
+    return () => {
+      mutationObserver.disconnect();
+      revealObserver.disconnect();
+    };
+  }, [hideLayout, isNativeApp, isVideoStyleDesign, location.pathname]);
 
   useEffect(() => {
     if (location.pathname === "/plan-lecture-personnalise" && scrollRef.current) {
@@ -1314,10 +1432,20 @@ useEffect(() => {
     }
   }, [isNativeApp, location.pathname, updateActiveHomeRow]);
 
+  useEffect(() => {
+    setShowLiveScrollBack(false);
+  }, [location.pathname]);
+
   // Hide/show nav on scroll
   const handleScroll = useCallback((e) => {
     const scrollElement = e.currentTarget;
     const y = scrollElement.scrollTop;
+    setShowLiveScrollBack(
+      !isNativeApp &&
+      location.pathname === "/live" &&
+      window.matchMedia("(min-width: 1200px)").matches &&
+      y > 48,
+    );
     if (y > lastScrollY.current + 8) {
       setNavVisible(false);
     }
@@ -1325,7 +1453,7 @@ useEffect(() => {
     lastScrollY.current = y;
 
     if (e.target === scrollElement) updateActiveHomeRow(scrollElement);
-  }, [updateActiveHomeRow]);
+  }, [isNativeApp, location.pathname, updateActiveHomeRow]);
 
   // Touch swipe carousel
   const onTouchStart = (e) => {
@@ -1374,7 +1502,7 @@ useEffect(() => {
         </div>
         <div className="egc-site-navbar">
           <Link to="/" className="egc-site-brand" aria-label="EGC — accueil">
-            <img src={dark ? logo : themeLightLogo} alt="" />
+            <img src={dark ? logo : lightModeLogo} alt="" />
             <span>
               <strong>EGC</strong>
               <small>Église Glorieuse du Christ</small>
@@ -1502,21 +1630,41 @@ useEffect(() => {
             <button type="submit">Rechercher</button>
           </form>
         </div>
+        {!isNativeApp && (
+          <section className="egc-mobile-finder" aria-label="Explorer rapidement">
+            <span>Explorer rapidement</span>
+            <div className="egc-mobile-finder-tags">
+              {HOME_QUICK_LINKS.map(([label, path]) => (
+                <button key={label} type="button" onClick={() => navigate(path)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
         <div className="egc-site-hero-right is-resting">
-          <EgcHeroLogo dark={dark} />
+          {isVideoStyleDesign ? (
+            <div className="egc-video-hero-collage" aria-hidden="true">
+              {PLATFORM_DEMOS.slice(0, 3).map((demo, index) => (
+                <figure className={`egc-video-hero-card is-card-${index + 1}`} key={demo.id}>
+                  <img src={demo.image} alt="" loading={index === 0 ? "eager" : "lazy"} />
+                  <figcaption>
+                    <span>{demo.eyebrow}</span>
+                    <strong>{demo.promoTitle || demo.title}</strong>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          ) : (
+            <EgcHeroLogo dark={isVideoStyleDesign ? isDarkDesign : dark} />
+          )}
         </div>
       </section>
 
       <section className="egc-site-finder" aria-label="Trouver une ressource de l’Église">
         <span className="egc-finder-trending">Explorer rapidement</span>
         <div className="egc-finder-tags">
-          {[
-            ["Culte du dimanche", "/events"],
-            ["Prière", "/prayer"],
-            ["Lire la Bible", "/bible"],
-            ["Trouver une assemblée", "/localisation"],
-            ["Faire un don", "/give"],
-          ].map(([label, path]) => (
+          {HOME_QUICK_LINKS.map(([label, path]) => (
             <button key={label} type="button" onClick={() => navigate(path)}>
               {label}
             </button>
@@ -1545,6 +1693,11 @@ useEffect(() => {
                 className={`egc-service-card is-${index + 1}`}
                 aria-label={`${demo.promoTitle || demo.title} — ${demo.promoActionLabel || demo.actionLabel}`}
               >
+                {isVideoStyleDesign && (
+                  <span className="egc-service-image" aria-hidden="true">
+                    <img src={demo.image} alt="" loading="lazy" decoding="async" />
+                  </span>
+                )}
                 <span className="egc-service-icon">
                   <Icon name={demo.icon} size={22} color="currentColor" />
                 </span>
@@ -2447,7 +2600,7 @@ useEffect(() => {
 
   return (
     <div
-      className={`app-shell${isNativeApp ? " app-native" : " app-web"}${hideLayout ? " app-shell-fullscreen" : ""}${location.pathname === "/admin" ? " app-shell-admin" : ""}${activeNav === "home" ? " app-shell-home" : ""}`}
+      className={`app-shell${isNativeApp ? " app-native" : " app-web"}${hideLayout ? " app-shell-fullscreen" : ""}${location.pathname === "/admin" ? " app-shell-admin" : ""}${activeNav === "home" ? " app-shell-home" : ""}${webDesignClass}`}
       style={{
         "--app-bg": C.bg,
         "--app-card": C.card,
@@ -2475,8 +2628,32 @@ useEffect(() => {
         overflow: "hidden",
       }}
     >
+      {/* SCROLLABLE CONTENT */}
+      <div
+        className={`app-scroll${hideLayout ? " app-scroll-fullscreen" : ""}${location.pathname === "/live" ? " app-scroll-live" : ""}`}
+  ref={scrollRef}
+  onScroll={handleScroll}
+  style={{
+    flex: 1,
+    minHeight: 0,
+    overflowY: "auto",
+    padding: hideLayout ? 0 :
+      activeNav === "LectureBible" ||
+      activeNav === "PlanDeLecture" ||
+      activeNav === "plan-lecture-personnalise"
+        ? 0
+        : "20px 18px 0",
+    scrollBehavior: "smooth",
+    width:
+      activeNav === "LectureBible" ||
+      activeNav === "PlanDeLecture" ||
+      activeNav === "plan-lecture-personnalise"
+        ? "100%"
+        : undefined,
+  }}
+>
       {/* HEADER */}
-      {!hideLayout && (
+      {!hideLayout && (isNativeApp || location.pathname === "/") && (
       <header
         className="app-header"
         style={{
@@ -2495,7 +2672,11 @@ useEffect(() => {
         <div className={`app-brand-wrap${isNativeApp ? "" : " app-brand-wrap-web"}`}>
           {!isNativeApp ? (
             <Link to="/" className="web-brand-link" aria-label="EGC — Église Glorieuse du Christ, accueil">
-              <img className="app-logo" src={logo} alt="" />
+              <img
+                className="app-logo"
+                src={isVideoStyleDesign ? (isDarkDesign ? logo : lightModeLogo) : (dark ? logo : lightModeLogo)}
+                alt=""
+              />
               <span className="web-brand-name">Église Glorieuse du Christ</span>
             </Link>
           ) : (
@@ -2608,6 +2789,22 @@ useEffect(() => {
         )}
 
         <div className="app-header-actions">
+          {isVideoStyleDesign && location.pathname !== "/admin" && (
+            <button
+              type="button"
+              className="app-video-preview-theme-toggle"
+              aria-label={isDarkDesign ? "Passer au thème clair" : "Passer au thème sombre"}
+              aria-pressed={isDarkDesign}
+              title={isDarkDesign ? "Passer au thème clair" : "Passer au thème sombre"}
+              onClick={() => {
+                const nextTheme = !isDarkDesign;
+                setIsDarkDesign(nextTheme);
+                setDark(nextTheme);
+              }}
+            >
+              <Icon name={isDarkDesign ? "sun" : "moon"} size={18} />
+            </button>
+          )}
           {!isNativeApp && (
             <button
               className="web-donate-button"
@@ -2642,30 +2839,6 @@ useEffect(() => {
         </div>
       </header>)}
 
-      {/* SCROLLABLE CONTENT */}
-      <div
-        className={`app-scroll${hideLayout ? " app-scroll-fullscreen" : ""}${location.pathname === "/live" ? " app-scroll-live" : ""}`}
-  ref={scrollRef}
-  onScroll={handleScroll}
-  style={{
-    flex: 1,
-    minHeight: 0,
-    overflowY: "auto",
-    padding: hideLayout ? 0 :
-      activeNav === "LectureBible" ||
-      activeNav === "PlanDeLecture" ||
-      activeNav === "plan-lecture-personnalise"
-        ? 0
-        : "20px 18px 0",
-    scrollBehavior: "smooth",
-    width:
-      activeNav === "LectureBible" ||
-      activeNav === "PlanDeLecture" ||
-      activeNav === "plan-lecture-personnalise"
-        ? "100%"
-        : undefined,
-  }}
->
         {/* ── Toute la navigation est gérée par React Router ── */}
         {!isNativeApp &&
           location.pathname !== "/" &&
@@ -2740,6 +2913,18 @@ useEffect(() => {
         </Suspense>
         </div>
       </div>
+
+      {!isNativeApp && location.pathname === "/live" && showLiveScrollBack && (
+        <button
+          type="button"
+          className="web-back-button web-live-scroll-back"
+          onClick={handleWebBack}
+          aria-label="Retour à la page précédente"
+        >
+          <Icon name="chevronLeft" size={18} />
+          <span>Retour</span>
+        </button>
+      )}
 
       {/* BOTTOM NAV — application native uniquement */}
       {!hideLayout && isNativeApp && (

@@ -393,6 +393,50 @@
   text-align: center;
 }
 
+.formation-modal-step {
+  margin: 18px 0 16px;
+}
+
+.formation-modal-progress {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e7e1f1;
+}
+
+.formation-modal-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #714dad;
+  transition: width 180ms ease;
+}
+
+.formation-modal-step > p {
+  margin: 12px 0 4px;
+  color: #7958b7;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.formation-modal-step > h4 {
+  margin: 0 0 4px;
+  color: inherit;
+  font-size: 18px;
+}
+
+.formation-modal-step > span {
+  color: #807794;
+  font-size: 13px;
+}
+
+.formation-modal-step-error {
+  margin: 12px 0 0;
+  color: #b42318;
+  font-size: 13px;
+}
+
 .formation-modal-card.is-web .formation-modal-fields {
   display: grid;
   gap: clamp(14px, calc(1.3vw + 4px), 20px);
@@ -454,11 +498,9 @@
 
 @keyframes formation-web-message-enter {
   from {
-    opacity: 0;
     transform: translateY(12px);
   }
   to {
-    opacity: 1;
     transform: translateY(0);
   }
 }
@@ -656,6 +698,14 @@
   border-color: #35516d !important;
   background: #172d44 !important;
   color: #f5f2e9 !important;
+}
+
+.app-web .formation-screen.is-web.is-dark .formation-modal-step > span {
+  color: #c2cbd5;
+}
+
+.app-web .formation-screen.is-web.is-dark .formation-modal-progress {
+  background: #29415a;
 }
 
 .app-web .formation-screen.is-web.is-dark .formation-modal-card.is-web .formation-modal-cancel {

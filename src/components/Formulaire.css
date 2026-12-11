@@ -438,6 +438,15 @@
   color: #f5f2e9 !important;
 }
 
+.app-web .egc-registration-input::placeholder {
+  color: #6e6e73 !important;
+  opacity: 1;
+}
+
+html[data-theme="dark"] .app-web .egc-registration-input::placeholder {
+  color: #b4c1ce !important;
+}
+
 .app-web .egc-registration-input:focus {
   border-color: #e5c978 !important;
   background-color: #172d44 !important;

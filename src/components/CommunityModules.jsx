@@ -483,7 +483,7 @@ export function ImpactGroups({ dark }) {
   return (
     <main style={{ minHeight: "70vh", padding: "40px 18px" }}>
       <div style={{ maxWidth: 980, margin: "0 auto" }}>
-        <span style={{ color: "#b49645", fontWeight: 800, fontSize: 11, letterSpacing: "0.14em" }}>COMMUNAUTÉ</span>
+        <span style={{ color: dark ? "#e5c978" : "#7a6124", fontWeight: 800, fontSize: 11, letterSpacing: "0.14em" }}>COMMUNAUTÉ</span>
         <h1 style={{ color: dark ? "#fff" : "#173b70", fontSize: "clamp(30px, 6vw, 48px)", margin: "8px 0 18px" }}>Famille EGC</h1>
         <input style={{ ...inputStyle(dark), maxWidth: 420, marginBottom: 18 }} placeholder="Rechercher un quartier…" value={area} onChange={(event) => setArea(event.target.value)} />
         {visible.length === 0 ? (
@@ -528,7 +528,7 @@ export function SearchPage({ dark }) {
   return (
     <main style={{ minHeight: "70vh", padding: "40px 18px" }}>
       <div style={{ maxWidth: 980, margin: "0 auto" }}>
-        <span style={{ color: "#b49645", fontWeight: 800, fontSize: 11, letterSpacing: "0.14em" }}>RECHERCHE</span>
+        <span style={{ color: dark ? "#e5c978" : "#7a6124", fontWeight: 800, fontSize: 11, letterSpacing: "0.14em" }}>RECHERCHE</span>
         <h1 style={{ color: dark ? "#fff" : "#173b70", fontSize: "clamp(30px, 6vw, 48px)", margin: "8px 0 18px" }}>Trouver une ressource</h1>
         <input
           style={{ ...inputStyle(dark), maxWidth: 620, marginBottom: 18 }}
@@ -539,7 +539,7 @@ export function SearchPage({ dark }) {
         <div style={{ display: "grid", gap: 12 }}>
           {results.map((item) => (
             <article key={item.id} style={{ ...cardStyle(dark), padding: 18 }}>
-              <small style={{ color: "#b49645", fontWeight: 800 }}>{item.type}</small>
+              <small style={{ color: dark ? "#e5c978" : "#7a6124", fontWeight: 800 }}>{item.type}</small>
               <h2 style={{ margin: "5px 0", color: dark ? "#fff" : "#173b70" }}>{item.title}</h2>
               <p style={{ color: dark ? "#c0cad8" : "#6e6e73" }}>{item.contenu}</p>
             </article>
@@ -563,12 +563,12 @@ export function VisitorJourney({ dark }) {
   return (
     <main style={{ minHeight: "70vh", padding: "40px 18px", display: "grid", placeItems: "center" }}>
       <section style={{ ...cardStyle(dark), maxWidth: 980 }}>
-        <span style={{ color: "#b49645", fontWeight: 800, fontSize: 11, letterSpacing: "0.14em" }}>NOUVEAU CHEZ NOUS</span>
+        <span style={{ color: dark ? "#e5c978" : "#7a6124", fontWeight: 800, fontSize: 11, letterSpacing: "0.14em" }}>NOUVEAU CHEZ NOUS</span>
         <h1 style={{ color: dark ? "#fff" : "#173b70", fontSize: "clamp(30px, 6vw, 48px)", margin: "8px 0 24px" }}>Votre parcours d’intégration</h1>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 }}>
           {steps.map(([title, description], index) => (
             <article key={title} style={{ padding: 20, borderRadius: 17, border: `1px solid ${dark ? "#35445a" : "#dce3ef"}` }}>
-              <strong style={{ color: "#c9a84c", fontSize: 24 }}>0{index + 1}</strong>
+              <strong style={{ color: dark ? "#e5c978" : "#7a6124", fontSize: 24 }}>0{index + 1}</strong>
               <h2 style={{ color: dark ? "#fff" : "#173b70" }}>{title}</h2>
               <p style={{ color: dark ? "#c0cad8" : "#6e6e73", lineHeight: 1.65 }}>{description}</p>
             </article>

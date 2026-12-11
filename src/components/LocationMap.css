@@ -395,15 +395,15 @@ html[data-theme="light"][data-platform="web"] .app-web .locations-page {
   --locations-surface: #ffffff;
   --locations-text: #173b70;
   --locations-muted: #173b70;
-  --locations-border: #293fe8;
+  --locations-border: #3268b2;
   --locations-soft: #ffffff;
-  --locations-accent: #293fe8;
-  --locations-accent-hover: #293fe8;
+  --locations-accent: #3268b2;
+  --locations-accent-hover: #3268b2;
   --locations-shadow: none;
 }
 
 html[data-theme="light"][data-platform="web"] .app-web .locations-page :is(.locations-chooser-button, a):focus-visible {
-  outline-color: #293fe8;
+  outline-color: #3268b2;
 }
 
 html[data-theme="light"][data-platform="web"] .app-web .locations-page :is(.locations-hero-image, .locations-map-card iframe) {
@@ -411,7 +411,7 @@ html[data-theme="light"][data-platform="web"] .app-web .locations-page :is(.loca
 }
 
 html[data-theme="light"][data-platform="web"] .app-web .locations-page .locations-share-button {
-  color: #293fe8;
+  color: #3268b2;
 }
 
 html[data-theme="light"][data-platform="web"] .app-web .locations-page :is(
@@ -467,16 +467,21 @@ html[data-theme="light"][data-platform="web"] .app-web .locations-page :is(
 
 @media (max-width: 520px) {
   .locations-page {
-    padding: 28px 16px 72px;
+    padding: 24px 12px 56px;
   }
 
   .locations-chooser {
-    margin-right: -16px;
-    padding-right: 16px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .locations-chooser-button {
+    width: 100%;
+    justify-content: center;
   }
 
   .locations-hero-copy {
-    padding: 26px 22px;
+    padding: 22px 18px;
   }
 
   .locations-hero-image,

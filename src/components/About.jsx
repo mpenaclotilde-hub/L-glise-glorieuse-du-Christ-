@@ -8,7 +8,7 @@ export default function About({ dark }) {
     text: dark ? "#f5f5f7" : "#173b70",
     sub: dark ? "#a1a1a6" : "#6e6e73",
     border: dark ? "#38383a" : "#d2d2d7",
-    accent: "#c9a84c",
+    accent: dark ? "#e5c978" : "#7a6124",
   };
 
   const values = [
@@ -44,7 +44,7 @@ export default function About({ dark }) {
         background: C.bg,
         color: C.text,
       }}
-      className="about-page min-h-screen"
+      className={`about-page${dark ? " is-dark" : ""} min-h-screen`}
     >
       <div className="max-w-6xl mx-auto px-4 py-16">
 

@@ -200,6 +200,8 @@ const PublishedFormationCard = ({ formation, onClick }) => {
 // ── Modal d'inscription ─────────────────────────────────────
 const FormationModal = ({ formation, dark, onClose, native }) => {
   const [loading, setLoading] = useState(false);
+  const [step, setStep] = useState(0);
+  const [stepError, setStepError] = useState("");
   const requestKeyRef = useRef(null);
 
   const [form, setForm] = useState({
@@ -212,22 +214,78 @@ const FormationModal = ({ formation, dark, onClose, native }) => {
     arrondissement: "",
   });
 
+  const steps = [
+    { title: "Votre identité", description: "Commençons par vos nom et prénom." },
+    { title: "Vos coordonnées", description: "Indiquez un téléphone pour vous joindre." },
+    { title: "Votre adresse", description: "Précisez où vous résidez." },
+  ];
+
+  const fieldsByStep = [
+    [
+      { name: "nom", placeholder: "Nom", autoComplete: "family-name" },
+      { name: "prenom", placeholder: "Prénom", autoComplete: "given-name" },
+    ],
+    [
+      { name: "telephone", placeholder: "Téléphone", type: "tel", autoComplete: "tel" },
+      { name: "email", placeholder: "Email", type: "email", autoComplete: "email" },
+    ],
+    [
+      { name: "adresse", placeholder: "Adresse", autoComplete: "street-address" },
+      { name: "ville", placeholder: "Ville", autoComplete: "address-level2" },
+      { name: "arrondissement", placeholder: "Arrondissement", autoComplete: "address-level3" },
+    ],
+  ];
+
   const handleChange = (e) => {
     requestKeyRef.current = null;
+    setStepError("");
     setForm((current) => ({
       ...current,
       [e.target.name]: e.target.value,
     }));
   };
 
-  const handleSubmit = async () => {
-    if (!form.nom.trim() || !form.prenom.trim() || !/^\d{9}$/.test(form.telephone.replace(/\D/g, ""))) {
-      alert("Veuillez renseigner votre nom, prénom et un numéro de téléphone valide à 9 chiffres.");
+  const validateStep = (stepIndex) => {
+    if (stepIndex === 0 && (!form.nom.trim() || !form.prenom.trim())) {
+      return "Veuillez renseigner votre nom et votre prénom.";
+    }
+    if (stepIndex === 1 && !/^\d{9}$/.test(form.telephone.replace(/\D/g, ""))) {
+      return "Veuillez saisir un numéro de téléphone valide à 9 chiffres.";
+    }
+    if (
+      stepIndex === 2 &&
+      (form.adresse.trim().length < 3 ||
+        form.ville.trim().length < 2 ||
+        form.arrondissement.trim().length < 2)
+    ) {
+      return "Veuillez renseigner votre adresse, votre ville et votre arrondissement.";
+    }
+    return "";
+  };
+
+  const goToNextStep = () => {
+    const error = validateStep(step);
+    if (error) {
+      setStepError(error);
       return;
     }
-    if (form.adresse.trim().length < 3 || form.ville.trim().length < 2 || form.arrondissement.trim().length < 2) {
-      alert("Veuillez renseigner votre adresse, votre ville et votre arrondissement.");
-      return;
+    setStepError("");
+    setStep((current) => Math.min(current + 1, steps.length - 1));
+  };
+
+  const goToPreviousStep = () => {
+    setStepError("");
+    setStep((current) => Math.max(current - 1, 0));
+  };
+
+  const handleSubmit = async () => {
+    for (let stepIndex = 0; stepIndex < steps.length; stepIndex += 1) {
+      const error = validateStep(stepIndex);
+      if (error) {
+        setStep(stepIndex);
+        setStepError(error);
+        return;
+      }
     }
 
     try {
@@ -307,95 +365,83 @@ const FormationModal = ({ formation, dark, onClose, native }) => {
             Formation : {formation}
           </h3>
         )}
+        <div className="formation-modal-step" aria-live="polite">
+          <div
+            className="formation-modal-progress"
+            role="progressbar"
+            aria-label={`Étape ${step + 1} sur ${steps.length}`}
+            aria-valuemin={1}
+            aria-valuemax={steps.length}
+            aria-valuenow={step + 1}
+          >
+            <span style={{ width: `${((step + 1) / steps.length) * 100}%` }} />
+          </div>
+          <p>ÉTAPE {step + 1} SUR {steps.length}</p>
+          <h4>{steps[step].title}</h4>
+          <span>{steps[step].description}</span>
+        </div>
         <div className="formation-modal-fields">
-          <input
-            className="formation-modal-input"
-            style={S.input(dark, native)}
-            placeholder="Nom"
-            name="nom"
-            autoComplete="family-name"
-            aria-label="Nom"
-            value={form.nom}
-            onChange={handleChange}
-          />
-          <input
-            className="formation-modal-input"
-            style={S.input(dark, native)}
-            placeholder="Prénom"
-            name="prenom"
-            autoComplete="given-name"
-            aria-label="Prénom"
-            value={form.prenom}
-            onChange={handleChange}
-          />
-          <input
-            className="formation-modal-input"
-            style={S.input(dark, native)}
-            placeholder="Téléphone"
-            name="telephone"
-            type="tel"
-            autoComplete="tel"
-            aria-label="Téléphone"
-            value={form.telephone}
-            onChange={handleChange}
-          />
-          <input
-            className="formation-modal-input"
-            style={S.input(dark, native)}
-            placeholder="Email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            aria-label="Email"
-            value={form.email}
-            onChange={handleChange}
-          />
-          <input
-            className="formation-modal-input"
-            style={S.input(dark, native)}
-            placeholder="Adresse"
-            name="adresse"
-            autoComplete="street-address"
-            aria-label="Adresse"
-            value={form.adresse}
-            onChange={handleChange}
-          />
-          <input
-            className="formation-modal-input"
-            style={S.input(dark, native)}
-            placeholder="Ville"
-            name="ville"
-            autoComplete="address-level2"
-            aria-label="Ville"
-            value={form.ville}
-            onChange={handleChange}
-          />
-          <input
-            className="formation-modal-input"
-            style={S.input(dark, native)}
-            placeholder="Arrondissement"
-            name="arrondissement"
-            autoComplete="address-level3"
-            aria-label="Arrondissement"
-            value={form.arrondissement}
-            onChange={handleChange}
-          />
+          {fieldsByStep[step].map((field) => (
+            <input
+              key={field.name}
+              className="formation-modal-input"
+              style={S.input(dark, native)}
+              placeholder={field.placeholder}
+              name={field.name}
+              type={field.type || "text"}
+              autoComplete={field.autoComplete}
+              aria-label={field.placeholder}
+              value={form[field.name]}
+              onChange={handleChange}
+            />
+          ))}
         </div>
 
-        <button
-          className="formation-modal-submit"
-          style={S.btnPrimary(native)}
-          onClick={handleSubmit}
-          disabled={loading}
-        >
-          {loading
-            ? "Envoi..."
-            : "S'inscrire ou se preinscrire à la formation"}
-        </button>
+        {stepError && (
+          <p className="formation-modal-step-error" role="alert">
+            {stepError}
+          </p>
+        )}
+
+        {step > 0 && (
+          <button
+            className="formation-modal-cancel"
+            style={S.btnCancel(dark, native)}
+            type="button"
+            onClick={goToPreviousStep}
+            disabled={loading}
+          >
+            Précédent
+          </button>
+        )}
+
+        {step < steps.length - 1 ? (
+          <button
+            className="formation-modal-submit"
+            style={S.btnPrimary(native)}
+            type="button"
+            onClick={goToNextStep}
+          >
+            Continuer
+          </button>
+        ) : (
+          <button
+            className="formation-modal-submit"
+            style={S.btnPrimary(native)}
+            type="button"
+            onClick={handleSubmit}
+            disabled={loading}
+          >
+            {loading
+              ? "Envoi..."
+              : "S'inscrire ou se preinscrire à la formation"}
+          </button>
+        )}
 
         <button
           className="formation-modal-cancel"
           style={S.btnCancel(dark, native)}
+          type="button"
           onClick={onClose}
         >
           Annuler

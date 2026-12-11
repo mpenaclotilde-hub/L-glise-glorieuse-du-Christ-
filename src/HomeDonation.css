@@ -471,24 +471,24 @@
 }
 
 html[data-theme="light"][data-platform="web"] .app-web .home-testimony-action {
-  background: #293fe8;
+  background: #3268b2;
   color: #ffffff;
   box-shadow: none;
 }
 
 html[data-theme="light"][data-platform="web"] .app-web .home-testimony-action:hover {
-  background: #293fe8;
+  background: #3268b2;
 }
 
 html[data-theme="light"][data-platform="web"] .app-web .home-testimony-action:focus-visible {
-  outline-color: #293fe8;
+  outline-color: #3268b2;
 }
 
 html[data-theme="light"][data-platform="web"] .app-web :is(
   .home-salvation-disclosure > summary,
   .home-salvation-action
 ) {
-  background: #293fe8;
+  background: #3268b2;
   color: #ffffff;
 }
 
@@ -496,14 +496,14 @@ html[data-theme="light"][data-platform="web"] .app-web :is(
   .home-salvation-disclosure > summary:hover,
   .home-salvation-action:hover
 ) {
-  background: #293fe8;
+  background: #3268b2;
 }
 
 html[data-theme="light"][data-platform="web"] .app-web :is(
   .home-salvation-disclosure > summary:focus-visible,
   .home-salvation-action:focus-visible
 ) {
-  outline-color: #293fe8;
+  outline-color: #3268b2;
 }
 
 .app-web .home-salvation-prayer {
@@ -864,22 +864,22 @@ html[data-theme="light"][data-platform="web"] .app-web :is(
 }
 
 html[data-theme="light"][data-platform="web"] .app-web .home-donation-banner-link {
-  border-color: #293fe8;
-  background: #293fe8;
+  border-color: #3268b2;
+  background: #3268b2;
 }
 
 html[data-theme="light"][data-platform="web"] .app-web .home-donation-copy button {
-  background: #293fe8;
+  background: #3268b2;
   color: #ffffff;
 }
 
 html[data-theme="light"][data-platform="web"] .app-web .home-donation-copy button:hover {
-  background: #293fe8;
+  background: #3268b2;
 }
 
 html[data-theme="light"][data-platform="web"] .app-web .home-donation-banner-link:focus-visible,
 html[data-theme="light"][data-platform="web"] .app-web .home-donation-copy button:focus-visible {
-  outline-color: #293fe8;
+  outline-color: #3268b2;
 }
 
 @media (prefers-reduced-motion: reduce) {
