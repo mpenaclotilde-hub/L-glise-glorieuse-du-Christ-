@@ -13000,10 +13000,10 @@ html[data-theme="dark"] .site-page-frame .text-amber-800 {
   min-height: 96px;
   resize: vertical;
   padding: 10px;
-  border: 1px solid var(--admin-border, #29415a);
+  border: 1px solid var(--app-border, #e8e6ef);
   border-radius: 8px;
-  color: inherit;
-  background: var(--admin-card, #102338);
+  color: var(--app-text, #29283e);
+  background: var(--app-card, #ffffff);
   font: inherit;
 }
 
