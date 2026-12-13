@@ -950,7 +950,7 @@ export default function EgliseFoiVictoire() {
         !(element instanceof Element) ||
         !element.matches(selector) ||
         element.closest(
-          '[role="dialog"], [aria-modal="true"], .give-intro-page, .native-give-page-intro',
+          '[role="dialog"], [aria-modal="true"], .give-intro-page, .native-give-page-intro, .lecture-bible-verse-sheet',
         ) ||
         element.getAttribute("data-scroll-reveal") === "visible" ||
         observedTargets.has(element)

@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cahier des charges EGC — site web et application Flutter</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --navy: #14315f;
+      --blue: #218dd9;
+      --gold: #c4a24e;
+      --ink: #26354a;
+      --muted: #64748b;
+      --line: #dce5ef;
+      --pale: #f3f7fb;
+      --green: #27765e;
+      --orange: #a45b14;
+      --red: #a13d42;
+    }
+
+    @page {
+      size: A4;
+      margin: 16mm 16mm 18mm;
+      @bottom-left {
+        content: "EGC · Cahier des charges · v1.1 · 07/12/2026";
+        color: #78869a;
+        font: 8pt Arial, sans-serif;
+      }
+      @bottom-right {
+        content: counter(page);
+        color: #78869a;
+        font: 8pt Arial, sans-serif;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html { background: #e8eef5; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: #fff;
+      font: 10pt/1.48 Arial, Helvetica, sans-serif;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .cover {
+      min-height: 255mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18mm 15mm 16mm;
+      color: #fff;
+      background:
+        radial-gradient(circle at 88% 16%, rgba(196,162,78,.32), transparent 25%),
+        linear-gradient(145deg, #102852, #1765a6 70%, #218dd9);
+      page-break-after: always;
+      break-after: page;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      letter-spacing: .12em;
+    }
+    .brand-mark {
+      display: grid;
+      width: 48px;
+      height: 48px;
+      place-items: center;
+      border: 1px solid rgba(255,255,255,.62);
+      border-radius: 15px;
+      color: #fff;
+      font-size: 15pt;
+      letter-spacing: .02em;
+    }
+    .cover-main { max-width: 700px; margin: 28mm 0 24mm; }
+    .eyebrow {
+      color: var(--gold);
+      font-size: 8.5pt;
+      font-weight: 800;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+    }
+    .cover .eyebrow { color: #f3d982; }
+    h1 {
+      margin: 10px 0 14px;
+      color: var(--navy);
+      font-size: 25pt;
+      line-height: 1.12;
+    }
+    .cover h1 {
+      max-width: 660px;
+      color: #fff;
+      font-size: 35pt;
+      letter-spacing: -.025em;
+    }
+    .cover-subtitle {
+      max-width: 600px;
+      color: #e4effa;
+      font-size: 15pt;
+      line-height: 1.42;
+    }
+    .cover-meta {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 24px;
+      max-width: 620px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255,255,255,.32);
+      color: #edf5fc;
+      font-size: 9pt;
+    }
+    .cover-meta strong { display: block; color: #fff; margin-bottom: 3px; }
+    .cover-note {
+      max-width: 640px;
+      color: #d6e5f3;
+      font-size: 8.5pt;
+    }
+
+    main { max-width: 100%; }
+    .chapter {
+      page-break-before: always;
+      break-before: page;
+    }
+    .chapter:first-of-type { page-break-before: auto; break-before: auto; }
+    .chapter-head {
+      margin: 0 0 15px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--blue);
+    }
+    .chapter-head .eyebrow { display: block; margin-bottom: 5px; }
+    h2 {
+      margin: 18px 0 7px;
+      color: var(--navy);
+      font-size: 15pt;
+      line-height: 1.22;
+      page-break-after: avoid;
+      break-after: avoid;
+    }
+    h3 {
+      margin: 13px 0 5px;
+      color: #1d5e91;
+      font-size: 11pt;
+      page-break-after: avoid;
+      break-after: avoid;
+    }
+    p { margin: 5px 0 8px; }
+    ul, ol { margin: 5px 0 9px; padding-left: 20px; }
+    li { margin: 3px 0; }
+    strong { color: #1e3453; }
+    code {
+      color: #164b78;
+      font: 8.7pt Consolas, "Courier New", monospace;
+      overflow-wrap: anywhere;
+    }
+    .lead { color: #4a5d75; font-size: 11pt; }
+    .callout {
+      margin: 10px 0;
+      padding: 10px 12px;
+      border-left: 4px solid var(--blue);
+      border-radius: 0 7px 7px 0;
+      background: var(--pale);
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .callout.warn { border-color: var(--orange); background: #fff7ea; }
+    .callout.risk { border-color: var(--red); background: #fff2f2; }
+    .callout.good { border-color: var(--green); background: #eef8f3; }
+    .tag {
+      display: inline-block;
+      margin-right: 4px;
+      padding: 2px 6px;
+      border-radius: 10px;
+      background: #e7f2fb;
+      color: #175c91;
+      font-size: 7.5pt;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .tag.config { background: #fff0d9; color: #8d5011; }
+    .tag.gap { background: #fde9e9; color: #92363b; }
+    .tag.target { background: #e8f4ec; color: #286449; }
+    table {
+      width: 100%;
+      margin: 8px 0 12px;
+      border-collapse: collapse;
+      font-size: 8.6pt;
+      line-height: 1.36;
+      page-break-inside: auto;
+    }
+    thead { display: table-header-group; }
+    tr { page-break-inside: avoid; break-inside: avoid; }
+    th {
+      padding: 7px 7px;
+      background: var(--navy);
+      color: #fff;
+      text-align: left;
+      vertical-align: top;
+    }
+    td {
+      padding: 6px 7px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    tbody tr:nth-child(even) { background: #f7f9fc; }
+    .small { color: var(--muted); font-size: 8.4pt; }
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .card {
+      padding: 10px 11px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .card h3 { margin-top: 0; }
+    .priority {
+      display: inline-block;
+      min-width: 28px;
+      color: #fff;
+      background: var(--red);
+      border-radius: 4px;
+      padding: 1px 5px;
+      text-align: center;
+      font-size: 7.5pt;
+      font-weight: 800;
+    }
+    .priority.p1 { background: var(--orange); }
+    .priority.p2 { background: #52718f; }
+    .toc {
+      columns: 2;
+      column-gap: 28px;
+      margin: 8px 0;
+    }
+    .toc li { break-inside: avoid; }
+    .footnote {
+      margin-top: 10px;
+      padding-top: 7px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 8pt;
+    }
+    @media screen {
+      body { max-width: 210mm; margin: 24px auto; padding: 16mm; box-shadow: 0 4px 24px #172b4d22; }
+      .cover { margin: -16mm -16mm 16mm; }
+      .chapter { margin-bottom: 42px; }
+    }
+    @media print {
+      html, body { background: #fff; }
+      body { margin: 0; padding: 0; box-shadow: none; }
+      .cover { margin: 0; min-height: 255mm; }
+      a { color: inherit; text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="cover">
+    <div class="brand">
+      <span class="brand-mark">EGC</span>
+      <span>ÉGLISE GLORIEUSE DU CHRIST</span>
+    </div>
+    <div class="cover-main">
+      <span class="eyebrow">Document de référence fonctionnel et technique</span>
+      <h1>Cahier des charges<br>Site web &amp; application Flutter</h1>
+      <p class="cover-subtitle">État des lieux vérifié dans le code, exigences de référence, critères de recette et décisions à prendre.</p>
+    </div>
+    <div>
+      <div class="cover-meta">
+        <div><strong>Version</strong>1.1 — mise à jour des parcours membres et qualité</div>
+        <div><strong>Date</strong>7 décembre 2026</div>
+        <div><strong>Périmètre</strong>Site React/Vite, APK Android Flutter, API et administration nécessaires à leur fonctionnement</div>
+        <div><strong>Langue</strong>Français</div>
+      </div>
+      <p class="cover-note">Ce document distingue les fonctions présentes dans le dépôt, celles dépendantes d’une configuration ou d’un service externe et les améliorations proposées. Il ne constitue ni une politique de confidentialité ni une preuve de conformité réglementaire.</p>
+    </div>
+  </header>
+
+  <main>
+    <section class="chapter">
+      <div class="chapter-head">
+        <span class="eyebrow">01 · lecture du document</span>
+        <h1>Synthèse et méthode</h1>
+      </div>
+      <p class="lead">L’EGC dispose d’un site public React/Vite, d’une application Android Flutter autonome, d’une API Express/SQLite et d’un espace d’administration web. Cette révision actualise le périmètre membre, les exports admin, les demandes de prière, le menu de l’APK et les priorités de qualité. Elle distingue les fonctions constatées des objectifs encore à mesurer.</p>
+      <h2>Codes de statut</h2>
+      <ul>
+        <li><span class="tag">OBSERVÉ</span>Comportement ou écran identifié dans le code consulté.</li>
+        <li><span class="tag config">CONFIGURATION</span>Fonction réelle, mais dépendante d’une variable, d’un compte, d’un domaine ou d’un service externe.</li>
+        <li><span class="tag gap">À CONFIRMER / MANQUANT</span>Comportement incomplet, divergence ou élément non démontré par le code.</li>
+        <li><span class="tag target">CIBLE / RECETTE</span>Exigence proposée à accepter avant évolution et à vérifier en recette.</li>
+      </ul>
+      <h2>Sources de vérité analysées</h2>
+      <p>Le périmètre a été établi à partir de <code>src/App.jsx</code>, des composants React sous <code>src/components/</code>, des services et styles web, de <code>egc_flutter/lib/main.dart</code>, de son manifeste Android et de son <code>pubspec.yaml</code>, ainsi que de <code>backend/src/</code>, du schéma SQLite et des fichiers Railway.</p>
+      <div class="callout warn"><strong>Attention aux dossiers parallèles.</strong> Le dépôt contient aussi des répertoires <code>frontend/</code> et <code>server/</code>, ainsi qu’un ancien document de spécifications qui décrit le mobile comme React/Capacitor. Pour ce cahier, la référence APK Flutter est <code>egc_flutter/</code>, le site livré à la racine est l’application Vite et l’API utilisée par les scripts serveur est <code>backend/</code>. Les copies historiques ne doivent pas être prises pour la cible actuelle.</div>
+      <h2>Sommaire</h2>
+      <ol class="toc">
+        <li>Périmètre, objectifs et acteurs</li>
+        <li>Architecture, interfaces et déploiement</li>
+        <li>Site web et catalogue des pages</li>
+        <li>Administration et gestion de contenu</li>
+        <li>Application Flutter et parcours membres</li>
+        <li>Fonctions métier et règles de gestion</li>
+        <li>API, données et intégrations</li>
+        <li>Sécurité, confidentialité et qualité</li>
+        <li>Recette, risques et décisions ouvertes</li>
+      </ol>
+    </section>
+
+    <section class="chapter">
+      <div class="chapter-head">
+        <span class="eyebrow">02 · objectifs et limites</span>
+        <h1>Périmètre et parties prenantes</h1>
+      </div>
+      <h2>Objectifs produit</h2>
+      <ul>
+        <li>Informer le public sur l’Église, ses cultes, annonces, événements, formations et contenus vidéo.</li>
+        <li>Accompagner visiteurs et membres dans la découverte, la lecture biblique, la prière et l’intégration communautaire.</li>
+        <li>Recevoir des demandes (visite, inscription, prière, témoignage, formation) et permettre à l’administration de les traiter.</li>
+        <li>Présenter un parcours de don, sans laisser croire qu’un paiement est effectué tant qu’aucun prestataire de paiement n’est intégré.</li>
+        <li>Maintenir une expérience cohérente, lisible et accessible sur ordinateur, mobile et Android.</li>
+      </ul>
+      <h2>Inclus</h2>
+      <p>Site web public et pages de contenu; APK Android Flutter; API commune; base de données; console d’administration web; mise en ligne du site et de l’API; intégrations YouTube, cartes, partage Android et notifications locales; exigences de sécurité, qualité, support et recette.</p>
+      <h2>Hors périmètre par défaut</h2>
+      <ul>
+        <li>Application iOS native, portail comptable, CRM externe, messagerie de masse et gestion de paie.</li>
+        <li>Transfert financier effectif, reçu fiscal ou rapprochement bancaire : aucun paiement fournisseur confirmé dans l’implémentation actuelle.</li>
+        <li>Rédaction de contenus pastoraux, traduction complète, migration exhaustive de données et achat de services tiers.</li>
+        <li>Refonte séparée de l’ancien wrapper Capacitor, sauf décision explicite de le maintenir.</li>
+      </ul>
+      <h2>Parties prenantes et responsabilités</h2>
+      <table>
+        <thead><tr><th>Acteur</th><th>Besoin principal</th><th>Responsabilité attendue</th></tr></thead>
+        <tbody>
+          <tr><td>Visiteur / public</td><td>Découvrir, s’orienter, consulter les cultes et contacter l’Église.</td><td>Fournir uniquement les informations nécessaires aux formulaires.</td></tr>
+          <tr><td>Membre en attente</td><td>Suivre sa demande d’adhésion et accéder aux contenus autorisés.</td><td>Utiliser ses identifiants et attendre la validation de l’administration.</td></tr>
+          <tr><td>Membre confirmé</td><td>Accéder aux fonctions membres et consulter son profil.</td><td>Protéger ses identifiants et signaler les erreurs de compte.</td></tr>
+          <tr><td>Administrateur</td><td>Modérer, valider, publier et traiter les demandes.</td><td>Respecter la confidentialité, contrôler les exports et éviter les comptes partagés.</td></tr>
+          <tr><td>Équipe technique</td><td>Déployer et maintenir le site, l’API, les sauvegardes et les intégrations.</td><td>Gérer les secrets hors dépôt, les mises à jour et les incidents.</td></tr>
+        </tbody>
+      </table>
+      <div class="callout"><strong>Décision de gouvernance à formaliser :</strong> nommer le propriétaire fonctionnel des données, les responsables de modération, les personnes autorisées à publier les annonces et la procédure de suppression/rectification des données personnelles.</div>
+    </section>
+
+    <section class="chapter">
+      <div class="chapter-head">
+        <span class="eyebrow">03 · architecture</span>
+        <h1>Produits, composants et échanges</h1>
+      </div>
+      <table>
+        <thead><tr><th>Composant</th><th>Implémentation constatée</th><th>Rôle</th></tr></thead>
+        <tbody>
+          <tr><td>Site web</td><td>React 19, Vite 7, React Router 7.</td><td>Pages publiques, formulaires, navigation responsive, gestion de contenu côté visiteur.</td></tr>
+          <tr><td>APK Flutter</td><td>Flutter autonome, version déclarée <code>1.3.22+33</code>, Dart <code>^3.13.0</code>.</td><td>Application Android avec Bible intégrée, parcours communautaires, annonces et fonctions membres.</td></tr>
+          <tr><td>API</td><td>Express 5, Node.js ≥22.13, SQLite via <code>node:sqlite</code>.</td><td>Authentification membre/admin, stockage des demandes, annonces, médias et données partagées.</td></tr>
+          <tr><td>Administration</td><td>Route web <code>/admin</code> et composants React.</td><td>Traitement des inscriptions, annuaire des membres, demandes de prière, visites, dons, témoignages et annonces.</td></tr>
+          <tr><td>Hébergement</td><td>Configurations Railway séparées pour site et API.</td><td>Build et publication distincts; la base SQLite requiert un disque persistant.</td></tr>
+        </tbody>
+      </table>
+      <h2>Flux de données de référence</h2>
+      <ol>
+        <li>Le navigateur ou l’APK appelle l’API en HTTPS à partir de la configuration de l’environnement.</li>
+        <li>L’API valide les entrées, applique les règles, stocke les données SQLite et renvoie des réponses JSON.</li>
+        <li>Les médias (images/audio) sont contrôlés, stockés selon la configuration et servis via des routes dédiées.</li>
+        <li>Les contenus YouTube et cartographiques restent fournis par des services externes; l’EGC ne contrôle pas leur disponibilité.</li>
+      </ol>
+      <h2>Découplage à maintenir</h2>
+      <p>Le site, l’APK et l’API sont livrés séparément. La publication du site ne met pas automatiquement à jour l’APK. Une version APK doit être construite, testée, signée puis publiée dans une release distincte; la configuration des URL doit être vérifiée pour chaque build.</p>
+      <div class="callout risk"><strong>Risque de configuration P0 :</strong> l’URL API par défaut du site et celle de Flutter sont différentes dans les sources. La valeur par défaut Flutter pour le site de téléchargement diffère aussi du domaine public référencé par le site. Vérifier les valeurs réellement injectées en production avant de déclarer les plateformes alignées.</div>
+      <p class="small">Variables documentées : <code>VITE_API_URL</code> pour le site, <code>EGC_API_URL</code> et <code>EGC_SITE_URL</code> pour Flutter via les paramètres de build. Ne pas mettre de secret dans ces variables publiques.</p>
+    </section>
+
+    <section class="chapter">
+      <div class="chapter-head">
+        <span class="eyebrow">04 · expérience publique</span>
+        <h1>Site web : navigation et pages</h1>
+      </div>
+      <h2>Accueil</h2>
+      <p><span class="tag">OBSERVÉ</span>Page d’accueil avec identité EGC, phrase de vision « Croître jusqu’à manifester Christ dans sa plénitude », annonce/carrousel, recherche de ressources, accès aux services populaires, présentation de l’Église, vie communautaire, don, visite, prière, témoignage et appel au salut. L’annonce est séparée du logo dans le hero; le logo est présenté librement à sa place.</p>
+      <h2>Catalogue des routes web</h2>
+      <table>
+        <thead><tr><th>Route</th><th>Fonction</th><th>État / remarque</th></tr></thead>
+        <tbody>
+          <tr><td><code>/</code></td><td>Accueil, annonces et accès rapides.</td><td>Public.</td></tr>
+          <tr><td><code>/events</code></td><td>Liste d’événements, recherche, filtres et fiche détaillée.</td><td>Alimenté par les annonces disponibles.</td></tr>
+          <tr><td><code>/live</code></td><td>Direct, lecteur vidéo et archives.</td><td>Flux YouTube et clé API selon configuration.</td></tr>
+          <tr><td><code>/bible</code>, <code>/LectureBible</code></td><td>Lecture et accès aux contenus bibliques.</td><td>Parcours distincts à harmoniser si nécessaire.</td></tr>
+          <tr><td><code>/PlanDeLecture</code>, <code>/plan-lecture-personnalise</code></td><td>Plans de lecture et parcours personnalisé.</td><td>Écrans web dédiés.</td></tr>
+          <tr><td><code>/Historique</code>, <code>/Rappel</code>, <code>/encouragement</code></td><td>Historique, rappels et encouragements autour de la lecture.</td><td>Vérifier la persistance et la parité avec Flutter.</td></tr>
+          <tr><td><code>/formations</code></td><td>Présentation et inscriptions aux formations.</td><td>Contenus et disponibilité selon données API.</td></tr>
+          <tr><td><code>/visiteurs</code></td><td>Parcours d’intégration et visite.</td><td>Formulaires selon le parcours sélectionné.</td></tr>
+          <tr><td><code>/prayer</code></td><td>Demande de prière; option d’anonymat.</td><td>Transmission API; données sensibles.</td></tr>
+          <tr><td><code>/testimony</code></td><td>Soumission d’un témoignage écrit.</td><td>L’audio est proposé dans l’application; modération admin.</td></tr>
+          <tr><td><code>/impact-groups</code></td><td>Familles/groupes d’impact et recherche par quartier.</td><td>Consultation publique, contenu API.</td></tr>
+          <tr><td><code>/search</code></td><td>Recherche dans les annonces et ressources indexées.</td><td>Recherche textuelle côté client.</td></tr>
+          <tr><td><code>/localisation</code></td><td>Sites de culte, localisation et itinéraires.</td><td>Service cartographique externe.</td></tr>
+          <tr><td><code>/invitation</code></td><td>Inviter à découvrir EGC.</td><td>Partage dépendant du terminal/canal.</td></tr>
+          <tr><td><code>/give</code></td><td>Parcours de don.</td><td>Ne constitue pas un paiement confirmé.</td></tr>
+          <tr><td><code>/inscription</code>, <code>/connexion</code>, <code>/profile</code></td><td>Inscription, authentification et profil.</td><td>Comportement non aligné avec l’auth Flutter; voir chapitre 8.</td></tr>
+          <tr><td><code>/about</code></td><td>Présentation de l’Église.</td><td>Public.</td></tr>
+          <tr><td><code>/admin</code></td><td>Console de gestion.</td><td>Activation limitée par configuration de l’environnement web.</td></tr>
+          <tr><td><code>/conditions-generales</code></td><td>Conditions générales.</td><td><span class="tag gap">À corriger</span>Redirige vers l’accueil côté web dans l’état observé.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="chapter">
+      <div class="chapter-head">
+        <span class="eyebrow">05 · exigences web</span>
+        <h1>Site web : exigences fonctionnelles et UX</h1>
+      </div>
+      <h2>Navigation et rendu</h2>
+      <ul>
+        <li><span class="tag target">CIBLE</span>Chaque route publique doit fonctionner en accès direct, au rechargement et avec les boutons précédent/suivant, sans écran blanc ni perte de contexte.</li>
+        <li>La navigation doit rester cohérente entre desktop et mobile; les liens primaires, le menu et le retour doivent avoir des libellés accessibles.</li>
+        <li>Thème clair et sombre présents; préserver la lisibilité et le contraste. Le thème clair demandé privilégie le blanc, le bleu électrique et le texte bleu nuit.</li>
+        <li>Le hero d’accueil doit conserver le logo visible, libre de toute annonce superposée; l’annonce occupe sa zone propre, sans forme « pilule » séparée si ce n’est pas le design validé.</li>
+        <li>Respecter <code>prefers-reduced-motion</code>, éviter les carrousels non contrôlables et exposer leurs commandes aux lecteurs d’écran.</li>
+      </ul>
+      <h2>Formulaires publics</h2>
+      <ul>
+        <li>Demande de prière : texte requis, longueur contrôlée, anonymat facultatif; nom et téléphone uniquement lorsque l’utilisateur choisit de s’identifier.</li>
+        <li>Témoignage web : titre, récit, anonymat, consentement explicite et confirmation de réception; préciser que la consultation est réservée à l’administration.</li>
+        <li>Demande de visite / inscription / formation : expliquer les champs obligatoires, l’usage des données et la suite du traitement.</li>
+        <li>En cas d’erreur réseau ou validation, préserver les données saisies lorsque cela ne présente pas de risque, afficher une erreur compréhensible et permettre une nouvelle tentative.</li>
+      </ul>
+      <h2>Recherche et contenus</h2>
+      <p>Recherche textuelle des annonces à partir du titre, du type, du lieu, de l’orateur et du contenu. Événements : recherche, filtres de lieu/catégorie et détail. Direct : statut de diffusion, lecteur, sélection des vidéos disponibles. Groupe d’impact : filtre par quartier.</p>
+      <h2>Hors connexion</h2>
+      <p><span class="tag">OBSERVÉ</span>Le site initialise un stockage offline et un service worker destiné au cache des images d’annonces; une notification réseau est disponible. Cela ne signifie pas que tous les parcours ou formulaires fonctionnent hors ligne. Les critères de reprise, d’expiration et d’invalidation du cache doivent être documentés et testés.</p>
+      <div class="callout"><strong>Recette web :</strong> vérifier à minima Chrome, Edge, Firefox et Safari à jour; largeurs 360 px, 768 px, 1024 px et 1440 px; clavier seul; lecteur d’écran; réseau lent; erreur API; mode hors connexion.</div>
+    </section>
+
+    <section class="chapter">
+      <div class="chapter-head">
+        <span class="eyebrow">06 · administration</span>
+        <h1>Administration web</h1>
+      </div>
+      <h2>Accès et sessions</h2>
+      <p>L’accès se fait sur <code>/admin</code>, lorsque la configuration de déploiement autorise le tableau de bord. L’API utilise une authentification administrateur et des jetons JWT à durée limitée. Le périmètre actuel est centré sur un compte administrateur configuré par variables d’environnement; une gestion multi-administrateurs et des rôles granulaires ne sont pas démontrés.</p>
+      <h2>Sections et opérations</h2>
+      <table>
+        <thead><tr><th>Section</th><th>Actions observées / attendues</th><th>Point de vigilance</th></tr></thead>
+        <tbody>
+          <tr><td>Inscriptions</td><td>Consulter, filtrer, examiner et mettre à jour l’état d’une demande; suivre les formations.</td><td>Ne pas confondre compte créé et membre confirmé.</td></tr>
+          <tr><td>Membres</td><td>Annuaire paginé en grille : identité, téléphones, courriel, adresse, naissance, baptême, statut dans l’église, fonction et état du compte. Statistiques baptisés / non baptisés / non renseignés et filtre par réponse.</td><td>Les statistiques portent sur tous les dossiers d’adhésion, indépendamment de la page affichée. Les champs absents restent « non renseignés ».</td></tr>
+          <tr><td>Serviteurs / formations</td><td>Voir les demandes liées aux équipes et formations, traiter le statut.</td><td>Règles de qualification à formaliser avec les responsables.</td></tr>
+          <tr><td>Visites</td><td>Consulter les demandes et mettre à jour le suivi (ex. en attente/contacté).</td><td>Aucun calendrier de rendez-vous intégré n’est constaté.</td></tr>
+          <tr><td>Dons</td><td>Consulter les demandes/intents et leurs informations de statut.</td><td>Lecture et suivi; pas d’activation de paiement réel observée.</td></tr>
+          <tr><td>Témoignages</td><td>Lire les soumissions privées, modérer/publier ou retirer; écouter les fichiers audio disponibles.</td><td>Contenu personnel et potentiellement sensible; accès restreint.</td></tr>
+          <tr><td>Annonces</td><td>Créer, modifier, publier, retirer, gérer l’image et le carrousel.</td><td>Maximum 7 annonces sélectionnées; image requise pour un élément de carrousel.</td></tr>
+          <tr><td>Export membres</td><td>Exporter l’annuaire et le filtre de baptême actif en Word, Excel et PDF imprimable.</td><td>Contient des données personnelles; accès et stockage des fichiers à limiter. Le PDF utilise l’impression du navigateur.</td></tr>
+          <tr><td>Demandes de prière</td><td>Consulter les demandes paginées et mettre à jour leur suivi : à traiter, en cours, terminée.</td><td>Les demandes anonymes ne doivent révéler ni nom ni téléphone.</td></tr>
+        </tbody>
+      </table>
+      <h2>Règles annonces et culte</h2>
+      <ul>
+        <li>Annonce de carrousel sélectionnée : image exigée, maximum 7 éléments.</li>
+        <li>Compte à rebours : réservé au type « Culte » et configuré avec le jour/heure de l’événement.</li>
+        <li>Images acceptées : JPEG, PNG ou WebP, limite 5 Mo selon la documentation backend.</li>
+        <li>Une annonce non publiée ou archivée ne doit pas être présentée comme une annonce publique active.</li>
+      </ul>
+      <div class="callout good"><strong>État actualisé :</strong> une rubrique « Demandes de prière » permet le suivi admin des statuts. Les routes <code>GET /api/admin/prayers</code> et <code>PATCH /api/admin/prayers/:id</code> sont protégées; l’anonymat est conservé dans les réponses admin.</div>
+    </section>
+
+    <section class="chapter">
+      <div class="chapter-head">
+        <span class="eyebrow">07 · Android Flutter</span>
+        <h1>Application : accès et navigation</h1>
+      </div>
+      <h2>Profils d’accès constatés</h2>
+      <table>
+        <thead><tr><th>Profil</th><th>Accès principal</th><th>Transition</th></tr></thead>
+        <tbody>
+          <tr><td>Visiteur non connecté</td><td>Accueil, Bible, Visiteurs; accès aux fonctions publiques proposées depuis l’accueil.</td><td>Peut déposer une demande d’inscription ou se connecter.</td></tr>
+          <tr><td>Membre en attente</td><td>Accès aux rubriques de l’application pendant l’examen de la demande.</td><td>L’application vérifie périodiquement le statut; un refus applique immédiatement les restrictions.</td></tr>
+          <tr><td>Membre confirmé</td><td>Accueil, Bible, Dons, Mon Profil et autres modules depuis l’accueil.</td><td>Le statut peut être modifié ultérieurement par l’administration.</td></tr>
+          <tr><td>Membre refusé</td><td>Accès limité à la Bible, Visiteurs et Mon Profil.</td><td>Le refus n’est pas définitif : l’administration peut rétablir l’accès.</td></tr>
+          <tr><td>Administrateur</td><td>Console web séparée.</td><td>Aucun espace admin natif Flutter identifié.</td></tr>
+        </tbody>
+      </table>
+      <h2>Création et connexion membre dans Flutter</h2>
+      <ul>
+        <li>Inscription : prénom, nom, téléphone; adresse courriel facultative; mot de passe de 8 caractères minimum comportant au moins une lettre et un chiffre.</li>
+        <li>Connexion : numéro de téléphone ou adresse e-mail et mot de passe.</li>
+        <li>Une nouvelle demande reste en attente jusqu’à validation de l’administration. Les erreurs API sont présentées dans l’interface.</li>
+        <li>La session est enregistrée localement; sa durée serveur observée est de 30 jours. L’APK utilise des préférences partagées : un stockage sécurisé est recommandé pour le jeton.</li>
+      </ul>
+      <h2>Déconnexion et profil</h2>
+      <p><span class="tag">OBSERVÉ</span>Pour les comptes connectés, le bouton « Se déconnecter » est accessible uniquement depuis « Mon Profil » et n’apparaît pas comme destination de la navigation principale. La déconnexion retire la session locale et revient aux accès visiteurs.</p>
+      <h2>Divergence d’authentification web / Flutter</h2>
+      <div class="callout risk"><strong>P0 — décision produit requise :</strong> la connexion Flutter utilise le compte EGC téléphone/e-mail + mot de passe et l’API membres. La page React <code>/connexion</code> présente un parcours différent : téléphone/SMS affiche un message indiquant que la vérification n’est pas configurée; Google est limité à Android via Firebase; Facebook est annoncé comme à configurer. Ces deux parcours ne forment pas aujourd’hui une authentification unifiée démontrée.</div>
+      <h2>Parcours d’accès</h2>
+      <ol>
+        <li>Installer l’APK depuis la source de distribution approuvée.</li>
+        <li>Consulter les contenus publics sans compte.</li>
+        <li>Créer un compte si nécessaire et recevoir un retour explicite sur le statut en attente.</li>
+        <li>Après approbation, retrouver les fonctions membres et le profil; à expiration, se reconnecter.</li>
+        <li>Se déconnecter et vérifier que les écrans protégés ne restent pas accessibles dans la session courante.</li>
+      </ol>
+    </section>
+
+    <section class="chapter">
+      <div class="chapter-head">
+        <span class="eyebrow">08 · fonctions Flutter</span>
+        <h1>Application : modules et comportements</h1>
+      </div>
+      <table>
+        <thead><tr><th>Module</th><th>Fonctions constatées</th><th>Conditions / données</th></tr></thead>
+        <tbody>
+          <tr><td>Accueil</td><td>Carrousel, annonces, raccourcis, contenus de bienvenue, informations de culte et état réseau.</td><td>Contenus API; cache local pour certains éléments.</td></tr>
+          <tr><td>Bible</td><td>Lecteur biblique, choix de traductions, navigation livre/chapitre, recherche, favoris, historique et partage.</td><td>Traductions embarquées; lecture essentielle disponible hors ligne.</td></tr>
+          <tr><td>Plans de lecture</td><td>Plans par thèmes et progression; parcours matin/soir; plan personnalisé selon les données embarquées.</td><td>Fichiers d’actifs; progression locale.</td></tr>
+          <tr><td>Rappels</td><td>Rappels matin/soir et choix d’heure; notifications locales.</td><td>Permission Android et programmation locale; pas une notification serveur.</td></tr>
+          <tr><td>Annonces / recherche</td><td>Liste, recherche sur titre, type, lieu, orateur et contenu.</td><td>API; cache selon le module.</td></tr>
+          <tr><td>Direct et archives</td><td>État du direct, vidéos, lecture externe/YouTube, orientation paysage pour le lecteur.</td><td>Internet et disponibilité YouTube; archive complète dépendante de clé API.</td></tr>
+          <tr><td>Formations</td><td>Parcours de formation, informations et formulaire de demande.</td><td>Contenus locaux et/ou annonces API; demande envoyée en ligne.</td></tr>
+          <tr><td>Visiteurs</td><td>Étapes « Découvrir, Grandir, Servir », demande de visite et inscription.</td><td>Formulaire transmis à l’API.</td></tr>
+          <tr><td>Communauté</td><td>Groupes d’impact/familles et recherche par zone ou quartier.</td><td>Liste fournie par l’API.</td></tr>
+          <tr><td>Prière</td><td>Soumission d’une demande, anonymat disponible selon le formulaire.</td><td>Internet requis; informations confidentielles.</td></tr>
+          <tr><td>Témoignage</td><td>Texte ou enregistrement audio depuis le téléphone.</td><td>Autorisation microphone; audio plafonné à 180 s et 12 Mo dans le client.</td></tr>
+          <tr><td>Localisation</td><td>Églises/lieux, ouverture d’itinéraires via une application externe.</td><td>Service cartographique et connexion éventuellement requis.</td></tr>
+          <tr><td>Invitation</td><td>Partage par WhatsApp, Facebook, SMS ou Gmail; compteur local quotidien et mensuel.</td><td>Applications installées; confirmation du retour par l’utilisateur, sans preuve serveur de livraison.</td></tr>
+          <tr><td>Dons</td><td>Choix de montant et moyen mobile présenté; historique local.</td><td><span class="tag gap">Intention seulement</span>aucun transfert bancaire confirmé.</td></tr>
+        </tbody>
+      </table>
+      <p class="small">L’ordre et la visibilité des écrans peuvent varier selon le statut de membre. Les modules qui soumettent des formulaires dépendent de la disponibilité de l’API.</p>
+    </section>
+
+    <section class="chapter">
+      <div class="chapter-head">
+        <span class="eyebrow">09 · Bible et contenus</span>
+        <h1>Exigences détaillées des modules</h1>
+      </div>
+      <h2>Bible et croissance spirituelle</h2>
+      <ul>
+        <li>Afficher les traductions présentes dans les ressources embarquées (LSG 1910, Segond 21, Français courant 1997 et Semeur 2000, selon le catalogue du code).</li>
+        <li>Permettre livre, chapitre, passage, progression, favoris, recherche et historique sans blocage en mode avion.</li>
+        <li>Enregistrer les préférences et la progression localement; survivre à la fermeture puis au redémarrage de l’application.</li>
+        <li>Les plans de lecture doivent signaler clairement une ressource absente/invalide au lieu d’afficher une réussite vide.</li>
+        <li>Les rappels doivent respecter l’heure locale, le fuseau du terminal et la permission de notification; l’utilisateur doit pouvoir modifier/désactiver chaque rappel.</li>
+      </ul>
+      <h2>Événements et annonces</h2>
+      <ul>
+        <li>Afficher uniquement les éléments publiés retournés par l’API; éviter les doublons lors du rafraîchissement.</li>
+        <li>Pour le carrousel, respecter l’ordre de priorité et la limite de 7 sélectionnés; utiliser une image optimisée avec texte alternatif pertinent.</li>
+        <li>Compte à rebours de culte : afficher l’heure et la date compréhensibles; couvrir événements passés, fuseau horaire et absence de configuration.</li>
+        <li>Recherche sans résultat : présenter un état vide et permettre d’effacer les filtres.</li>
+      </ul>
+      <h2>Direct et archives</h2>
+      <p>Afficher un état « en direct » seulement si le flux correspondant est actif. Présenter un état de remplacement lorsqu’aucun flux/vidéo n’est disponible. La clé YouTube permet l’accès aux archives selon les limites de quota; sans clé, la documentation backend décrit un accès réduit aux flux récents.</p>
+      <h2>Formations et demandes</h2>
+      <p>Les formations doivent distinguer information, calendrier et demande d’inscription. Le retour après envoi doit afficher un identifiant ou un statut de confirmation dès que l’API le permet. Ne jamais présenter une demande envoyée comme une inscription validée.</p>
+      <h2>Visiteurs et itinéraires</h2>
+      <p>Collecter uniquement les informations utiles à la préparation de visite. L’ouverture d’une carte tierce est une action externe; afficher le nom/adresse du site avant de quitter l’application. Ne pas demander une permission GPS si la recherche d’itinéraire peut se faire avec une adresse fixe.</p>
+    </section>
+
+    <section class="chapter">
+      <div class="chapter-head">
+        <span class="eyebrow">10 · service central</span>
+        <h1>API et contrats d’échange</h1>
+      </div>
+      <p>L’API est le point commun des données partagées entre le site, l’APK et l’administration. Toute évolution du format doit être rétrocompatible ou accompagnée d’une version coordonnée du site et de l’APK.</p>
+      <table>
+        <thead><tr><th>Famille</th><th>Opérations connues</th><th>Usage</th></tr></thead>
+        <tbody>
+          <tr><td>Santé</td><td><code>GET /api/health</code></td><td>Healthcheck de déploiement et diagnostic de disponibilité.</td></tr>
+          <tr><td>Annonces</td><td><code>GET /api/annonces</code>; routes admin CRUD et téléversement.</td><td>Accueil, recherche, événements et carrousel.</td></tr>
+          <tr><td>Vidéo / direct</td><td><code>GET /api/videos</code>, <code>GET /api/live</code></td><td>Flux YouTube, archives et état de diffusion.</td></tr>
+          <tr><td>Membres</td><td><code>POST /api/members/register</code>, <code>POST /api/members/login</code>, session/statut.</td><td>Création, authentification et vérification de validation.</td></tr>
+          <tr><td>Demandes publiques</td><td><code>POST /api/inscription</code>, <code>POST /api/prayers</code>, <code>POST /api/testimonies</code>, visites et formations.</td><td>Réception des demandes et conservation pour suivi.</td></tr>
+          <tr><td>Dons</td><td><code>POST /api/pay</code>; routes admin de consultation.</td><td>Enregistrer une intention; pas de confirmation de paiement.</td></tr>
+          <tr><td>Groupes</td><td><code>GET /api/impact-groups</code></td><td>Liste publique filtrée côté client.</td></tr>
+          <tr><td>Administration</td><td>Routes protégées <code>/api/admin/*</code>, dont <code>GET /api/admin/prayers</code> et <code>PATCH /api/admin/prayers/:id</code>.</td><td>Authentification, listes, statuts, modération, demandes de prière, annonces et uploads.</td></tr>
+        </tbody>
+      </table>
+      <h2>Règles d’intégration</h2>
+      <ul>
+        <li>HTTPS obligatoire en production; timeout explicite; distinguer erreur réseau, erreur métier et réponse vide.</li>
+        <li>JSON documenté : types, champs requis/optionnels, erreurs, pagination et filtres.</li>
+        <li>Validation serveur comme autorité; validation client uniquement pour l’expérience utilisateur.</li>
+        <li>Pagination pour les listes admin; limite de page raisonnable; états chargement, erreur, vide, succès.</li>
+        <li>Clé d’idempotence pour empêcher les doubles demandes lorsque prise en charge par la route.</li>
+        <li>Ne jamais placer un mot de passe, un secret JWT ou une clé privée dans les bundles web, APK, PDF ou journaux.</li>
+      </ul>
+      <div class="callout warn"><strong>Contrôle avant release :</strong> faire un test de bout en bout site → API et Flutter → API avec les URL de production issues de la configuration de build, et non uniquement avec les valeurs par défaut du code.</div>
+    </section>
+
+    <section class="chapter">
+      <div class="chapter-head">
+        <span class="eyebrow">11 · données et règles métier</span>
+        <h1>Données, validation et états</h1>
+      </div>
+      <h2>Objets métier principaux</h2>
+      <ul>
+        <li><strong>Annonce :</strong> titre, type, contenu, lieu, orateur, date/heure, image, publication, visibilité dans le carrousel et informations de compte à rebours.</li>
+        <li><strong>Compte membre :</strong> prénom, nom, téléphone, e-mail facultatif, mot de passe haché, statut de validation, rôle/état d’adhésion.</li>
+        <li><strong>Demande :</strong> inscriptions, visites, formation, prière et témoignage; contenu, date de création, état de traitement et données de contact selon le formulaire.</li>
+        <li><strong>Intention de don :</strong> montant, devise/moyen et état fournisseur; elle ne constitue pas un mouvement financier confirmé.</li>
+        <li><strong>Témoignage :</strong> titre, texte/audio, nom ou anonymat, consentement et état de publication.</li>
+        <li><strong>Groupe d’impact :</strong> nom, quartier/zone, horaire et responsable lorsque disponibles.</li>
+      </ul>
+      <h2>Validation minimale</h2>
+      <table>
+        <thead><tr><th>Champ / objet</th><th>Règle constatée ou cible</th></tr></thead>
+        <tbody>
+          <tr><td>Mot de passe membre</td><td>8 caractères minimum, au moins une lettre et un chiffre côté Flutter; appliquer une règle serveur cohérente.</td></tr>
+          <tr><td>Image annonce</td><td>JPEG/PNG/WebP; 5 Mo maximum documenté; vérifier MIME réel et contenu, pas uniquement l’extension.</td></tr>
+          <tr><td>Témoignage audio</td><td>180 secondes et 12 Mo maximum côté client Flutter; serveur doit appliquer une limite équivalente.</td></tr>
+          <tr><td>Demande de prière</td><td>Texte requis, limite de longueur; option anonyme. Accès limité aux personnes désignées.</td></tr>
+          <tr><td>Carrousel annonce</td><td>Image requise; limite de 7 annonces.</td></tr>
+          <tr><td>Compte à rebours</td><td>Seulement pour le type Culte; jour/heure valide et fuseau défini.</td></tr>
+          <tr><td>Don</td><td>Montant et devise validés; statut « en attente du prestataire » ne doit jamais être converti en succès sans confirmation serveur du prestataire.</td></tr>
+        </tbody>
+      </table>
+      <h2>Cycle de vie à expliciter</h2>
+      <p>Pour chaque type de demande, documenter : reçue → à examiner → contactée/en traitement → acceptée/refusée/close, qui peut effectuer la transition, quelles notifications sont envoyées et combien de temps la donnée est conservée. Le code actuel ne démontre pas un workflow complet de notification ni une politique de rétention centralisée.</p>
+    </section>
+
+    <section class="chapter">
+      <div class="chapter-head">
+        <span class="eyebrow">12 · sécurité et confidentialité</span>
+        <h1>Exigences de sécurité et de protection des données</h1>
+      </div>
+      <h2>Mesures présentes dans l’API</h2>
+      <p><span class="tag">OBSERVÉ</span>Le backend documente l’usage de Helmet, une liste CORS autorisée, limitation de débit, validation Zod, JWT, bcrypt, requêtes paramétrées SQLite, limitation de taille JSON, pagination et idempotence sur certaines opérations. Les routes admin nécessitent une authentification. Les fichiers téléversés ont des formats et tailles limités.</p>
+      <h2>Exigences obligatoires pour la cible</h2>
+      <ul>
+        <li>HTTPS et politiques de sécurité web strictes; secrets uniquement dans le gestionnaire de variables Railway, jamais dans le dépôt.</li>
+        <li>Hachage fort des mots de passe, renouvellement de secret JWT, durée et révocation des sessions documentées.</li>
+        <li>Contrôle serveur de chaque action admin; limiter les données renvoyées au strict nécessaire.</li>
+        <li>Protection contre brute force, injections, CSRF selon le mode d’authentification, XSS, fichiers malveillants et abus automatisés.</li>
+        <li>Journal d’audit des changements admin (acteur, action, horodatage, objet), sans mot de passe ni données sensibles en clair.</li>
+        <li>Backups chiffrés, accès restreint, test de restauration et procédure de suppression.</li>
+        <li>APK : stockage sécurisé du jeton, validation TLS, permissions Android demandées au moment utile et justification des permissions localisation/microphone/notifications.</li>
+        <li>Formulaires sensibles : informer l’utilisateur de la finalité, des destinataires, de la conservation et du contact pour exercer ses droits.</li>
+      </ul>
+      <h2>Données particulièrement sensibles</h2>
+      <p>Les demandes de prière peuvent révéler la santé, la situation familiale ou d’autres informations intimes; témoignages et voix peuvent permettre l’identification. Minimiser les données collectées, rendre l’anonymat réel, protéger l’accès, éviter les exports non nécessaires et définir une durée de conservation courte et explicite.</p>
+      <div class="callout risk"><strong>À valider juridiquement et opérationnellement :</strong> aucune politique complète de confidentialité/rétention, procédure de consentement transversale, journal d’audit complet ni chiffrement de base au repos n’a été confirmé dans les sources consultées. Ne pas déduire une conformité réglementaire de la seule présence de protections techniques.</div>
+      <h2>Administration et exports</h2>
+      <p>Protéger les exports Excel/CSV/PDF comme les écrans d’administration; éviter de les déposer sur un espace public ou partagé; signaler les fichiers contenant des données personnelles; purger les exports temporaires après usage.</p>
+    </section>
+
+    <section class="chapter">
+      <div class="chapter-head">
+        <span class="eyebrow">13 · qualité de service</span>
+        <h1>Exigences non fonctionnelles</h1>
+      </div>
+      <table>
+        <thead><tr><th>Dimension</th><th>Exigence cible</th><th>Vérification</th></tr></thead>
+        <tbody>
+          <tr><td>Disponibilité</td><td>Écran utile en cas d’API indisponible; messages d’erreur et reprise sans perte de saisie injustifiée.</td><td>Simuler timeout, 4xx, 5xx, mode avion puis reconnexion.</td></tr>
+          <tr><td>Performance web</td><td>Images responsive et compressées; chargement progressif; éviter les gros bundles non nécessaires.</td><td>Mesurer sur réseau mobile simulé et appareil milieu de gamme.</td></tr>
+          <tr><td>Performance API</td><td>Réponses paginées, requêtes indexées et limites de charge adaptées à SQLite.</td><td>Mesurer p95 sous charge représentative; surveiller temps et erreurs.</td></tr>
+          <tr><td>Accessibilité</td><td>WCAG 2.2 AA comme cible web; TalkBack, tailles de texte et contraste sur Android.</td><td>Navigation clavier, lecteur d’écran, zoom, contraste et formulaires.</td></tr>
+          <tr><td>Compatibilité</td><td>Navigateurs modernes; Android supporté à partir du minimum validé dans Gradle/Play Console.</td><td>Tests multi-navigateurs et matrice d’appareils réels.</td></tr>
+          <tr><td>Résilience</td><td>Reprise après fermeture, absence réseau, rafraîchissement et redémarrage; cache explicable et invalidé.</td><td>Tests de cycle de vie, offline/online, données périmées.</td></tr>
+          <tr><td>Maintenabilité</td><td>Contrats API versionnés, source de vérité unique, documentation à jour et builds reproductibles.</td><td>CI: lint, tests, build et vérification des versions.</td></tr>
+          <tr><td>Internationalisation</td><td>Français de référence, formats date/heure adaptés au fuseau; préparer chaînes et formats localisables.</td><td>Vérifier accents, longs libellés, dates et changement de fuseau.</td></tr>
+        </tbody>
+      </table>
+      <h2>Objectifs mesurables proposés</h2>
+      <ul>
+        <li>Sur page publique, LCP p75 ≤ 2,5 s et CLS ≤ 0,1 sur une connexion mobile représentative.</li>
+        <li>API : p95 ≤ 800 ms pour lecture standard et ≤ 1,5 s pour écriture hors intégration externe, sous charge convenue.</li>
+        <li>0 crash bloquant sur les parcours critiques de recette; erreurs réseau toujours visibles et récupérables.</li>
+        <li>Contraste texte normal ≥ 4,5:1; taille de cible interactive recommandée ≥ 44 × 44 px.</li>
+        <li>APK : suivre la taille téléchargée à chaque release; réduire le poids sans supprimer l’accès hors ligne aux ressources bibliques essentielles. Étudier le téléchargement à la demande des contenus optionnels.</li>
+      </ul>
+      <h2>Mesures ponctuelles relevées le 7 décembre 2026</h2>
+      <ul>
+        <li>Site en production : premier affichage de contenu (FCP) autour de 1,3 s dans une session de navigateur; une image servie approche 1 Mo, le JavaScript principal environ 397 Ko et la feuille CSS principale environ 285 Ko (tailles décodées rapportées par le navigateur).</li>
+        <li>APK release construite : environ 92,4 Mo. Cette taille est un point de vigilance pour le téléchargement mobile et l’espace disponible.</li>
+        <li>Validation connue : 14 tests API réussis; 41 tests widget Flutter réussis et <code>flutter analyze</code> sans anomalie sur les fichiers concernés.</li>
+      </ul>
+      <p class="small">Ces mesures sont des observations ponctuelles, pas un score Lighthouse ni un benchmark multi-appareils. Les seuils restent des propositions de recette; les mesurer sur un réseau mobile et des appareils représentatifs avant de les rendre contractuels.</p>
+    </section>
+
+    <section class="chapter">
+      <div class="chapter-head">
+        <span class="eyebrow">14 · exploitation</span>
+        <h1>Build, déploiement et maintenance</h1>
+      </div>
+      <h2>Site web</h2>
+      <ul>
+        <li>Build Vite et déploiement Railway racine; vérifier que le bon commit, les variables publiques attendues et les routes SPA sont livrés.</li>
+        <li>Après déploiement : ouvrir la page d’accueil et les routes profondes, tester formulaire/API, vérifier console réseau et cache/service worker.</li>
+        <li>Les variables <code>VITE_*</code> sont visibles dans le client : elles ne doivent contenir que des valeurs publiques.</li>
+      </ul>
+      <h2>API / base de données</h2>
+      <ul>
+        <li>Service Railway distinct, healthcheck <code>/api/health</code>; Node ≥22.13 selon les scripts/documentation du dépôt.</li>
+        <li>SQLite avec fichier sur volume persistant, sauvegarde périodique vérifiée et restauration répétée.</li>
+        <li>La configuration actuelle suppose une seule instance API avec accès au volume; SQLite n’est pas une base adaptée au multi-instance concurrent à grande échelle.</li>
+        <li>Surveiller disponibilité, latence, taux d’erreur, espace disque, erreurs de sauvegarde, quotas YouTube et taille des médias.</li>
+      </ul>
+      <h2>APK Android</h2>
+      <ul>
+        <li>Version source déclarée : <code>1.3.22+33</code>. Une build release de cette révision a été installée sur un TECNO le 7 décembre 2026; elle n’a pas été publiée.</li>
+        <li>Construire les architectures prévues selon <code>egc_flutter/README.md</code> (ARM32/ARM64 le cas échéant); tester sur appareil réel avant publication.</li>
+        <li>Vérifier que <code>EGC_API_URL</code> et <code>EGC_SITE_URL</code> pointent vers les domaines approuvés; ne pas supposer que les valeurs de développement conviennent.</li>
+        <li>Publier les notes de version, empreinte du binaire, date de build et canal de téléchargement; remplacer l’ancienne release seulement après validation.</li>
+      </ul>
+      <h2>Tests actuellement repérés</h2>
+      <p>Le dépôt contient des tests backend, quelques tests unitaires web ciblés (compteurs, statistiques de chapitres, historique de dons) et des tests widget Flutter portant notamment sur thème, rappels, partage et parcours biblique. La couverture ne prouve pas à elle seule une recette end-to-end complète. Les scripts usuels sont <code>npm run lint</code>, <code>npm run build</code>, <code>npm test</code> dans <code>backend/</code>, puis <code>flutter analyze</code> et <code>flutter test</code> dans <code>egc_flutter/</code>.</p>
+    </section>
+
+    <section class="chapter">
+      <div class="chapter-head">
+        <span class="eyebrow">15 · recette</span>
+        <h1>Critères d’acceptation — parcours web et API</h1>
+      </div>
+      <p>La recette doit être menée sur une version candidate, avec données de test dédiées et sans données personnelles de membres réels. Un critère est réussi seulement si le résultat observé est reproductible.</p>
+      <table>
+        <thead><tr><th>ID</th><th>Scénario</th><th>Résultat attendu</th><th>Priorité</th></tr></thead>
+        <tbody>
+          <tr><td>WEB-01</td><td>Ouvrir chaque route publique directement puis actualiser.</td><td>La route charge et conserve son écran; pas de 404 de serveur pour une route SPA.</td><td><span class="priority">P0</span></td></tr>
+          <tr><td>WEB-02</td><td>Afficher l’accueil desktop et mobile.</td><td>Logo visible et libre; annonce dans sa zone; titre de vision exact; aucun recouvrement.</td><td><span class="priority">P0</span></td></tr>
+          <tr><td>WEB-03</td><td>Filtrer/rechercher les annonces et événements.</td><td>Correspondance sur les champs définis, filtres effaçables, état vide clair.</td><td><span class="priority p1">P1</span></td></tr>
+          <tr><td>WEB-04</td><td>Envoyer une demande de prière anonyme puis identifiée.</td><td>Validation serveur, confirmation explicite, aucun nom/téléphone requis si anonyme.</td><td><span class="priority">P0</span></td></tr>
+          <tr><td>WEB-05</td><td>Soumettre un témoignage sans consentement puis avec consentement.</td><td>Premier envoi bloqué; second reçu comme privé et modérable avant publication.</td><td><span class="priority">P0</span></td></tr>
+          <tr><td>WEB-06</td><td>Utiliser la page conditions générales.</td><td>Conditions réelles lisibles et accessibles; aucune redirection silencieuse vers l’accueil.</td><td><span class="priority">P0</span></td></tr>
+          <tr><td>WEB-07</td><td>Utiliser l’administration sans session puis avec session.</td><td>Accès refusé sans authentification; actions admin autorisées seulement au rôle prévu.</td><td><span class="priority">P0</span></td></tr>
+          <tr><td>WEB-08</td><td>Créer un carrousel de 8 annonces ou sans image.</td><td>API refuse les règles invalides; l’UI explique la limite de 7 et l’image requise.</td><td><span class="priority p1">P1</span></td></tr>
+          <tr><td>WEB-09</td><td>Ouvrir l’annuaire Membres, filtrer les réponses de baptême et exporter.</td><td>Coordonnées, adresse, fonction, statut, naissance et baptême s’affichent; compteurs globaux cohérents; export Word/Excel/PDF respecte le filtre actif.</td><td><span class="priority p1">P1</span></td></tr>
+          <tr><td>WEB-10</td><td>Traiter une demande de prière identifiée puis anonyme.</td><td>Le suivi passe entre les trois statuts; nom et téléphone d’une demande anonyme restent masqués dans l’API et l’interface admin.</td><td><span class="priority">P0</span></td></tr>
+          <tr><td>API-01</td><td>Envoyer un fichier valide et un fichier trop grand/invalide.</td><td>Formats et limites documentés appliqués côté serveur; pas de fichier exécutable servi.</td><td><span class="priority">P0</span></td></tr>
+          <tr><td>API-02</td><td>Simuler API indisponible ou délai dépassé.</td><td>Message explicite, absence de faux succès et possibilité de réessayer.</td><td><span class="priority">P0</span></td></tr>
+          <tr><td>API-03</td><td>Créer deux fois une demande avec la même clé idempotente.</td><td>Un seul enregistrement métier est créé lorsque la route prend en charge l’idempotence.</td><td><span class="priority p1">P1</span></td></tr>
+          <tr><td>API-04</td><td>Restaurer une sauvegarde SQLite dans un environnement isolé.</td><td>Tables, médias référencés et données nécessaires sont cohérents; procédure documentée.</td><td><span class="priority">P0</span></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="chapter">
+      <div class="chapter-head">
+        <span class="eyebrow">16 · recette</span>
+        <h1>Critères d’acceptation — Flutter</h1>
+      </div>
+      <table>
+        <thead><tr><th>ID</th><th>Scénario</th><th>Résultat attendu</th><th>Priorité</th></tr></thead>
+        <tbody>
+          <tr><td>APP-01</td><td>Ouvrir l’app sans réseau.</td><td>Accueil non bloquant; Bible et ressources embarquées accessibles; état hors ligne compréhensible.</td><td><span class="priority">P0</span></td></tr>
+          <tr><td>APP-02</td><td>Enregistrer un compte avec un mot de passe faible.</td><td>Envoi bloqué avec critères affichés; aucun compte incomplet côté serveur.</td><td><span class="priority">P0</span></td></tr>
+          <tr><td>APP-03</td><td>Enregistrer, se connecter, puis faire approuver ou refuser le compte.</td><td>Le compte en attente conserve l’accès prévu; l’approbation donne l’accès membre; le refus limite immédiatement l’accès à Bible, Visiteurs et Mon Profil. L’admin peut changer le statut à nouveau.</td><td><span class="priority">P0</span></td></tr>
+          <tr><td>APP-04</td><td>Se déconnecter depuis Mon Profil.</td><td>Aucun bouton de déconnexion dans la navigation principale; après déconnexion, la session est supprimée et les accès reviennent au mode visiteur.</td><td><span class="priority">P0</span></td></tr>
+          <tr><td>APP-05</td><td>Lire plusieurs traductions, chercher, favoriser et redémarrer.</td><td>Contenu lisible hors ligne; progression/favoris conservés et cohérents.</td><td><span class="priority p1">P1</span></td></tr>
+          <tr><td>APP-06</td><td>Programmer les rappels matin/soir puis redémarrer l’appareil.</td><td>Heures et états restaurés; notification à l’heure locale; désactivation effective.</td><td><span class="priority p1">P1</span></td></tr>
+          <tr><td>APP-07</td><td>Déposer prière, visite, formation et témoignage en ligne.</td><td>Chaque demande a sa confirmation distincte; panne réseau ne donne pas un faux succès.</td><td><span class="priority">P0</span></td></tr>
+          <tr><td>APP-08</td><td>Enregistrer audio de 3 min et dépasser limite/retirer permission.</td><td>Durée/taille contrôlées; autorisation refusée expliquée; micro arrêté à la sortie.</td><td><span class="priority p1">P1</span></td></tr>
+          <tr><td>APP-09</td><td>Choisir un moyen de don mobile.</td><td>Message explicite qu’il s’agit d’une intention tant qu’aucun fournisseur ne confirme le paiement.</td><td><span class="priority">P0</span></td></tr>
+          <tr><td>APP-10</td><td>Ouvrir une vidéo et un itinéraire sans application tierce disponible.</td><td>Échec présenté proprement; retour à l’écran EGC possible; pas de blocage.</td><td><span class="priority p1">P1</span></td></tr>
+          <tr><td>APP-11</td><td>Utiliser toutes les fonctions avec TalkBack et texte agrandi.</td><td>Ordre de focus logique, libellés parlés, boutons accessibles et contenu non tronqué.</td><td><span class="priority p1">P1</span></td></tr>
+          <tr><td>REL-01</td><td>Installer le binaire release sur appareils Android représentatifs.</td><td>Signature/version correctes, URL de production vérifiées, démarrage et parcours critiques réussis.</td><td><span class="priority">P0</span></td></tr>
+        </tbody>
+      </table>
+      <h2>Preuves de recette</h2>
+      <p>Pour chaque ID : version/commit, appareil/navigateur, données de test, étapes, résultat attendu, résultat observé, capture/log expurgé et statut. Les journaux ne doivent contenir ni mot de passe, token, numéro complet ou contenu privé.</p>
+    </section>
+
+    <section class="chapter">
+      <div class="chapter-head">
+        <span class="eyebrow">17 · décisions</span>
+        <h1>Écarts, risques et priorités</h1>
+      </div>
+      <table>
+        <thead><tr><th>Priorité</th><th>Écart constaté</th><th>Décision / action proposée</th></tr></thead>
+        <tbody>
+          <tr><td><span class="priority">P0</span></td><td>URLs API et site par défaut différentes entre web et Flutter.</td><td>Choisir domaines canoniques; vérifier variables Railway et arguments Flutter; ajouter un test de configuration de release.</td></tr>
+          <tr><td><span class="priority">P0</span></td><td>Authentification web et Flutter divergente; SMS/Facebook web non opérationnels.</td><td>Décider fournisseur et parcours uniques; documenter migration, récupération de compte et liaison des identités.</td></tr>
+          <tr><td><span class="priority">P0</span></td><td>Le don enregistre une intention « pending_provider », sans paiement réel.</td><td>Choisir prestataire et pays/devise; concevoir webhook vérifié, états, remboursements et reçus avant d’annoncer un paiement.</td></tr>
+          <tr><td><span class="priority">P0</span></td><td>Les demandes de prière et règles de conservation/accès admin ne sont pas complètement documentées.</td><td>Définir responsables, accès, rétention, suppression, consentement et éventuelle section admin.</td></tr>
+          <tr><td><span class="priority">P0</span></td><td>La page web <code>/conditions-generales</code> redirige vers l’accueil.</td><td>Publier les conditions applicables, date/version, consentement requis ou expliciter pourquoi non requis.</td></tr>
+          <tr><td><span class="priority p1">P1</span></td><td>SQLite dépend d’une instance unique et d’un disque persistant.</td><td>Assurer sauvegarde/restauration; évaluer PostgreSQL avant multi-instance ou croissance forte.</td></tr>
+          <tr><td><span class="priority p1">P1</span></td><td>Cache offline partiel et comportement de reprise pas uniformément spécifiés.</td><td>Établir matrice par écran : cache, durée, données accessibles, actions en attente et synchronisation.</td></tr>
+          <tr><td><span class="priority p1">P1</span></td><td>Pas de preuve complète d’audit admin, matrice des rôles ou notifications de suivi.</td><td>Ajouter journal d’audit, rôles, notification et suivi par statut selon les besoins opérationnels.</td></tr>
+          <tr><td><span class="priority p1">P1</span></td><td>Répertoires <code>frontend/</code> et <code>server/</code> ainsi qu’un ancien cahier des charges créent une ambiguïté.</td><td>Identifier, archiver ou documenter la source de vérité; mettre à jour les documents obsolètes.</td></tr>
+          <tr><td><span class="priority p2">P2</span></td><td>Accessibilité, métriques de performance, tests e2e et support sont à formaliser.</td><td>Créer une CI couvrant build, tests, lint, analyse Flutter et tests de parcours clés.</td></tr>
+        </tbody>
+      </table>
+      <h2>Décisions métier à faire valider</h2>
+      <ol>
+        <li>Le site et l’APK partagent-ils un compte membre unique? Quel fournisseur est officiel?</li>
+        <li>Le paiement est-il dans le périmètre de la prochaine version? Quels moyens, devises, frais et justificatifs?</li>
+        <li>Qui peut consulter les prières et témoignages, et combien de temps les conserve-t-on?</li>
+        <li>Quelles notifications l’utilisateur doit-il recevoir après une inscription, une visite ou une demande de formation?</li>
+        <li>Quel est le minimum Android supporté, le canal de distribution (Play Store / release) et le rythme des mises à jour?</li>
+        <li>Quelles données de groupes, lieux, horaires et cultes sont maintenues par l’administration?</li>
+      </ol>
+    </section>
+
+    <section class="chapter">
+      <div class="chapter-head">
+        <span class="eyebrow">18 · livraison</span>
+        <h1>Plan de réalisation et définition du terminé</h1>
+      </div>
+      <h2>Ordre recommandé</h2>
+      <ol>
+        <li><strong>Stabiliser la configuration :</strong> domaines canoniques, URLs injectées, secrets, environnement et source de vérité des dossiers.</li>
+        <li><strong>Fermer les écarts P0 :</strong> authentification, conditions générales, dons non trompeurs, accès et rétention des demandes sensibles.</li>
+        <li><strong>Renforcer la fiabilité :</strong> tests API/Flutter/web, scénarios hors ligne, sauvegarde/restauration et observabilité.</li>
+        <li><strong>Finaliser la recette :</strong> exécuter les IDs d’acceptation sur une version candidate et traiter les anomalies bloquantes.</li>
+        <li><strong>Publier coordonné :</strong> déployer l’API si nécessaire, le site, puis l’APK signé avec notes de version et contrôle post-release.</li>
+      </ol>
+      <h2>Définition du « terminé » pour une fonctionnalité</h2>
+      <ul>
+        <li>Règle métier validée par le responsable EGC et documentée.</li>
+        <li>UI web et/ou Flutter cohérente avec les rôles, les erreurs, le réseau lent et l’accessibilité.</li>
+        <li>API valide les entrées, protège les autorisations et applique les règles de données.</li>
+        <li>Tests ciblés automatisés; aucune régression sur les parcours existants.</li>
+        <li>Pas de secret ou donnée réelle dans les logs, tests, captures ou documentation livrée.</li>
+        <li>Mesure/monitoring et procédure de support définis si la fonction est critique.</li>
+        <li>Build de production vérifié avec les URLs et services réellement utilisés par le public.</li>
+      </ul>
+      <h2>Livrables de projet recommandés</h2>
+      <ul>
+        <li>Contrats API (OpenAPI ou documentation équivalente) et diagramme des statuts métier.</li>
+        <li>Politique de confidentialité, conditions d’utilisation et politique de conservation validées.</li>
+        <li>Matrice rôles/permissions, procédure de sauvegarde/restauration, guide de déploiement et de rollback.</li>
+        <li>Plan de recette signé, résultats de tests et fiche de release web/API/APK.</li>
+      </ul>
+      <div class="callout good"><strong>Critère global de livraison :</strong> un visiteur peut découvrir l’EGC, trouver les horaires et contenus, soumettre une demande et recevoir un retour honnête; un membre suit son statut et accède aux fonctions autorisées; l’administration traite les demandes de façon confidentielle; aucun écran ne prétend qu’un paiement ou une validation a eu lieu sans confirmation réelle.</div>
+    </section>
+
+    <section class="chapter">
+      <div class="chapter-head">
+        <span class="eyebrow">19 · référence</span>
+        <h1>Glossaire et notes finales</h1>
+      </div>
+      <table>
+        <thead><tr><th>Terme</th><th>Définition dans ce document</th></tr></thead>
+        <tbody>
+          <tr><td>API</td><td>Service HTTP commun qui valide et échange les données entre clients et base.</td></tr>
+          <tr><td>APK</td><td>Paquet Android installable de l’application Flutter.</td></tr>
+          <tr><td>Carrousel</td><td>Sélection d’annonces mises en avant sur l’accueil.</td></tr>
+          <tr><td>Intention de don</td><td>Demande enregistrée en base, distincte d’un paiement exécuté et confirmé.</td></tr>
+          <tr><td>Membre en attente</td><td>Compte créé dont l’accès membre n’a pas encore été approuvé.</td></tr>
+          <tr><td>Service worker</td><td>Composant du navigateur qui peut mettre en cache certains contenus web.</td></tr>
+          <tr><td>Source de vérité</td><td>Répertoire ou configuration officiellement utilisée pour construire un livrable.</td></tr>
+          <tr><td>JWT</td><td>Jeton signé utilisé pour authentifier une session API; il ne doit pas être exposé.</td></tr>
+        </tbody>
+      </table>
+      <h2>Références de dépôt</h2>
+      <ul>
+        <li>Site et routes : <code>src/App.jsx</code>, composants sous <code>src/components/</code>, <code>src/services/apiConfig.js</code>.</li>
+        <li>Application Flutter : <code>egc_flutter/lib/main.dart</code>, <code>egc_flutter/pubspec.yaml</code>, <code>egc_flutter/android/</code>, <code>egc_flutter/README.md</code>.</li>
+        <li>API et schéma : <code>backend/src/app.js</code>, <code>backend/src/db.js</code>, <code>backend/README.md</code>.</li>
+        <li>Déploiement : <code>railway.json</code> et <code>backend/railway.json</code>.</li>
+        <li>Le précédent document de spécifications d’octobre 2026 est historique et décrit notamment le mobile comme React/Capacitor; il ne remplace pas ce cahier pour le périmètre Flutter.</li>
+      </ul>
+      <p class="footnote">Fin du cahier des charges EGC — Site web et application Android Flutter — Version 1.0, établie le 3 décembre 2026. Toute évolution importante de l’architecture, des domaines, des parcours d’authentification ou des moyens de paiement doit entraîner une révision du présent document.</p>
+    </section>
+  </main>
+</body>
+</html>

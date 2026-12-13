@@ -2,8 +2,10 @@ import { createElement, useCallback, useEffect, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import {
   Activity,
+  Bell,
   Camera,
   CheckCircle2,
+  CheckCheck,
   CalendarDays,
   ChevronDown,
   ChevronRight,
@@ -30,6 +32,8 @@ import {
   Users,
   UserRound,
   Wallet,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import AdminAnnouncements from "./AdminAnnouncements.jsx";
@@ -63,6 +67,8 @@ const ADMIN_SESSION_KEY = "egc-admin-session";
 const ADMIN_DATA_KEY = "egc-admin-data";
 const ADMIN_THEME_KEY = "egc-admin-theme";
 const ADMIN_AVATAR_KEY_PREFIX = "egc-admin-avatar:";
+const ADMIN_NOTIFICATIONS_KEY_PREFIX = "egc-admin-notifications:";
+const ADMIN_NOTIFICATION_SOUND_KEY_PREFIX = "egc-admin-notification-sound:";
 const MAX_ADMIN_AVATAR_SIZE = 5 * 1024 * 1024;
 const ADMIN_PERMISSION_OPTIONS = [
   { key: "overview", label: "Vue d’ensemble", Icon: LayoutDashboard },
@@ -123,6 +129,40 @@ function writeCache(key, value) {
     localStorage.setItem(key, JSON.stringify(value));
   } catch (error) {
     console.error("Unable to save offline admin cache:", error);
+  }
+}
+
+async function playAdminNotificationSound() {
+  const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextConstructor) return;
+
+  let audioContext;
+  try {
+    audioContext = new AudioContextConstructor();
+    if (audioContext.state === "suspended") await audioContext.resume();
+
+    const oscillator = audioContext.createOscillator();
+    const volume = audioContext.createGain();
+    const now = audioContext.currentTime;
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(880, now);
+    volume.gain.setValueAtTime(0.0001, now);
+    volume.gain.exponentialRampToValueAtTime(0.07, now + 0.025);
+    volume.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+    volume.gain.exponentialRampToValueAtTime(0.07, now + 0.16);
+    volume.gain.exponentialRampToValueAtTime(0.0001, now + 0.31);
+    oscillator.connect(volume);
+    volume.connect(audioContext.destination);
+    oscillator.onended = () => {
+      void audioContext.close();
+    };
+    oscillator.start(now);
+    oscillator.stop(now + 0.33);
+  } catch (error) {
+    console.warn("Unable to play the admin notification sound:", error);
+    if (audioContext && audioContext.state !== "closed") {
+      await audioContext.close();
+    }
   }
 }
 
@@ -515,6 +555,7 @@ const CHURCH_STATUSES = ["Assistant(e)", "En service", "En formation"];
 const CHURCH_ROLES = [
   "Accueil", "Chantre", "Sonorisation", "Sécurité",
   "Logistique", "NTIC", "Administration", "Communication", "Traduction",
+  "Chef de département",
 ];
 const REGISTRATION_SECTIONS = ["registrations", "members", "servants", "training"];
 const TRAINING_STATUS_LABELS = {
@@ -1933,6 +1974,22 @@ export default function AdminDashboard() {
   const [notice, setNotice] = useState("");
   const [exporting, setExporting] = useState(false);
   const adminPermissions = getAdminPermissions(session?.admin);
+  const notificationAdminKey = session?.admin?.email?.trim().toLowerCase() || "";
+  const notificationStorageKey = notificationAdminKey
+    ? `${ADMIN_NOTIFICATIONS_KEY_PREFIX}${encodeURIComponent(notificationAdminKey)}`
+    : "";
+  const notificationCursorKey = notificationStorageKey
+    ? `${notificationStorageKey}:cursor`
+    : "";
+  const notificationSoundKey = notificationAdminKey
+    ? `${ADMIN_NOTIFICATION_SOUND_KEY_PREFIX}${encodeURIComponent(notificationAdminKey)}`
+    : "";
+  const [notifications, setNotifications] = useState([]);
+  const [notificationError, setNotificationError] = useState("");
+  const [notificationSoundEnabled, setNotificationSoundEnabled] = useState(true);
+  const notificationsRef = useRef([]);
+  const notificationCursorRef = useRef("");
+  const notificationsInitializedRef = useRef(false);
 
   const clearSession = useCallback(() => {
     sessionTokenRef.current = null;
@@ -2006,13 +2063,11 @@ export default function AdminDashboard() {
         if (!response.ok) throw new Error(data.message || "Impossible de vérifier le compte administrateur.");
         if (controller.signal.aborted) return;
         const permissions = getAdminPermissions(data.admin);
-        setSection((current) => (
-          current === "settings" && data.admin.isOwner
-            ? current
-            : permissions.includes(current)
-              ? current
-              : permissions[0] ?? "no-access"
-        ));
+        setSection((current) => {
+          if (current === "notifications") return current;
+          if (current === "settings" && data.admin.isOwner) return current;
+          return permissions.includes(current) ? current : permissions[0] ?? "no-access";
+        });
         setSession((current) => {
           if (current?.token !== session.token) return current;
           const nextSession = { ...current, admin: data.admin };
@@ -2034,6 +2089,124 @@ export default function AdminDashboard() {
   useEffect(() => {
     if (!session) localStorage.removeItem(ADMIN_DATA_KEY);
   }, [session]);
+
+  useEffect(() => {
+    if (!notificationStorageKey) {
+      notificationsRef.current = [];
+      notificationCursorRef.current = "";
+      notificationsInitializedRef.current = false;
+      setNotifications([]);
+      setNotificationError("");
+      return;
+    }
+
+    const cached = readCache(notificationStorageKey, []);
+    const restored = Array.isArray(cached)
+      ? cached.filter((item) =>
+        item
+        && typeof item.id === "string"
+        && typeof item.section === "string"
+        && typeof item.title === "string"
+        && typeof item.createdAt === "string")
+      : [];
+    notificationsRef.current = restored;
+    setNotifications(restored);
+    const cursor = readCache(notificationCursorKey, "");
+    notificationCursorRef.current = typeof cursor === "string" ? cursor : "";
+    notificationsInitializedRef.current = Boolean(notificationCursorRef.current);
+    setNotificationError("");
+    setNotificationSoundEnabled(readCache(notificationSoundKey, true) !== false);
+  }, [notificationCursorKey, notificationSoundKey, notificationStorageKey]);
+
+  useEffect(() => {
+    if (!session?.token || !notificationStorageKey) return undefined;
+    let active = true;
+    let inFlight = false;
+
+    const pollNotifications = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      const params = new URLSearchParams();
+      if (notificationCursorRef.current) {
+        params.set("since", notificationCursorRef.current);
+      }
+
+      try {
+        const response = await fetch(
+          `${API}/api/admin/notifications?${params.toString()}`,
+          { headers: { Authorization: `Bearer ${session.token}` } },
+        );
+        if (response.status === 401) {
+          if (active) expireSession();
+          return;
+        }
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.message || "Impossible de charger les notifications.");
+        }
+        if (
+          !Array.isArray(data.notifications)
+          || typeof data.cursor !== "string"
+        ) {
+          throw new Error("La réponse des notifications est invalide.");
+        }
+        if (!active) return;
+
+        const incoming = data.notifications.filter((item) =>
+          item
+          && typeof item.id === "string"
+          && typeof item.section === "string"
+          && typeof item.title === "string"
+          && typeof item.detail === "string"
+          && typeof item.createdAt === "string");
+        const knownIds = new Set(notificationsRef.current.map(({ id }) => id));
+        const fresh = incoming.filter(({ id }) => !knownIds.has(id));
+        let next = notificationsRef.current;
+
+        if (!notificationsInitializedRef.current) {
+          next = [
+            ...fresh.map((item) => ({ ...item, read: true })),
+            ...next,
+          ].slice(0, 200);
+          notificationsInitializedRef.current = true;
+        } else if (fresh.length > 0) {
+          next = [
+            ...fresh.map((item) => ({ ...item, read: false })),
+            ...next,
+          ].slice(0, 200);
+          if (notificationSoundEnabled) void playAdminNotificationSound();
+        }
+
+        notificationsRef.current = next;
+        setNotifications(next);
+        setNotificationError("");
+        notificationCursorRef.current = data.cursor;
+        writeCache(notificationStorageKey, next);
+        writeCache(notificationCursorKey, data.cursor);
+      } catch (requestError) {
+        if (!active) return;
+        console.error("Admin notifications refresh failed:", requestError);
+        setNotificationError(
+          requestError.message || "Impossible de charger les notifications.",
+        );
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    void pollNotifications();
+    const interval = window.setInterval(pollNotifications, 20_000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [
+    expireSession,
+    notificationCursorKey,
+    notificationSoundEnabled,
+    notificationStorageKey,
+    session?.token,
+  ]);
 
   const loadData = useCallback(async (token, selectedSection, page, signal) => {
     try {
@@ -2685,6 +2858,7 @@ export default function AdminDashboard() {
   const selectSection = (nextSection) => {
     if (
       nextSection !== "settings" &&
+      nextSection !== "notifications" &&
       !adminPermissions.includes(nextSection)
     ) return;
     if (nextSection === "settings" && !session.admin?.isOwner) return;
@@ -2734,6 +2908,32 @@ export default function AdminDashboard() {
     } else {
       setLoading(false);
     }
+  };
+
+  const markAllNotificationsRead = () => {
+    const updated = notificationsRef.current.map((item) => ({
+      ...item,
+      read: true,
+    }));
+    notificationsRef.current = updated;
+    setNotifications(updated);
+    writeCache(notificationStorageKey, updated);
+  };
+
+  const openAdminNotification = (notification) => {
+    const updated = notificationsRef.current.map((item) =>
+      item.id === notification.id ? { ...item, read: true } : item);
+    notificationsRef.current = updated;
+    setNotifications(updated);
+    writeCache(notificationStorageKey, updated);
+    selectSection(notification.section);
+  };
+
+  const toggleNotificationSound = () => {
+    const next = !notificationSoundEnabled;
+    setNotificationSoundEnabled(next);
+    writeCache(notificationSoundKey, next);
+    if (next) void playAdminNotificationSound();
   };
 
   if (!session) {
@@ -2808,6 +3008,7 @@ export default function AdminDashboard() {
     ?? testimonies.filter((testimony) => !testimony.published).length;
   const pendingPrayerCount = overviewStats?.find((stat) => stat.key === "prayers")?.pending
     ?? prayerSummary.pending ?? 0;
+  const unreadNotificationCount = notifications.filter((item) => !item.read).length;
   const totalRegistrationCount = Object.values(registrationCounts)
     .reduce((total, count) => total + Number(count || 0), 0);
   const confirmedCount = registrationCounts.confirmed ?? 0;
@@ -2873,6 +3074,7 @@ export default function AdminDashboard() {
   const maxActivityOverviewValue = Math.max(...activityOverviewStats.map((metric) => metric.value), 1);
   const sectionCopy = {
     overview: ["Vue d’ensemble", "Un aperçu des statistiques et de l’activité de chaque section."],
+    notifications: ["Notifications", "Retrouvez les nouveaux événements et ouvrez directement la section concernée."],
     registrations: ["Inscriptions", "Consultez et traitez les demandes d’adhésion."],
     members: ["Membres", "Retrouvez les adhésions et mettez à jour les informations des membres."],
     servants: ["Serviteurs", "Consultez les fonctions actives et traitez les demandes en attente."],
@@ -3257,6 +3459,19 @@ export default function AdminDashboard() {
                 </button>
               );
             })}
+          <button
+            type="button"
+            className={section === "notifications" ? "is-active" : ""}
+            onClick={() => selectSection("notifications")}
+          >
+            <Bell size={17} aria-hidden="true" />
+            <span>Notifications</span>
+            {unreadNotificationCount > 0 && (
+              <span className="admin-nav-count">
+                <AnimatedNumber value={unreadNotificationCount} />
+              </span>
+            )}
+          </button>
           {session.admin?.isOwner === true && (
             <button
               type="button"
@@ -3281,18 +3496,6 @@ export default function AdminDashboard() {
       <main className="admin-workspace">
         <header className="admin-topbar">
           <div className="admin-topbar-leading">
-            <button
-              type="button"
-              className="admin-mobile-menu-toggle"
-              onClick={() => setMobileSidebarOpen((open) => !open)}
-              aria-label={mobileSidebarOpen ? "Fermer le menu" : "Ouvrir le menu"}
-              aria-expanded={mobileSidebarOpen}
-              aria-controls="admin-navigation"
-            >
-              {mobileSidebarOpen
-                ? <X size={19} aria-hidden="true" />
-                : <Menu size={19} aria-hidden="true" />}
-            </button>
             <div className="admin-breadcrumb">
               <span>EGC</span>
               <ChevronRight size={14} aria-hidden="true" />
@@ -3300,6 +3503,22 @@ export default function AdminDashboard() {
             </div>
           </div>
           <div className="admin-topbar-actions">
+            <button
+              type="button"
+              className="admin-topbar-notifications"
+              onClick={() => selectSection("notifications")}
+              aria-label={
+                unreadNotificationCount > 0
+                  ? `Notifications, ${unreadNotificationCount} non lue(s)`
+                  : "Notifications"
+              }
+              title="Notifications"
+            >
+              <Bell size={17} aria-hidden="true" />
+              {unreadNotificationCount > 0 && (
+                <span>{unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}</span>
+              )}
+            </button>
             <button
               type="button"
               className="admin-theme-toggle"
@@ -3321,6 +3540,18 @@ export default function AdminDashboard() {
                 setNotice("");
               }}
             />
+            <button
+              type="button"
+              className="admin-mobile-menu-toggle"
+              onClick={() => setMobileSidebarOpen((open) => !open)}
+              aria-label={mobileSidebarOpen ? "Fermer le menu" : "Ouvrir le menu"}
+              aria-expanded={mobileSidebarOpen}
+              aria-controls="admin-navigation"
+            >
+              {mobileSidebarOpen
+                ? <X size={19} aria-hidden="true" />
+                : <Menu size={19} aria-hidden="true" />}
+            </button>
           </div>
         </header>
 
@@ -3334,7 +3565,10 @@ export default function AdminDashboard() {
               <h1>{sectionCopy[0]}</h1>
               <p>{sectionCopy[1]}</p>
             </div>
-            {section !== "announcements" && section !== "settings" && section !== "live" && (
+            {section !== "announcements" &&
+              section !== "settings" &&
+              section !== "live" &&
+              section !== "notifications" && (
               <button
                 type="button"
                 className={`admin-refresh${loading ? " is-loading" : ""}`}
@@ -3364,6 +3598,89 @@ export default function AdminDashboard() {
               </button>
             )}
           </header>
+
+          {section === "notifications" && (
+            <section className="admin-content admin-notification-center">
+              <div className="admin-list-heading">
+                <div>
+                  <h2>Activité récente</h2>
+                  <p>Les événements récents de l’administration, actualisés automatiquement.</p>
+                </div>
+                <div className="admin-notification-actions">
+                  <button
+                    type="button"
+                    className="admin-secondary-button"
+                    onClick={toggleNotificationSound}
+                    aria-pressed={notificationSoundEnabled}
+                  >
+                    {notificationSoundEnabled
+                      ? <Volume2 size={16} aria-hidden="true" />
+                      : <VolumeX size={16} aria-hidden="true" />}
+                    {notificationSoundEnabled ? "Son activé" : "Son désactivé"}
+                  </button>
+                  {unreadNotificationCount > 0 && (
+                    <button
+                      type="button"
+                      className="admin-secondary-button"
+                      onClick={markAllNotificationsRead}
+                    >
+                      <CheckCheck size={16} aria-hidden="true" />
+                      Tout marquer comme lu
+                    </button>
+                  )}
+                </div>
+              </div>
+              {notificationError && (
+                <p className="admin-error" role="alert">{notificationError}</p>
+              )}
+              {notifications.length === 0 ? (
+                <div className="admin-notification-empty">
+                  <Bell size={24} aria-hidden="true" />
+                  <strong>Aucune notification pour le moment</strong>
+                  <span>Les nouveaux événements apparaîtront ici.</span>
+                </div>
+              ) : (
+                <div className="admin-notification-list">
+                  {notifications.map((notification) => {
+                    const Icon = ADMIN_PERMISSION_OPTIONS.find(
+                      ({ key }) => key === notification.section,
+                    )?.Icon ?? Bell;
+                    const occurredAt = new Date(notification.createdAt);
+                    const sectionLabel = ADMIN_PERMISSION_OPTIONS.find(
+                      ({ key }) => key === notification.section,
+                    )?.label ?? "Administration";
+                    return (
+                      <button
+                        type="button"
+                        className={`admin-notification-item${notification.read ? "" : " is-unread"}`}
+                        key={notification.id}
+                        onClick={() => openAdminNotification(notification)}
+                      >
+                        <span className="admin-notification-icon">
+                          <Icon size={17} aria-hidden="true" />
+                        </span>
+                        <span className="admin-notification-copy">
+                          <strong>{notification.title}</strong>
+                          <span>{notification.detail}</span>
+                          <small>
+                            {Number.isNaN(occurredAt.getTime())
+                              ? notification.createdAt
+                              : dateFormatter.format(occurredAt)}
+                            {" · "}
+                            {sectionLabel}
+                          </small>
+                        </span>
+                        {!notification.read && (
+                          <span className="admin-notification-new">Nouveau</span>
+                        )}
+                        <ChevronRight size={17} aria-hidden="true" />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
 
           <div hidden={section !== "live"}>
             <AdminLiveStudio

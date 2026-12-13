@@ -6,8 +6,10 @@ import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -73,6 +75,7 @@ const _memberChurchRoles = [
   'Administration',
   'Communication',
   'Traduction',
+  'Chef de département',
 ];
 const _appSettingsPrefsKey = 'egc_app_settings_v1';
 const _formationStatusPrefsKey = 'egc_formation_status_tokens_v1';
@@ -84,6 +87,7 @@ String _memberWelcomeSeenPrefsKey(int memberId) =>
 const egcBlue = Color(0xFF173B70);
 const egcDeepBlue = Color(0xFF102A50);
 const egcGold = Color(0xFFC9A84C);
+const egcSoftWhite = Color(0xFFE6E8ED);
 const egcSurfaceBorder = Color(0xFFE5E3DD);
 final localNotifications = FlutterLocalNotificationsPlugin();
 Object? notificationInitializationError;
@@ -198,11 +202,17 @@ class _LiveFullscreenPlayer extends StatefulWidget {
   const _LiveFullscreenPlayer({
     required this.track,
     required this.resolution,
+    required this.comments,
+    required this.commentController,
+    required this.onSendComment,
     required this.onResolutionChanged,
   });
 
   final RemoteVideoTrack track;
   final String resolution;
+  final ValueListenable<List<LiveComment>> comments;
+  final TextEditingController commentController;
+  final VoidCallback onSendComment;
   final ValueChanged<String> onResolutionChanged;
 
   @override
@@ -255,13 +265,54 @@ class _LiveFullscreenPlayerState extends State<_LiveFullscreenPlayer> {
                     children: [
                       const Text(
                         'Qualité',
-                        style: TextStyle(color: Colors.white),
+                        style: TextStyle(color: egcSoftWhite),
                       ),
                       const SizedBox(width: 8),
                       LiveResolutionSelector(
                         value: _resolution,
                         dark: true,
                         onChanged: _selectResolution,
+                      ),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 64,
+                  child: Align(
+                    alignment: Alignment.bottomLeft,
+                    child: LiveCommentFeed(comments: widget.comments),
+                  ),
+                ),
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 8,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: widget.commentController,
+                          maxLength: _liveCommentMaxLength,
+                          maxLines: 1,
+                          textInputAction: TextInputAction.send,
+                          onSubmitted: (_) => widget.onSendComment(),
+                          decoration: const InputDecoration(
+                            hintText: 'Écrire un commentaire…',
+                            counterText: '',
+                            isDense: true,
+                            filled: true,
+                            fillColor: Colors.black54,
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton.filled(
+                        tooltip: 'Envoyer le commentaire',
+                        onPressed: widget.onSendComment,
+                        icon: const Icon(Icons.send),
                       ),
                     ],
                   ),
@@ -338,7 +389,7 @@ class _EgcAppState extends State<EgcApp> {
 
 ThemeData _buildEgcTheme(Brightness brightness, EgcAppSettings settings) {
   final isDark = brightness == Brightness.dark;
-  final navy = isDark ? const Color(0xFFE7EEF8) : settings.interfaceTextColor;
+  final navy = isDark ? egcSoftWhite : settings.interfaceTextColor;
   final buttonBlue = isDark
       ? Color.lerp(settings.primaryColor, Colors.white, 0.18)!
       : settings.primaryColor;
@@ -461,7 +512,7 @@ ThemeData _buildEgcTheme(Brightness brightness, EgcAppSettings settings) {
       side: BorderSide(color: border),
       labelStyle: TextStyle(color: navy, fontWeight: FontWeight.w600),
       secondaryLabelStyle: const TextStyle(
-        color: Colors.white,
+        color: egcSoftWhite,
         fontWeight: FontWeight.w700,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(99)),
@@ -483,7 +534,7 @@ ThemeData _buildEgcTheme(Brightness brightness, EgcAppSettings settings) {
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: isDark ? egcDeepBlue : buttonBlue,
-      contentTextStyle: const TextStyle(color: Colors.white),
+      contentTextStyle: const TextStyle(color: egcSoftWhite),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
@@ -800,7 +851,7 @@ class EgcAppSettings extends ChangeNotifier {
 Color _contrastingForeground(Color background) =>
     background.computeLuminance() > 0.5
     ? const Color(0xFF17243B)
-    : Colors.white;
+    : egcSoftWhite;
 
 class _EgcAppSettingsScope extends InheritedNotifier<EgcAppSettings> {
   const _EgcAppSettingsScope({
@@ -857,7 +908,8 @@ class EgcAppBar extends StatelessWidget implements PreferredSizeWidget {
     title: Row(
       children: [
         Image.asset(
-          'assets/images/logoNew-transparent.png',
+          _themeAwareLogoAsset(context),
+          key: const ValueKey('egc-theme-aware-logo'),
           width: 44,
           height: 44,
           fit: BoxFit.contain,
@@ -898,6 +950,11 @@ class EgcAppBar extends StatelessWidget implements PreferredSizeWidget {
     ),
   );
 }
+
+String _themeAwareLogoAsset(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? 'assets/images/logoNew-transparent.png'
+    : 'assets/images/egc-logo-light.png';
 
 String? _resolveImageUrl(Object? raw) {
   final value = raw?.toString().trim() ?? '';
@@ -1069,7 +1126,7 @@ Widget _eventPill(String label, {bool modal = false}) => Container(
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
     style: TextStyle(
-      color: Colors.white,
+      color: egcSoftWhite,
       fontSize: modal ? 10 : 9,
       fontWeight: FontWeight.w800,
     ),
@@ -1107,6 +1164,46 @@ Widget _eventInfo(String label, Object value, {bool gold = false}) => Container(
   ),
 );
 
+class _TabNavigationObserver extends NavigatorObserver {
+  _TabNavigationObserver(this.onDepthChanged);
+
+  final ValueChanged<int> onDepthChanged;
+  final List<Route<dynamic>> _routes = [];
+
+  void _notifyDepth() => onDepthChanged(_routes.length);
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _routes.add(route);
+    _notifyDepth();
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _routes.remove(route);
+    _notifyDepth();
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _routes.remove(route);
+    _notifyDepth();
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    final oldIndex = oldRoute == null ? -1 : _routes.indexOf(oldRoute);
+    if (oldIndex >= 0 && newRoute != null) {
+      _routes[oldIndex] = newRoute;
+    } else if (oldIndex >= 0) {
+      _routes.removeAt(oldIndex);
+    } else if (newRoute != null) {
+      _routes.add(newRoute);
+    }
+    _notifyDepth();
+  }
+}
+
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, this.networkStatusCheck});
 
@@ -1118,7 +1215,14 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int index = 0;
-  bool _hideBottomNavigation = false;
+  bool _isImmersiveMode = false;
+  final List<int> _tabRouteDepths = [1, 1, 1, 1];
+  late final List<_TabNavigationObserver> _tabNavigationObservers =
+      List.generate(
+        _tabRouteDepths.length,
+        (tab) =>
+            _TabNavigationObserver((depth) => _setTabRouteDepth(tab, depth)),
+      );
   bool _memberSessionPresent = false;
   bool _memberSessionActive = false;
   String? _memberStatus;
@@ -1374,8 +1478,24 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   void setImmersiveMode(bool enabled) {
-    if (!mounted || _hideBottomNavigation == enabled) return;
-    setState(() => _hideBottomNavigation = enabled);
+    if (!mounted || _isImmersiveMode == enabled) return;
+    setState(() => _isImmersiveMode = enabled);
+  }
+
+  void _setTabRouteDepth(int tab, int depth) {
+    if (!mounted) return;
+    final safeDepth = max(1, depth);
+    if (_tabRouteDepths[tab] == safeDepth) return;
+    void updateDepth() {
+      if (!mounted || _tabRouteDepths[tab] == safeDepth) return;
+      setState(() => _tabRouteDepths[tab] = safeDepth);
+    }
+
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.idle) {
+      updateDepth();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => updateDepth());
+    }
   }
 
   Widget _buildApprovalWelcome() => Material(
@@ -1408,7 +1528,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               'Bienvenue à l’Église Glorieuse du Christ',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Colors.white,
+                color: egcSoftWhite,
                 fontSize: 28,
                 height: 1.15,
                 fontWeight: FontWeight.w800,
@@ -1456,6 +1576,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         : _tabNavigatorKeys[tab],
     onGenerateRoute: (settings) =>
         MaterialPageRoute<void>(settings: settings, builder: (_) => page),
+    observers: [_tabNavigationObservers[tab]],
   );
 
   @override
@@ -1505,7 +1626,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           body: IndexedStack(index: index, children: stackChildren),
-          bottomNavigationBar: _hideBottomNavigation || _showApprovalWelcome
+          bottomNavigationBar:
+              _isImmersiveMode ||
+                  _tabRouteDepths[index] > 1 ||
+                  _showApprovalWelcome
               ? null
               : Container(
                   decoration: BoxDecoration(
@@ -1691,7 +1815,7 @@ class _DirectCountdownCardState extends State<DirectCountdownCard> {
             child: Text(
               widget.liveActive ? 'Direct en cours' : 'Prochain direct dans',
               style: const TextStyle(
-                color: Colors.white,
+                color: egcSoftWhite,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
@@ -1754,6 +1878,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Map<String, dynamic>> _announcements = [];
   int _completedReadingDays = 0;
   int _readingPlanDayCount = 0;
+  int _readingPlanCurrentDay = 1;
   int _monthlyShareCount = 0;
   int _completedBibleChapterCount = 0;
   int _carouselIndex = 0;
@@ -1859,7 +1984,7 @@ class _HomeScreenState extends State<HomeScreen> {
             .toDouble();
 
   String get _readingProgressLabel =>
-      '${_readingProgress.toStringAsFixed(1).replaceFirst('.', ',')} %';
+      '${_readingProgress.toStringAsFixed(1).replaceFirst('.', ',')} % validés';
 
   @override
   void initState() {
@@ -2058,19 +2183,24 @@ class _HomeScreenState extends State<HomeScreen> {
         throw const FormatException('Le plan de lecture doit être une liste.');
       }
 
-      final planDays = plan
-          .cast<Map<String, dynamic>>()
+      final entries = plan.cast<Map<String, dynamic>>().toList();
+      if (entries.isEmpty) {
+        throw const FormatException(
+          'Le plan de lecture ne contient aucun jour.',
+        );
+      }
+      final planDays = entries.map((entry) => entry['id_jour'] as int).toSet();
+      final completed = _completedReadingPlanDays(entries, prefs);
+      final firstIncomplete = entries
           .map((entry) => entry['id_jour'] as int)
-          .toSet();
-      final completed =
-          (prefs.getStringList('egc_reading_plan_completed') ?? [])
-              .map(int.tryParse)
-              .whereType<int>()
-              .toSet();
+          .where((day) => !completed.contains(day))
+          .firstOrNull;
       if (!mounted) return;
       setState(() {
         _completedReadingDays = completed.intersection(planDays).length;
         _readingPlanDayCount = planDays.length;
+        _readingPlanCurrentDay =
+            firstIncomplete ?? (entries.last['id_jour'] as int);
         _readingProgressLoaded = true;
       });
     } on Exception catch (error, stackTrace) {
@@ -2421,6 +2551,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return SizedBox(
       height: height,
       child: ClipRRect(
+        key: const ValueKey('home-carousel-frame'),
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(38),
           bottom: Radius.circular(18),
@@ -2469,7 +2600,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     'Bonjour $_memberFirstName',
                     key: const ValueKey('carousel-member-greeting'),
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: egcSoftWhite,
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                     ),
@@ -2490,6 +2621,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final announcement = slide.announcement;
     final image = slide.type == 'announcement'
         ? _imageUrl(announcement?['image']) ?? 'assets/images/egc-worship.jpg'
+        : slide.type == 'live'
+        ? _imageUrl(_directAnnouncement?['image']) ??
+              'assets/images/egc-home-hero.jpg'
         : 'assets/images/egc-home-hero.jpg';
     final isCurrent = index == _carouselIndex;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
@@ -2587,6 +2721,19 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
+          if (slide.type == 'live')
+            Positioned(
+              right: 0,
+              bottom: 0,
+              width: min(height * 0.5, MediaQuery.sizeOf(context).width * 0.48),
+              height: height * 0.78,
+              child: IgnorePointer(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: _carouselSpeakerPortrait(_directAnnouncement),
+                ),
+              ),
+            ),
           _animateCarouselCopy(
             active: isCurrent && !reduceMotion,
             key: ValueKey('carousel-copy-$index-$_carouselIndex'),
@@ -2594,7 +2741,7 @@ class _HomeScreenState extends State<HomeScreen> {
               'visitor-welcome' => _buildVisitorWelcomeSlide(),
               'member-pending' => _buildPendingMemberSlide(),
               'reading' => _buildReadingSlide(height),
-              'live' => _buildLiveSlide(),
+              'live' => _buildLiveSlide(height),
               'bible-reminder' => _buildBibleReminderSlide(),
               'bible-verse' => _buildBibleVerseSlide(),
               'mailbox-notification' => _buildMailboxNotificationSlide(),
@@ -2630,7 +2777,7 @@ class _HomeScreenState extends State<HomeScreen> {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: Colors.white,
+              color: egcSoftWhite,
               fontSize: 29,
               height: 1.02,
               fontWeight: FontWeight.w700,
@@ -2683,7 +2830,7 @@ class _HomeScreenState extends State<HomeScreen> {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: Colors.white,
+              color: egcSoftWhite,
               fontSize: 28,
               height: 1.05,
               fontWeight: FontWeight.w800,
@@ -2734,7 +2881,7 @@ class _HomeScreenState extends State<HomeScreen> {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: Colors.white,
+                color: egcSoftWhite,
                 fontSize: 27,
                 height: 1.02,
                 fontWeight: FontWeight.w700,
@@ -2820,7 +2967,7 @@ class _HomeScreenState extends State<HomeScreen> {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            color: Colors.white,
+            color: egcSoftWhite,
             fontSize: 29,
             height: 1.04,
             fontWeight: FontWeight.w700,
@@ -2907,7 +3054,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: Colors.white,
+                  color: egcSoftWhite,
                   fontSize: 31,
                   height: 1.03,
                   fontWeight: FontWeight.w700,
@@ -2949,6 +3096,31 @@ class _HomeScreenState extends State<HomeScreen> {
     return _resolveImageUrl(raw);
   }
 
+  Widget _carouselSpeakerPortrait(Map<String, dynamic>? announcement) {
+    final speaker = announcement?['orateur']?.toString() ?? '';
+    final portrait = _imageUrl(announcement?['orateurImage']);
+    final asset = portrait == null || portrait.startsWith('assets/')
+        ? portrait ?? _speakerPortraitAsset(speaker)
+        : null;
+    if (asset != null) {
+      return Image.asset(
+        asset,
+        key: const ValueKey('carousel-live-speaker-portrait'),
+        fit: BoxFit.contain,
+        alignment: Alignment.bottomCenter,
+      );
+    }
+    if (portrait == null) return const SizedBox.shrink();
+    return CachedNetworkImage(
+      key: const ValueKey('carousel-live-speaker-portrait'),
+      imageUrl: portrait,
+      fit: BoxFit.contain,
+      alignment: Alignment.bottomCenter,
+      placeholder: (_, _) => const SizedBox.shrink(),
+      errorWidget: (_, _, _) => const SizedBox.shrink(),
+    );
+  }
+
   Widget _buildReadingSlide(double height) {
     final compact = MediaQuery.sizeOf(context).width <= 400;
     final title = _memberFirstName.isNotEmpty
@@ -2959,8 +3131,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ? 'Votre progression du plan de lecture'
         : 'Bonjour et bienvenue à\nl’Église Glorieuse du Christ';
     final description = _completedReadingDays == 0
-        ? 'Découvre le plan de lecture de l’Église et avance à ton rythme.'
-        : 'Tu as lu $_completedReadingDays jours sur $_readingPlanDayCount. Progression : $_readingProgressLabel.';
+        ? 'Jour actuel $_readingPlanCurrentDay sur $_readingPlanDayCount. Commence le plan de lecture de l’Église.'
+        : '$_completedReadingDays jours validés sur $_readingPlanDayCount. Jour actuel : $_readingPlanCurrentDay. Progression : $_readingProgressLabel.';
     return Padding(
       padding: EdgeInsets.fromLTRB(
         26,
@@ -2987,7 +3159,7 @@ class _HomeScreenState extends State<HomeScreen> {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: Colors.white,
+              color: egcSoftWhite,
               fontSize: compact ? 27 : 31,
               height: 1.02,
               fontWeight: FontWeight.w700,
@@ -3010,48 +3182,76 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildLiveSlide() => Padding(
-    padding: const EdgeInsets.fromLTRB(26, 72, 26, 38),
+  Widget _buildLiveSlide(double height) => Padding(
+    padding: EdgeInsets.fromLTRB(26, height * 0.25, 26, 30),
     child: Align(
       alignment: Alignment.bottomLeft,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'DIRECT EN COURS',
-            style: TextStyle(
-              color: Color(0xFFF0D68E),
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.8,
+      child: SizedBox(
+        width: MediaQuery.sizeOf(context).width * 0.62,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              key: const ValueKey('home-live-status-badge'),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xE6B4232D),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DecoratedBox(
+                    key: ValueKey('home-live-status-dot'),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(color: Colors.white54, blurRadius: 7),
+                      ],
+                    ),
+                    child: SizedBox(width: 9, height: 9),
+                  ),
+                  SizedBox(width: 7),
+                  Text(
+                    'DIRECT EN COURS',
+                    style: TextStyle(
+                      color: egcSoftWhite,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.7,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
-          const _CarouselWritingText(
-            'Rejoignez le direct de l’Église',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 30,
-              height: 1.02,
-              fontWeight: FontWeight.w700,
+            const SizedBox(height: 10),
+            _CarouselWritingText(
+              'Rejoignez le direct de l’Église',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: egcSoftWhite,
+                fontSize: MediaQuery.sizeOf(context).width <= 400 ? 25 : 30,
+                height: 1.02,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          const _CarouselWritingText(
-            'Le culte est en cours. Retrouvez-nous en ligne maintenant.',
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: Color(0xE0FFFFFF),
-              fontSize: 19,
-              height: 1.12,
-              fontWeight: FontWeight.w500,
+            const SizedBox(height: 8),
+            const _CarouselWritingText(
+              'Le culte est en cours. Retrouvez-nous en ligne maintenant.',
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: Color(0xE0FFFFFF),
+                fontSize: 16,
+                height: 1.12,
+                fontWeight: FontWeight.w500,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );
@@ -3092,7 +3292,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Positioned(
             key: const ValueKey('carousel-speaker-portrait'),
             right: 4,
-            bottom: 12,
+            bottom: -6,
             child: SizedBox(
               width: 132,
               height: 174,
@@ -3108,7 +3308,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Positioned(
             key: const ValueKey('carousel-speaker-portrait'),
             right: 4,
-            bottom: 12,
+            bottom: -6,
             child: SizedBox(
               width: 132,
               height: 174,
@@ -3149,7 +3349,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: egcSoftWhite,
                     fontSize: 30,
                     height: 1.02,
                     fontWeight: FontWeight.w700,
@@ -3267,7 +3467,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           feature.$1,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: egcSoftWhite,
                             fontSize: 18,
                             height: 1.1,
                             fontWeight: FontWeight.w600,
@@ -3297,7 +3497,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ? '$_completedReadingDays / $_readingPlanDayCount jours'
             : 'Chargement…',
         caption: _readingProgressLoaded
-            ? '$_readingProgressLabel parcourus'
+            ? 'Jour actuel $_readingPlanCurrentDay · $_readingProgressLabel'
             : 'Progression en cours de chargement',
         progress: _readingProgressLoaded ? _readingProgress / 100 : 0,
         onTap: () => _openHomeFeature(context, 'reading-plan'),
@@ -3386,7 +3586,7 @@ class _HomeScreenState extends State<HomeScreen> {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              color: Colors.white,
+              color: egcSoftWhite,
               fontSize: 16,
               height: 1.05,
               fontWeight: FontWeight.w600,
@@ -3499,7 +3699,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: egcSoftWhite,
                       fontSize: 18,
                       height: 1.1,
                       fontWeight: FontWeight.w600,
@@ -3524,7 +3724,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: egcSoftWhite,
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
                       ),
@@ -4009,7 +4209,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                               onPressed: () => Navigator.pop(context),
                               style: IconButton.styleFrom(
                                 backgroundColor: const Color(0x70202242),
-                                foregroundColor: Colors.white,
+                                foregroundColor: egcSoftWhite,
                                 side: const BorderSide(
                                   color: Color(0x5CFFFFFF),
                                 ),
@@ -4489,7 +4689,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: Colors.white,
+                                  color: egcSoftWhite,
                                   fontSize: 20,
                                   height: 1.12,
                                   fontWeight: FontWeight.w800,
@@ -4794,26 +4994,123 @@ class LiveResolutionSelector extends StatelessWidget {
     final selectedValue = _liveViewerResolutions.containsKey(value)
         ? value
         : '720p';
+    final foreground = dark
+        ? egcSoftWhite
+        : Theme.of(context).colorScheme.onSurface;
     return DropdownButtonHideUnderline(
       child: DropdownButton<String>(
         key: const ValueKey('live-resolution-selector'),
         value: selectedValue,
-        dropdownColor: dark ? const Color(0xFF202124) : null,
-        style: TextStyle(
-          color: dark ? Colors.white : null,
-          fontWeight: FontWeight.w700,
-        ),
-        iconEnabledColor: dark ? Colors.white : null,
+        dropdownColor: dark
+            ? const Color(0xFF202124)
+            : Theme.of(context).colorScheme.surface,
+        style: TextStyle(color: foreground, fontWeight: FontWeight.w700),
+        iconEnabledColor: foreground,
         items: _liveViewerResolutions.keys
             .map(
-              (resolution) =>
-                  DropdownMenuItem(value: resolution, child: Text(resolution)),
+              (resolution) => DropdownMenuItem(
+                value: resolution,
+                child: Text(
+                  resolution,
+                  style: TextStyle(
+                    color: foreground,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
             )
             .toList(),
         onChanged: (resolution) {
           if (resolution != null) onChanged(resolution);
         },
       ),
+    );
+  }
+}
+
+class LiveComment {
+  const LiveComment({
+    required this.id,
+    required this.sender,
+    required this.text,
+  });
+
+  final String id;
+  final String sender;
+  final String text;
+}
+
+const _liveCommentMaxLength = 240;
+
+class LiveCommentFeed extends StatelessWidget {
+  const LiveCommentFeed({required this.comments, super.key});
+
+  final ValueListenable<List<LiveComment>> comments;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<List<LiveComment>>(
+      valueListenable: comments,
+      builder: (context, latestComments, _) {
+        if (latestComments.isEmpty) return const SizedBox.shrink();
+        return SizedBox(
+          height: 154,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Colors.black54],
+                ),
+              ),
+              child: ListView.builder(
+                reverse: true,
+                padding: const EdgeInsets.fromLTRB(12, 32, 12, 8),
+                itemCount: latestComments.length,
+                itemBuilder: (context, index) {
+                  final comment = latestComments[index];
+                  return Padding(
+                    key: ValueKey(comment.id),
+                    padding: const EdgeInsets.only(top: 5),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: '${comment.sender}: ',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              TextSpan(text: comment.text),
+                            ],
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: egcSoftWhite,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -4826,6 +5123,9 @@ class LiveScreen extends StatefulWidget {
 }
 
 class _LiveScreenState extends State<LiveScreen> {
+  static const _liveCommentTopic = 'egc.live.comment';
+  static const _liveCommentMaxPayloadBytes = 2048;
+
   late Future<Map<String, dynamic>> _live;
   Room? _room;
   EventsListener<RoomEvent>? _roomListener;
@@ -4834,6 +5134,11 @@ class _LiveScreenState extends State<LiveScreen> {
   String _selectedResolution = '720p';
   String _liveError = '';
   bool _joining = false;
+  bool _sendingComment = false;
+  DateTime? _lastCommentSentAt;
+  final TextEditingController _liveCommentController = TextEditingController();
+  final ValueNotifier<List<LiveComment>> _liveComments =
+      ValueNotifier<List<LiveComment>>([]);
 
   @override
   void initState() {
@@ -4859,6 +5164,7 @@ class _LiveScreenState extends State<LiveScreen> {
     setState(() {
       _joining = true;
       _liveError = '';
+      _liveComments.value = [];
     });
     Room? room;
     EventsListener<RoomEvent>? listener;
@@ -4909,7 +5215,8 @@ class _LiveScreenState extends State<LiveScreen> {
               _videoPublication = null;
             });
           }
-        });
+        })
+        ..on<DataReceivedEvent>(_onLiveCommentData);
       await room.connect(data['serverUrl'] as String, data['token'] as String);
       RemoteVideoTrack? videoTrack;
       RemoteTrackPublication<RemoteVideoTrack>? videoPublication;
@@ -4950,6 +5257,115 @@ class _LiveScreenState extends State<LiveScreen> {
     }
   }
 
+  void _onLiveCommentData(DataReceivedEvent event) {
+    if (event.topic != _liveCommentTopic) return;
+    if (event.data.length > _liveCommentMaxPayloadBytes) return;
+    try {
+      final payload = jsonDecode(utf8.decode(event.data));
+      if (payload is! Map<String, dynamic> || payload['type'] != 'comment') {
+        return;
+      }
+      final text = payload['text'];
+      if (text is! String) return;
+      final trimmedText = text.trim();
+      if (trimmedText.isEmpty || trimmedText.length > _liveCommentMaxLength) {
+        return;
+      }
+      final sender = event.participant?.name.trim();
+      final rawId = payload['id'];
+      final id = rawId is String && rawId.isNotEmpty && rawId.length <= 100
+          ? rawId
+          : '${event.participantIdentity}-${DateTime.now().microsecondsSinceEpoch}';
+      _appendLiveComment(
+        LiveComment(
+          id: id,
+          sender: sender == null || sender.isEmpty ? 'Membre' : sender,
+          text: trimmedText,
+        ),
+      );
+    } on FormatException {
+      return;
+    }
+  }
+
+  void _appendLiveComment(LiveComment comment) {
+    final currentComments = _liveComments.value;
+    if (!mounted ||
+        currentComments.any((existing) => existing.id == comment.id)) {
+      return;
+    }
+    _liveComments.value = [comment, ...currentComments.take(29)];
+  }
+
+  Future<void> _sendLiveComment() async {
+    final room = _room;
+    final localParticipant = room?.localParticipant;
+    final text = _liveCommentController.text.trim();
+    if (room == null || text.isEmpty || _sendingComment) return;
+    if (localParticipant == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('La connexion au direct est interrompue.'),
+        ),
+      );
+      return;
+    }
+    if (text.length > _liveCommentMaxLength) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Le commentaire est trop long.')),
+      );
+      return;
+    }
+
+    final now = DateTime.now();
+    final lastSentAt = _lastCommentSentAt;
+    if (lastSentAt != null &&
+        now.difference(lastSentAt) < const Duration(seconds: 1)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Patientez un instant avant le prochain commentaire.'),
+        ),
+      );
+      return;
+    }
+
+    final commentId =
+        '${now.microsecondsSinceEpoch}-${localParticipant.identity}';
+    setState(() => _sendingComment = true);
+    try {
+      await localParticipant.publishData(
+        utf8.encode(
+          jsonEncode({'type': 'comment', 'id': commentId, 'text': text}),
+        ),
+        reliable: true,
+        topic: _liveCommentTopic,
+      );
+      _lastCommentSentAt = now;
+      _liveCommentController.clear();
+      final sender = localParticipant.name.trim();
+      _appendLiveComment(
+        LiveComment(
+          id: commentId,
+          sender: sender.isEmpty ? 'Moi' : sender,
+          text: text,
+        ),
+      );
+    } on Exception catch (error, stackTrace) {
+      debugPrint(
+        'Impossible d’envoyer le commentaire du direct : $error\n$stackTrace',
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Impossible d’envoyer le commentaire. Réessayez.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sendingComment = false);
+    }
+  }
+
   Future<void> _setPlaybackResolution(String resolution) async {
     final dimensions = _liveViewerResolutions[resolution];
     final publication = _videoPublication;
@@ -4984,11 +5400,14 @@ class _LiveScreenState extends State<LiveScreen> {
       ]);
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
       if (!mounted) return;
-      await Navigator.of(context).push<void>(
+      await Navigator.of(context, rootNavigator: true).push<void>(
         MaterialPageRoute(
           builder: (_) => _LiveFullscreenPlayer(
             track: videoTrack,
             resolution: _selectedResolution,
+            comments: _liveComments,
+            commentController: _liveCommentController,
+            onSendComment: () => unawaited(_sendLiveComment()),
             onResolutionChanged: (resolution) =>
                 unawaited(_setPlaybackResolution(resolution)),
           ),
@@ -5026,6 +5445,8 @@ class _LiveScreenState extends State<LiveScreen> {
       _roomListener = null;
       _videoTrack = null;
       _videoPublication = null;
+      _liveComments.value = [];
+      _liveCommentController.clear();
     });
     await listener?.dispose();
     await room?.disconnect();
@@ -5037,6 +5458,8 @@ class _LiveScreenState extends State<LiveScreen> {
     final room = _room;
     if (listener != null) unawaited(listener.dispose());
     if (room != null) unawaited(room.disconnect());
+    _liveCommentController.dispose();
+    _liveComments.dispose();
     super.dispose();
   }
 
@@ -5080,7 +5503,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   ),
                 ),
               ),
-              if (privateActive) ...[
+              if (privateActive || (youtubeVisible && youtubeUrl != null)) ...[
                 const SizedBox(height: 20),
                 Card(
                   child: Padding(
@@ -5088,98 +5511,154 @@ class _LiveScreenState extends State<LiveScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          privateLive['title']?.toString() ??
-                              'Direct privé EGC',
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
+                        if (privateActive) ...[
+                          Text(
+                            privateLive['title']?.toString() ??
+                                'Direct privé EGC',
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
-                        ),
-                        if (_room != null && _videoTrack != null) ...[
-                          const SizedBox(height: 12),
-                          AspectRatio(
-                            aspectRatio: 16 / 9,
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: VideoTrackRenderer(
-                                    _videoTrack!,
-                                    fit: VideoViewFit.contain,
-                                  ),
+                          if (_room != null && _videoTrack != null) ...[
+                            const SizedBox(height: 12),
+                            AspectRatio(
+                              aspectRatio: 16 / 9,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    VideoTrackRenderer(
+                                      _videoTrack!,
+                                      fit: VideoViewFit.contain,
+                                    ),
+                                    Align(
+                                      alignment: Alignment.bottomCenter,
+                                      child: LiveCommentFeed(
+                                        comments: _liveComments,
+                                      ),
+                                    ),
+                                    Positioned(
+                                      top: 8,
+                                      right: 8,
+                                      child: IconButton.filledTonal(
+                                        tooltip: 'Agrandir la vidéo',
+                                        onPressed: _openFullscreenPlayer,
+                                        icon: const Icon(Icons.fullscreen),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                Positioned(
-                                  top: 8,
-                                  right: 8,
-                                  child: IconButton.filledTonal(
-                                    tooltip: 'Agrandir la vidéo',
-                                    onPressed: _openFullscreenPlayer,
-                                    icon: const Icon(Icons.fullscreen),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                const Text('Qualité vidéo'),
+                                const Spacer(),
+                                LiveResolutionSelector(
+                                  value: _selectedResolution,
+                                  onChanged: (resolution) => unawaited(
+                                    _setPlaybackResolution(resolution),
                                   ),
                                 ),
                               ],
                             ),
+                            const Text(
+                              'La qualité réelle dépend de la source et du réseau.',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                          ],
+                          if (_room != null) ...[
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: _liveCommentController,
+                                    enabled: !_sendingComment,
+                                    maxLength: _liveCommentMaxLength,
+                                    maxLines: 1,
+                                    textInputAction: TextInputAction.send,
+                                    onSubmitted: (_) =>
+                                        unawaited(_sendLiveComment()),
+                                    decoration: const InputDecoration(
+                                      hintText: 'Écrire un commentaire…',
+                                      counterText: '',
+                                      isDense: true,
+                                      border: OutlineInputBorder(),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                IconButton.filled(
+                                  tooltip: 'Envoyer le commentaire',
+                                  onPressed: _sendingComment
+                                      ? null
+                                      : () => unawaited(_sendLiveComment()),
+                                  icon: _sendingComment
+                                      ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(Icons.send),
+                                ),
+                              ],
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          FilledButton.icon(
+                            onPressed: _joining
+                                ? null
+                                : _room != null
+                                ? _leavePrivateLive
+                                : _joinPrivateLive,
+                            icon: Icon(
+                              _room != null ? Icons.close : Icons.play_arrow,
+                            ),
+                            label: Text(
+                              _joining
+                                  ? 'Connexion…'
+                                  : _room != null
+                                  ? 'Quitter le direct'
+                                  : 'Rejoindre le direct privé',
+                            ),
+                          ),
+                          if (_room != null && _videoTrack == null)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 8),
+                              child: Text('En attente de la vidéo…'),
+                            ),
+                        ],
+                        if (youtubeVisible && youtubeUrl != null) ...[
+                          if (privateActive) const Divider(height: 28),
+                          const Text(
+                            'Direct YouTube',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                           const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              const Text('Qualité vidéo'),
-                              const Spacer(),
-                              LiveResolutionSelector(
-                                value: _selectedResolution,
-                                onChanged: (resolution) => unawaited(
-                                  _setPlaybackResolution(resolution),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const Text(
-                            'La qualité réelle dépend de la source et du réseau.',
-                            style: TextStyle(fontSize: 12),
+                          FilledButton.icon(
+                            onPressed: () => launchUrl(
+                              Uri.parse(youtubeUrl),
+                              mode: LaunchMode.externalApplication,
+                            ),
+                            icon: const Icon(Icons.play_arrow),
+                            label: Text(
+                              youtube['viewerCount'] == null
+                                  ? 'Ouvrir le direct YouTube'
+                                  : 'Ouvrir YouTube · ${youtube['viewerCount']} spectateur(s)',
+                            ),
                           ),
                         ],
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
-                          onPressed: _joining
-                              ? null
-                              : _room != null
-                              ? _leavePrivateLive
-                              : _joinPrivateLive,
-                          icon: Icon(
-                            _room != null ? Icons.close : Icons.play_arrow,
-                          ),
-                          label: Text(
-                            _joining
-                                ? 'Connexion…'
-                                : _room != null
-                                ? 'Quitter le direct'
-                                : 'Rejoindre le direct privé',
-                          ),
-                        ),
-                        if (_room != null && _videoTrack == null)
-                          const Padding(
-                            padding: EdgeInsets.only(top: 8),
-                            child: Text('En attente de la vidéo…'),
-                          ),
                       ],
                     ),
-                  ),
-                ),
-              ],
-              if (youtubeVisible && youtubeUrl != null) ...[
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: () => launchUrl(
-                    Uri.parse(youtubeUrl),
-                    mode: LaunchMode.externalApplication,
-                  ),
-                  icon: const Icon(Icons.play_arrow),
-                  label: Text(
-                    youtube['viewerCount'] == null
-                        ? 'Ouvrir le direct YouTube'
-                        : 'Ouvrir YouTube · ${youtube['viewerCount']} spectateur(s)',
                   ),
                 ),
               ],
@@ -5681,7 +6160,7 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                       Text(
                         'Lire toute la Bible',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: egcSoftWhite,
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
                         ),
@@ -5692,7 +6171,7 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                 Text(
                   '${(progress * 100).round()}%',
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: egcSoftWhite,
                     fontSize: 26,
                     fontWeight: FontWeight.w800,
                   ),
@@ -6607,7 +7086,7 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
                         style: FilledButton.styleFrom(
                           backgroundColor: egcDeepBlue,
                           disabledBackgroundColor: egcDeepBlue,
-                          foregroundColor: Colors.white,
+                          foregroundColor: egcSoftWhite,
                         ),
                         child: const Text('Suivant →'),
                       ),
@@ -6966,7 +7445,7 @@ class _LegacyBibleReaderScreenState extends State<LegacyBibleReaderScreen> {
                         child: Text(
                           '$bookName · Chapitre ${chapterIndex + 1}',
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: egcSoftWhite,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -9759,7 +10238,7 @@ class _FormationsScreenState extends State<FormationsScreen> {
                 Text(
                   'Grandissez à votre rythme',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: egcSoftWhite,
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
                   ),
@@ -10226,7 +10705,7 @@ class _FormationRegistrationSheetState
                       onPressed: _sending ? null : _submit,
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFF694FA8),
-                        foregroundColor: Colors.white,
+                        foregroundColor: egcSoftWhite,
                         minimumSize: const Size.fromHeight(48),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(13),
@@ -10491,6 +10970,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           'Administration',
                           'Communication',
                           'Traduction',
+                          'Chef de département',
                         ]
                         .map(
                           (value) => DropdownMenuItem(
@@ -10830,7 +11310,7 @@ class _GiveScreenState extends State<GiveScreen> {
                     'Je donne à EGC',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: Colors.white,
+                      color: egcSoftWhite,
                       fontSize: 40,
                       height: 1,
                       fontWeight: FontWeight.w900,
@@ -10933,7 +11413,7 @@ class _GiveScreenState extends State<GiveScreen> {
                     const Text(
                       'Je donne à l’Église\nGlorieuse du Christ',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: egcSoftWhite,
                         fontSize: 28,
                         height: 1.08,
                         fontWeight: FontWeight.w900,
@@ -11574,7 +12054,7 @@ class _DemoBadge extends StatelessWidget {
       child: Text(
         'DÉMO',
         style: TextStyle(
-          color: Colors.white,
+          color: egcSoftWhite,
           fontSize: 9,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.8,
@@ -12333,7 +12813,7 @@ class _VideoArchiveScreenState extends State<VideoArchiveScreen> {
                 onPressed: () => unawaited(_exitFullscreen()),
                 style: IconButton.styleFrom(
                   backgroundColor: const Color(0xB3000000),
-                  foregroundColor: Colors.white,
+                  foregroundColor: egcSoftWhite,
                 ),
                 icon: const Icon(Icons.fullscreen_exit),
               ),
@@ -12541,7 +13021,7 @@ class _VideoArchiveScreenState extends State<VideoArchiveScreen> {
                                           ),
                                     style: IconButton.styleFrom(
                                       backgroundColor: const Color(0x990A172A),
-                                      foregroundColor: Colors.white,
+                                      foregroundColor: egcSoftWhite,
                                     ),
                                     icon: const Icon(Icons.fullscreen),
                                   ),
@@ -12784,7 +13264,7 @@ class _VideoArchiveScreenState extends State<VideoArchiveScreen> {
                 const Text(
                   'Vivez les cultes en direct',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: egcSoftWhite,
                     fontSize: 25,
                     height: 1.1,
                     fontWeight: FontWeight.w800,
@@ -12809,7 +13289,7 @@ class _VideoArchiveScreenState extends State<VideoArchiveScreen> {
                           ? 'EN DIRECT'
                           : 'REDIFFUSIONS DISPONIBLES',
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: egcSoftWhite,
                         fontSize: 9,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1,
@@ -12959,7 +13439,7 @@ class _YoutubeEmbedViewState extends State<_YoutubeEmbedView> {
               children: [
                 const Text(
                   'La vidéo n’a pas pu être chargée.',
-                  style: TextStyle(color: Colors.white),
+                  style: TextStyle(color: egcSoftWhite),
                 ),
                 TextButton(
                   onPressed: () => unawaited(_controller.reload()),
@@ -13137,6 +13617,44 @@ class _LocationsScreenState extends State<LocationsScreen> {
           '&daddr=${Uri.encodeComponent(church.$4)}&dirflg=d&output=embed';
     }
     return 'https://maps.google.com/maps?q=${Uri.encodeComponent(church.$4)}&output=embed';
+  }
+
+  String get _directionsUrl => Uri.https('www.google.com', '/maps/dir/', {
+    'api': '1',
+    'destination': _selectedChurch.$4,
+  }).toString();
+
+  String get _shareMessage {
+    final church = _selectedChurch;
+    return [
+      'Église Glorieuse du Christ — ${church.$2}',
+      church.$3,
+      'République du Congo',
+      'Itinéraire Google Maps : $_directionsUrl',
+    ].join('\n');
+  }
+
+  Future<void> _launchChurchShare(Uri uri, String channel) async {
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Impossible d’ouvrir le partage $channel.')),
+        );
+      }
+    } on PlatformException catch (error, stackTrace) {
+      debugPrint(
+        'Impossible d’ouvrir le partage $channel : $error\n$stackTrace',
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Impossible d’ouvrir le partage $channel.')),
+        );
+      }
+    }
   }
 
   @override
@@ -13409,6 +13927,69 @@ class _LocationsScreenState extends State<LocationsScreen> {
             ),
             icon: const Icon(Icons.phone),
             label: Text('Appeler l’église de ${church.$2}  ·  ${church.$5}'),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Partager l’emplacement',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Envoyez l’adresse et l’itinéraire Google Maps de '
+                    '${church.$2}.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        key: const ValueKey('locations-share-whatsapp'),
+                        onPressed: () => _launchChurchShare(
+                          Uri.https('wa.me', '/', {'text': _shareMessage}),
+                          'WhatsApp',
+                        ),
+                        icon: const Icon(Icons.chat_outlined),
+                        label: const Text('WhatsApp'),
+                      ),
+                      OutlinedButton.icon(
+                        key: const ValueKey('locations-share-facebook'),
+                        onPressed: () => _launchChurchShare(
+                          Uri.https('www.facebook.com', '/sharer/sharer.php', {
+                            'u': _directionsUrl,
+                            'quote':
+                                'Église Glorieuse du Christ — ${church.$2}, '
+                                '${church.$3}',
+                          }),
+                          'Facebook',
+                        ),
+                        icon: const Icon(Icons.share_outlined),
+                        label: const Text('Facebook'),
+                      ),
+                      OutlinedButton.icon(
+                        key: const ValueKey('locations-share-sms'),
+                        onPressed: () => _launchChurchShare(
+                          Uri(
+                            scheme: 'sms',
+                            queryParameters: {'body': _shareMessage},
+                          ),
+                          'SMS',
+                        ),
+                        icon: const Icon(Icons.sms_outlined),
+                        label: const Text('SMS'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
@@ -13753,12 +14334,7 @@ class _ReadingPlanScreenState extends State<ReadingPlanScreen> {
     ) as List;
     final prefs = await SharedPreferences.getInstance();
     final entries = data.cast<Map<String, dynamic>>();
-    final planDays = entries.map((entry) => entry['id_jour'] as int).toSet();
-    completed = (prefs.getStringList('egc_reading_plan_completed') ?? [])
-        .map(int.tryParse)
-        .whereType<int>()
-        .toSet()
-        .intersection(planDays);
+    completed = _completedReadingPlanDays(entries, prefs);
     final savedMorning = prefs.getStringList(
       'egc_reading_plan_completed_morning',
     );
@@ -13988,7 +14564,7 @@ class _ReadingPlanScreenState extends State<ReadingPlanScreen> {
                       'Bienvenue dans le plan de\nlecture de l’Église\nGlorieuse du Christ',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: egcSoftWhite,
                         fontSize: 20,
                         height: 1.04,
                         fontWeight: FontWeight.w900,
@@ -14030,7 +14606,7 @@ class _ReadingPlanScreenState extends State<ReadingPlanScreen> {
                       Text(
                         '${(progress * 100).toStringAsFixed(0)} %',
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: egcSoftWhite,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -14247,6 +14823,51 @@ class _PlanReadingVerse {
 
 String _readingPlanVerseProgressKey(int day, String part, String field) =>
     'egc_reading_plan_verse_${day}_${part}_$field';
+
+Set<int> _completedReadingPlanDays(
+  List<Map<String, dynamic>> entries,
+  SharedPreferences prefs,
+) {
+  final planDays = entries.map((entry) => entry['id_jour'] as int).toSet();
+  final savedCompleted = prefs.getStringList('egc_reading_plan_completed');
+  if (savedCompleted != null) {
+    return savedCompleted
+        .map(int.tryParse)
+        .whereType<int>()
+        .toSet()
+        .intersection(planDays);
+  }
+
+  final savedMorning = prefs.getStringList(
+    'egc_reading_plan_completed_morning',
+  );
+  final savedEvening = prefs.getStringList(
+    'egc_reading_plan_completed_evening',
+  );
+  if (savedMorning == null && savedEvening == null) return {};
+
+  final completedMorning = (savedMorning ?? [])
+      .map(int.tryParse)
+      .whereType<int>()
+      .toSet();
+  final completedEvening = (savedEvening ?? [])
+      .map(int.tryParse)
+      .whereType<int>()
+      .toSet();
+
+  return entries
+      .where((entry) {
+        final day = entry['id_jour'] as int;
+        final morningRequired = entry['matin'] is String;
+        final eveningRequired = entry['soir'] is String;
+        final hasReadings = morningRequired || eveningRequired;
+        return hasReadings &&
+            (!morningRequired || completedMorning.contains(day)) &&
+            (!eveningRequired || completedEvening.contains(day));
+      })
+      .map((entry) => entry['id_jour'] as int)
+      .toSet();
+}
 
 Future<Map<String, dynamic>> _loadReadingPlanBible() async {
   var source = await rootBundle.loadString('assets/bible-segond-21.json');
@@ -15331,53 +15952,27 @@ class _ReadingRemindersScreenState extends State<ReadingRemindersScreen> {
 class EncouragementScreen extends StatelessWidget {
   const EncouragementScreen({super.key});
 
-  Future<String> _verse(BuildContext context) async {
-    final data = jsonDecode(
-      await DefaultAssetBundle.of(context).loadString('assets/bible.json'),
-    ) as Map;
-    final verses = (data['Testaments'] as List)
-        .expand((testament) => testament['Books'] as List)
-        .expand((book) => book['Chapters'] as List)
-        .expand((chapter) => chapter['Verses'] as List)
-        .toList();
-    if (verses.isEmpty) throw StateError('Aucun verset biblique disponible.');
-    final day = DateTime.now().difference(DateTime(2020)).inDays;
-    final verse = verses[day % verses.length];
-    return verse['Text']?.toString() ?? '';
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Encouragement')),
-    body: FutureBuilder<String>(
-      future: _verse(context),
-      builder: (context, snapshot) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: snapshot.hasError
-              ? const Text('Impossible de charger le verset du jour.')
-              : snapshot.hasData
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.format_quote_rounded,
-                      size: 44,
-                      color: egcGold,
-                    ),
-                    const SizedBox(height: 18),
-                    Text(
-                      '« ${snapshot.data} »',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        height: 1.6,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                )
-              : const CircularProgressIndicator(),
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.format_quote_rounded, size: 44, color: egcGold),
+            const SizedBox(height: 18),
+            const Text(
+              'Ici seront publiés les encouragements du pasteur Marc Sakala.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 22,
+                height: 1.6,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
       ),
     ),
@@ -15827,7 +16422,7 @@ class _InvitationScreenState extends State<InvitationScreen>
                                               ),
                                               textAlign: TextAlign.center,
                                               style: const TextStyle(
-                                                color: Colors.white,
+                                                color: egcSoftWhite,
                                                 fontSize: 30,
                                                 height: 1.1,
                                                 fontWeight: FontWeight.w700,
@@ -16076,7 +16671,7 @@ class _InvitationScreenState extends State<InvitationScreen>
                               ),
                               style: FilledButton.styleFrom(
                                 backgroundColor: Colors.transparent,
-                                foregroundColor: Colors.white,
+                                foregroundColor: egcSoftWhite,
                                 disabledBackgroundColor: Colors.transparent,
                                 disabledForegroundColor: Colors.white,
                                 elevation: 0,
@@ -16110,7 +16705,7 @@ class _InvitationScreenState extends State<InvitationScreen>
                             Text(
                               'Mission du jour accomplie',
                               style: TextStyle(
-                                color: Colors.white,
+                                color: egcSoftWhite,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -16686,7 +17281,7 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                         'Rejoignez la communauté de l’Église Glorieuse du Christ',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: Colors.white,
+                          color: egcSoftWhite,
                           fontSize: 20,
                           height: 1.15,
                           fontWeight: FontWeight.w800,
@@ -16981,7 +17576,7 @@ class _MemberLoginScreenState extends State<MemberLoginScreen> {
                                 : _login(),
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFF218DD9),
-                        foregroundColor: Colors.white,
+                        foregroundColor: egcSoftWhite,
                         minimumSize: const Size.fromHeight(48),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),

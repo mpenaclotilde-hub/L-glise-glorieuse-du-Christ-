@@ -108,6 +108,103 @@ test("legacy administrator accounts start without access until the Super admin a
   );
 });
 
+test("admin notifications collect recent events without exposing private request text", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "egc-admin-notifications-"));
+  const { app, db } = createApp({
+    databasePath: path.join(directory, "test.sqlite"),
+    jwtSecret: JWT_SECRET,
+    adminEmail: ADMIN_EMAIL,
+    adminPassword: ADMIN_PASSWORD,
+  });
+  const server = createServer(app);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  t.after(async () => {
+    await new Promise((resolve, reject) => {
+      server.close((error) => error ? reject(error) : resolve());
+    });
+    db.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  const login = await fetch(`${baseUrl}/api/admin/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD }),
+  });
+  const { token } = await login.json();
+  const headers = { Authorization: `Bearer ${token}` };
+
+  db.prepare(`
+    INSERT INTO registrations (
+      registration_kind, activity_key, activity_name, first_name, last_name,
+      phone, normalized_phone, answers_json, church_role, church_role_status,
+      created_at, updated_at
+    ) VALUES (
+      'membership', 'membership:notification-test', 'Inscription à l’église',
+      'Aline', 'Test', '060000001', '060000001', '{}',
+      'Chef de département', 'pending', '2020-01-01 00:00:00', CURRENT_TIMESTAMP
+    )
+  `).run();
+  db.prepare(`
+    INSERT INTO donation_intents (full_name, phone, normalized_phone, amount_xaf, operator)
+    VALUES ('Aline Test', '060000002', '060000002', 1500, 'MTN Mobile Money')
+  `).run();
+  db.prepare(`
+    INSERT INTO visit_plans (first_name, contact, visit_date, adults, children, consent)
+    VALUES ('Aline', '060000003', '2026-12-20', 1, 0, 1)
+  `).run();
+  db.prepare(`
+    INSERT INTO prayer_requests (name, request)
+    VALUES ('Aline Test', 'Contenu confidentiel de la demande')
+  `).run();
+  db.prepare(`
+    INSERT INTO testimonies (name, title, message, consent)
+    VALUES ('Aline Test', 'Un témoignage', 'Récit confidentiel', 1)
+  `).run();
+
+  const response = await fetch(`${baseUrl}/api/admin/notifications`, { headers });
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(typeof data.cursor, "string");
+  assert.deepEqual(
+    new Set(data.notifications.map(({ section }) => section)),
+    new Set(["members", "servants", "donations", "visits", "prayers", "testimonies"]),
+  );
+  assert.equal(
+    data.notifications.some(({ detail }) => detail.includes("confidentiel")),
+    false,
+  );
+
+  const nextEventTime = new Date(Date.parse(data.cursor) + 1_000)
+    .toISOString()
+    .replace("T", " ")
+    .replace("Z", "");
+  db.prepare(`
+    INSERT INTO prayer_requests (name, request, created_at, updated_at)
+    VALUES ('Aline suivante', 'Autre demande', ?, ?)
+  `).run(nextEventTime, nextEventTime);
+  const deltaResponse = await fetch(
+    `${baseUrl}/api/admin/notifications?since=${encodeURIComponent(data.cursor)}`,
+    { headers },
+  );
+  assert.equal(deltaResponse.status, 200);
+  const delta = await deltaResponse.json();
+  assert.equal(
+    delta.notifications.some(({ section, detail }) =>
+      section === "prayers" && detail === "Aline suivante"),
+    true,
+  );
+
+  const invalidCursor = await fetch(
+    `${baseUrl}/api/admin/notifications?since=invalid`,
+    { headers },
+  );
+  assert.equal(invalidCursor.status, 400);
+});
+
 test("registrations are idempotent, validated duplicates are blocked, and donations stay unpaid", async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "egc-api-test-"));
   const { app, db } = createApp({
@@ -1411,6 +1508,9 @@ test("pending members can log in and receive access after admin approval", async
     adminEmail: ADMIN_EMAIL,
     adminPassword: ADMIN_PASSWORD,
     trustProxyHops: 1,
+    liveKitUrl: "wss://livekit.example.org",
+    liveKitApiKey: "test-livekit-key",
+    liveKitApiSecret: "test-livekit-api-secret",
   });
   const server = createServer(app);
   server.listen(0, "127.0.0.1");
@@ -1501,14 +1601,6 @@ test("pending members can log in and receive access after admin approval", async
   assert.equal(pendingStatus.status, 200);
   assert.equal((await pendingStatus.json()).status, "pending");
 
-  const pendingLiveToken = await jsonRequest(
-    "/api/members/live/token",
-    "POST",
-    {},
-    { Authorization: `Bearer ${pendingSession.token}` },
-  );
-  assert.equal(pendingLiveToken.status, 503);
-
   const duplicate = await memberMultipartRequest("/api/members/register", {
     firstName: "Aline",
     lastName: "Moké",
@@ -1547,6 +1639,24 @@ test("pending members can log in and receive access after admin approval", async
       (member) => member.status === "pending",
     ),
   );
+
+  db.prepare(`
+    UPDATE live_settings
+    SET room_name = ?, title = ?, resolution = ?
+    WHERE id = 1
+  `).run("egc-test-room", "Culte de test", "720p");
+
+  const pendingLiveToken = await jsonRequest(
+    "/api/members/live/token",
+    "POST",
+    {},
+    { Authorization: `Bearer ${pendingSession.token}` },
+  );
+  assert.equal(pendingLiveToken.status, 200);
+  const pendingLiveTokenData = await pendingLiveToken.json();
+  const pendingLiveClaims = jwt.decode(pendingLiveTokenData.token);
+  assert.equal(pendingLiveClaims.video.canPublishData, true);
+  assert.equal(pendingLiveClaims.video.canPublish, false);
 
   const profilePhotoResponse = await fetch(
     `${baseUrl}/api/admin/registrations/${registered.registration.id}/photo`,
@@ -1634,6 +1744,19 @@ test("pending members can log in and receive access after admin approval", async
     memberPhotoHeaders,
   );
   assert.equal(invalidChurchRoleRequest.status, 400);
+
+  const departmentHeadRoleRequest = await jsonRequest(
+    "/api/members/profile/church-role",
+    "POST",
+    { churchRole: "Chef de département" },
+    memberPhotoHeaders,
+  );
+  assert.equal(departmentHeadRoleRequest.status, 200);
+  assert.deepEqual(await departmentHeadRoleRequest.json(), {
+    success: true,
+    churchRole: "Chef de département",
+    churchRoleStatus: "pending",
+  });
 
   const memberChurchRoleRequest = await jsonRequest(
     "/api/members/profile/church-role",
@@ -1825,7 +1948,8 @@ test("pending members can log in and receive access after admin approval", async
     {},
     { Authorization: `Bearer ${pendingSession.token}` },
   );
-  assert.equal(confirmedLiveToken.status, 503);
+  assert.equal(confirmedLiveToken.status, 200);
+  assert.equal(jwt.decode((await confirmedLiveToken.json()).token).video.canPublishData, true);
 
   const reject = await jsonRequest(
     `/api/admin/registrations/${registered.registration.id}`,

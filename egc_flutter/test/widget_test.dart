@@ -82,10 +82,117 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('live-resolution-selector')));
     await tester.pumpAndSettle();
     expect(find.text('320p'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text('480p')).style?.color,
+      Theme.of(
+        tester.element(find.byKey(const ValueKey('live-resolution-selector'))),
+      ).colorScheme.onSurface,
+    );
     await tester.tap(find.text('480p'));
     await tester.pumpAndSettle();
 
     expect(selectedResolution, '480p');
+  });
+
+  testWidgets('Fullscreen live resolution options use readable text', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LiveResolutionSelector(
+            value: '1080p',
+            dark: true,
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('live-resolution-selector')));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<Text>(find.text('720p')).style?.color, egcSoftWhite);
+  });
+
+  testWidgets('Live comment feed displays recent private-live comments', (
+    WidgetTester tester,
+  ) async {
+    final comments = ValueNotifier<List<LiveComment>>([
+      LiveComment(id: 'comment-1', sender: 'Aline', text: 'Gloire à Dieu !'),
+    ]);
+    addTearDown(comments.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SizedBox(
+          width: 360,
+          height: 200,
+          child: LiveCommentFeed(comments: comments),
+        ),
+      ),
+    );
+
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is RichText &&
+            widget.text.toPlainText() == 'Aline: Gloire à Dieu !',
+      ),
+      findsOneWidget,
+    );
+    comments.value = [
+      const LiveComment(id: 'comment-2', sender: 'Paul', text: 'Amen !'),
+      ...comments.value,
+    ];
+    await tester.pump();
+
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is RichText && widget.text.toPlainText() == 'Paul: Amen !',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Encouragement page announces Pastor Marc Sakala posts', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: EncouragementScreen()));
+
+    expect(
+      find.text(
+        'Ici seront publiés les encouragements du pasteur Marc Sakala.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Impossible de charger le verset du jour.'), findsNothing);
+  });
+
+  testWidgets('Church locations can be shared through messaging apps', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: LocationsScreen()));
+    await tester.pump();
+
+    await tester.scrollUntilVisible(
+      find.text('Partager l’emplacement'),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    expect(find.text('Brazzaville'), findsWidgets);
+    expect(find.text('Pointe-Noire'), findsOneWidget);
+    expect(find.text('Oyo'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('locations-share-whatsapp')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('locations-share-facebook')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('locations-share-sms')), findsOneWidget);
   });
 
   setUp(() {
@@ -106,6 +213,8 @@ void main() {
     final theme = Theme.of(tester.element(find.byType(HomeShell)));
     expect(theme.brightness, Brightness.dark);
     expect(theme.scaffoldBackgroundColor, const Color(0xFF0A1624));
+    expect(theme.colorScheme.onSurface, egcSoftWhite);
+    expect(theme.textTheme.bodyMedium?.color, egcSoftWhite);
     expect(tester.takeException(), isNull);
 
     await tester.pump(const Duration(seconds: 6));
@@ -126,6 +235,33 @@ void main() {
       theme.colorScheme.surface,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('EGC app bar logo matches the current theme', (
+    WidgetTester tester,
+  ) async {
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Theme(
+            data: ThemeData(brightness: brightness),
+            child: const Scaffold(appBar: EgcAppBar()),
+          ),
+        ),
+      );
+
+      final logo = tester.widget<Image>(
+        find.byKey(const ValueKey('egc-theme-aware-logo')),
+      );
+      expect(
+        logo.image,
+        AssetImage(
+          brightness == Brightness.dark
+              ? 'assets/images/logoNew-transparent.png'
+              : 'assets/images/egc-logo-light.png',
+        ),
+      );
+    }
   });
 
   testWidgets('Reading reminders restore their own times and expose pickers', (
@@ -331,7 +467,8 @@ void main() {
         .map((entry) => (entry as Map<String, dynamic>)['id_jour'] as int)
         .toList();
     SharedPreferences.setMockInitialValues({
-      'egc_reading_plan_completed': ['1', '999999'],
+      'egc_reading_plan_completed_morning': ['1', '2', '999999'],
+      'egc_reading_plan_completed_evening': ['1', '999999'],
     });
 
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
@@ -374,7 +511,7 @@ void main() {
     expect(
       find.descendant(
         of: readingPlanStat,
-        matching: find.text('$percentage % parcourus'),
+        matching: find.text('Jour actuel 2 · $percentage % validés'),
       ),
       findsOneWidget,
     );
@@ -444,6 +581,62 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets(
+    'Live carousel slide shows a red live badge and anchored speaker',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      SharedPreferences.setMockInitialValues({
+        'egc_cached_announcements':
+            '[{"type":"Culte","countdownEnabled":true,'
+            '"orateur":"Pasteur Tony Ngoma",'
+            '"orateurImage":"https://example.test/speaker.png"}]',
+        'egc_home_live_status': '{"actif":true}',
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(home: HomeScreen(networkStatusCheck: () async => true)),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+
+      final carousel = find.byKey(const ValueKey('home-carousel-page-view'));
+      for (
+        var attempt = 0;
+        attempt < 8 &&
+            find
+                .byKey(const ValueKey('home-live-status-badge'))
+                .evaluate()
+                .isEmpty;
+        attempt++
+      ) {
+        await tester.drag(carousel, const Offset(-330, 0));
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      final liveBadge = find.byKey(const ValueKey('home-live-status-badge'));
+      final portrait = find.byKey(
+        const ValueKey('carousel-live-speaker-portrait'),
+      );
+      expect(liveBadge, findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('home-live-status-dot')),
+        findsOneWidget,
+      );
+      expect(portrait, findsOneWidget);
+      expect(
+        tester.getBottomRight(portrait).dy,
+        closeTo(tester.getBottomRight(carousel).dy, 1),
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('Main carousel shows the speaker portrait at bottom right', (
     WidgetTester tester,
   ) async {
@@ -464,7 +657,7 @@ void main() {
     await tester.pump();
 
     final portrait = find.byKey(const ValueKey('carousel-speaker-portrait'));
-    final carousel = find.byKey(const ValueKey('home-carousel-page-view'));
+    final carousel = find.byKey(const ValueKey('home-carousel-frame'));
     expect(portrait, findsOneWidget);
     expect(
       tester.getTopLeft(portrait).dx,
@@ -472,7 +665,7 @@ void main() {
     );
     expect(
       tester.getBottomRight(portrait).dy,
-      lessThanOrEqualTo(tester.getBottomRight(carousel).dy),
+      closeTo(tester.getBottomRight(carousel).dy + 18, 1),
     );
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -613,8 +806,10 @@ void main() {
     await tester.tap(find.text('Prévenir l’équipe de ma visite'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Planifier ma visite'), findsOneWidget);
+    expect(find.byKey(const ValueKey('shell-tab-0')), findsNothing);
     await tester.pageBack();
     await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('shell-tab-0')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('shell-tab-0')));
     await tester.pump(const Duration(milliseconds: 300));
@@ -1065,6 +1260,7 @@ void main() {
     await tester.ensureVisible(department);
     await tester.tap(department);
     await tester.pumpAndSettle();
+    expect(find.text('Chef de département'), findsOneWidget);
     await tester.tap(find.text('Communication').last);
     await tester.pumpAndSettle();
 

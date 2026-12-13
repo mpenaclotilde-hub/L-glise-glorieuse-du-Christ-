@@ -36,6 +36,7 @@ const MEMBER_CHURCH_ROLES = [
   "Administration",
   "Communication",
   "Traduction",
+  "Chef de département",
 ];
 const ADMIN_PERMISSION_KEYS = [
   "overview",
@@ -1446,6 +1447,7 @@ export function createApp({
     name,
     roomName,
     canPublish,
+    canPublishData = false,
   }) => {
     const token = new AccessToken(liveKitApiKey, liveKitApiSecret, {
       identity,
@@ -1456,7 +1458,7 @@ export function createApp({
       roomJoin: true,
       room: roomName,
       canPublish,
-      canPublishData: false,
+      canPublishData,
       canSubscribe: true,
       ...(canPublish
         ? {
@@ -1893,9 +1895,10 @@ export function createApp({
     try {
       const token = await createLiveToken({
         identity,
-        name: "Membre",
+        name: request.member.first_name,
         roomName: settings.room_name,
         canPublish: false,
+        canPublishData: true,
       });
       db.prepare(`
         INSERT INTO live_participants (identity, registration_id, room_name)
@@ -2272,6 +2275,184 @@ export function createApp({
   });
 
   app.use("/api/admin", adminLimit, authenticateAdmin);
+
+  app.get("/api/admin/notifications", (request, response) => {
+    const sinceValue = request.query.since;
+    const since = sinceValue === undefined
+      ? null
+      : typeof sinceValue === "string" && !Number.isNaN(Date.parse(sinceValue))
+        ? new Date(sinceValue).toISOString()
+        : null;
+    if (sinceValue !== undefined && since === null) {
+      response.status(400).json({ message: "Curseur de notification invalide." });
+      return;
+    }
+
+    const cursor = new Date().toISOString();
+    const limit = since ? 200 : 20;
+    const timeFilter = (column) => since
+      ? `WHERE datetime(${column}) >= datetime(?)`
+      : "";
+    const timeParams = since ? [since, limit] : [limit];
+    const timestamp = (value) =>
+      new Date(`${value.replace(" ", "T")}Z`).toISOString();
+    const notifications = [];
+    const addNotification = (id, section, title, detail, createdAt) => {
+      if (!hasAdminPermission(request.admin, section)) return;
+      notifications.push({
+        id: `${section}:${id}`,
+        section,
+        title,
+        detail,
+        createdAt: timestamp(createdAt),
+      });
+    };
+
+    if (
+      hasAdminPermission(request.admin, "members")
+      || hasAdminPermission(request.admin, "registrations")
+      || hasAdminPermission(request.admin, "training")
+    ) {
+      const registrations = db.prepare(`
+        SELECT id, registration_kind, activity_name, first_name, last_name, created_at
+        FROM registrations
+        ${timeFilter("created_at")}
+        ORDER BY created_at DESC, id DESC
+        LIMIT ?
+      `).all(...timeParams);
+      for (const registration of registrations) {
+        const section = registration.registration_kind === "membership"
+          ? hasAdminPermission(request.admin, "members")
+            ? "members"
+            : "registrations"
+          : hasAdminPermission(request.admin, "training")
+            ? "training"
+            : "registrations";
+        const kind = registration.registration_kind === "membership"
+          ? "Nouvelle adhésion"
+          : "Nouvelle inscription en formation";
+        addNotification(
+          registration.id,
+          section,
+          kind,
+          `${registration.first_name} ${registration.last_name} · ${registration.activity_name}`,
+          registration.created_at,
+        );
+      }
+    }
+
+    if (hasAdminPermission(request.admin, "servants")) {
+      const roleFilter = since
+        ? "AND datetime(updated_at) >= datetime(?)"
+        : "";
+      const roleParams = since ? [since, limit] : [limit];
+      const roleRequests = db.prepare(`
+        SELECT id, first_name, last_name, church_role, updated_at
+        FROM registrations
+        WHERE church_role_status = 'pending'
+          AND church_role <> ''
+          AND datetime(updated_at) > datetime(created_at)
+          ${roleFilter}
+        ORDER BY updated_at DESC, id DESC
+        LIMIT ?
+      `).all(...roleParams);
+      for (const roleRequest of roleRequests) {
+        addNotification(
+          `role-${roleRequest.id}`,
+          "servants",
+          "Nouvelle demande de fonction",
+          `${roleRequest.first_name} ${roleRequest.last_name} · ${roleRequest.church_role}`,
+          roleRequest.updated_at,
+        );
+      }
+    }
+
+    if (hasAdminPermission(request.admin, "donations")) {
+      const donations = db.prepare(`
+        SELECT id, amount_xaf, operator, created_at
+        FROM donation_intents
+        ${timeFilter("created_at")}
+        ORDER BY created_at DESC, id DESC
+        LIMIT ?
+      `).all(...timeParams);
+      for (const donation of donations) {
+        addNotification(
+          donation.id,
+          "donations",
+          "Nouveau don enregistré",
+          `${Number(donation.amount_xaf).toLocaleString("fr-FR")} FCFA · ${donation.operator}`,
+          donation.created_at,
+        );
+      }
+    }
+
+    if (hasAdminPermission(request.admin, "visits")) {
+      const visits = db.prepare(`
+        SELECT id, first_name, visit_date, created_at
+        FROM visit_plans
+        ${timeFilter("created_at")}
+        ORDER BY created_at DESC, id DESC
+        LIMIT ?
+      `).all(...timeParams);
+      for (const visit of visits) {
+        addNotification(
+          visit.id,
+          "visits",
+          "Nouvelle visite prévue",
+          `${visit.first_name} · ${visit.visit_date}`,
+          visit.created_at,
+        );
+      }
+    }
+
+    if (hasAdminPermission(request.admin, "prayers")) {
+      const prayers = db.prepare(`
+        SELECT id, name, anonymous, created_at
+        FROM prayer_requests
+        ${timeFilter("created_at")}
+        ORDER BY created_at DESC, id DESC
+        LIMIT ?
+      `).all(...timeParams);
+      for (const prayer of prayers) {
+        addNotification(
+          prayer.id,
+          "prayers",
+          "Nouvelle demande de prière",
+          prayer.anonymous ? "Demande anonyme" : prayer.name || "Demande reçue",
+          prayer.created_at,
+        );
+      }
+    }
+
+    if (hasAdminPermission(request.admin, "testimonies")) {
+      const testimonies = db.prepare(`
+        SELECT id, name, title, anonymous, created_at
+        FROM testimonies
+        ${timeFilter("created_at")}
+        ORDER BY created_at DESC, id DESC
+        LIMIT ?
+      `).all(...timeParams);
+      for (const testimony of testimonies) {
+        addNotification(
+          testimony.id,
+          "testimonies",
+          "Nouveau témoignage",
+          testimony.anonymous
+            ? testimony.title
+            : testimony.name || testimony.title,
+          testimony.created_at,
+        );
+      }
+    }
+
+    notifications.sort((left, right) =>
+      Date.parse(right.createdAt) - Date.parse(left.createdAt)
+      || right.id.localeCompare(left.id));
+    response.json({
+      notifications: notifications.slice(0, limit),
+      cursor,
+    });
+  });
 
   app.get("/api/admin/live", requireAdminPermission("live"), async (_request, response) => {
     const settings = db.prepare("SELECT * FROM live_settings WHERE id = 1").get();
