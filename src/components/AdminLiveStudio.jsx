@@ -1,7 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Room } from "livekit-client";
-import { Camera, CircleStop, Eye, EyeOff, Radio, RefreshCw, Video } from "lucide-react";
+import { Room, RoomEvent } from "livekit-client";
+import {
+  Camera,
+  CircleStop,
+  Eye,
+  EyeOff,
+  MessageCircle,
+  Radio,
+  RefreshCw,
+  Video,
+} from "lucide-react";
 import { API_URL } from "../services/apiConfig.js";
+
+const LIVE_COMMENT_TOPIC = "egc.live.comment";
+const LIVE_COMMENT_MAX_PAYLOAD_BYTES = 2048;
+const LIVE_COMMENT_MAX_LENGTH = 240;
+const LIVE_COMMENT_HISTORY_LIMIT = 30;
 
 const LIVE_RESOLUTIONS = {
   "1080p": { width: 1920, height: 1080 },
@@ -34,6 +48,7 @@ export default function AdminLiveStudio({
   const [cameraId, setCameraId] = useState("");
   const [busy, setBusy] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [liveComments, setLiveComments] = useState([]);
   const previewRef = useRef(null);
   const roomRef = useRef(null);
   const videoTrackRef = useRef(null);
@@ -107,6 +122,45 @@ export default function AdminLiveStudio({
 
   const connectPublisher = async (serverUrl, accessToken, targetResolution) => {
     const room = new Room({ adaptiveStream: true, dynacast: true });
+    setLiveComments([]);
+    room.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
+      if (topic !== LIVE_COMMENT_TOPIC || payload.byteLength > LIVE_COMMENT_MAX_PAYLOAD_BYTES) {
+        return;
+      }
+
+      let message;
+      try {
+        message = JSON.parse(new TextDecoder().decode(payload));
+      } catch (parseError) {
+        console.warn("Ignoring malformed private live comment packet:", parseError);
+        return;
+      }
+      if (
+        !message
+        || typeof message !== "object"
+        || Array.isArray(message)
+        || message.type !== "comment"
+        || typeof message.text !== "string"
+      ) {
+        return;
+      }
+
+      const text = message.text.trim();
+      if (!text || text.length > LIVE_COMMENT_MAX_LENGTH) return;
+      const id = typeof message.id === "string"
+          && message.id.length > 0
+          && message.id.length <= 100
+        ? message.id
+        : `${participant?.identity || "member"}-${Date.now()}`;
+      const sender = participant?.name?.trim() || "Membre";
+      setLiveComments((current) => {
+        if (current.some((comment) => comment.id === id)) return current;
+        return [
+          { id, sender, text, receivedAt: new Date().toISOString() },
+          ...current,
+        ].slice(0, LIVE_COMMENT_HISTORY_LIMIT);
+      });
+    });
     try {
       await room.connect(serverUrl, accessToken);
       const publication = await room.localParticipant.setCameraEnabled(true, {
@@ -300,6 +354,42 @@ export default function AdminLiveStudio({
                   : `${privateLive.viewerCount} spectateur(s) connecté(s)`}
               </span>
             </div>
+            <section
+              className="admin-live-comment-feed"
+              aria-label="Commentaires du direct privé"
+              aria-live="polite"
+            >
+              <div className="admin-live-comment-feed-heading">
+                <h4><MessageCircle size={17} aria-hidden="true" /> Commentaires en direct</h4>
+                <span>{liveComments.length}</span>
+              </div>
+              {!publishing ? (
+                <p className="admin-live-comment-empty">
+                  Reprenez la connexion au direct pour recevoir les commentaires.
+                </p>
+              ) : liveComments.length === 0 ? (
+                <p className="admin-live-comment-empty">
+                  En attente des commentaires des membres…
+                </p>
+              ) : (
+                <ol className="admin-live-comment-list">
+                  {liveComments.map((comment) => (
+                    <li key={comment.id}>
+                      <div>
+                        <strong>{comment.sender}</strong>
+                        <time dateTime={comment.receivedAt}>
+                          {new Date(comment.receivedAt).toLocaleTimeString("fr-FR", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </time>
+                      </div>
+                      <p>{comment.text}</p>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
           </>
         ) : (
           <form className="admin-live-form" onSubmit={startLive}>

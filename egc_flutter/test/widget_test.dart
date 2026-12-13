@@ -155,6 +155,27 @@ void main() {
     );
   });
 
+  testWidgets('Private live player embeds without a separate screen', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: LiveScreen(
+          embedded: true,
+          initialLive: {
+            'privateLive': {'actif': true, 'title': 'Direct privé EGC'},
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Direct privé EGC'), findsOneWidget);
+    expect(find.text('Rejoindre le direct privé'), findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Encouragement page announces Pastor Marc Sakala posts', (
     WidgetTester tester,
   ) async {

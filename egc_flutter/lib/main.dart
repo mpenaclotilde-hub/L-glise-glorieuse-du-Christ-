@@ -5116,7 +5116,10 @@ class LiveCommentFeed extends StatelessWidget {
 }
 
 class LiveScreen extends StatefulWidget {
-  const LiveScreen({super.key});
+  const LiveScreen({super.key, this.embedded = false, this.initialLive});
+
+  final bool embedded;
+  final Map<String, dynamic>? initialLive;
 
   @override
   State<LiveScreen> createState() => _LiveScreenState();
@@ -5143,7 +5146,9 @@ class _LiveScreenState extends State<LiveScreen> {
   @override
   void initState() {
     super.initState();
-    _live = _load();
+    _live = widget.initialLive == null
+        ? _load()
+        : Future<Map<String, dynamic>>.value(widget.initialLive!);
   }
 
   Future<Map<String, dynamic>> _load() async {
@@ -5452,6 +5457,134 @@ class _LiveScreenState extends State<LiveScreen> {
     await room?.disconnect();
   }
 
+  Widget _buildPrivateLiveCard(Map<String, dynamic> privateLive) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: _buildPrivateLiveContent(privateLive),
+    ),
+  );
+
+  Widget _buildPrivateLiveContent(Map<String, dynamic> privateLive) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        children: [
+          const Icon(Icons.lock_outline, color: egcGold),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              privateLive['title']?.toString() ?? 'Direct privé EGC',
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            ),
+          ),
+          const _PulsingLiveDot(),
+        ],
+      ),
+      if (_room != null && _videoTrack != null) ...[
+        const SizedBox(height: 12),
+        AspectRatio(
+          aspectRatio: 16 / 9,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                VideoTrackRenderer(_videoTrack!, fit: VideoViewFit.contain),
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: LiveCommentFeed(comments: _liveComments),
+                ),
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: IconButton.filledTonal(
+                    tooltip: 'Agrandir la vidéo',
+                    onPressed: _openFullscreenPlayer,
+                    icon: const Icon(Icons.fullscreen),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            const Text('Qualité vidéo'),
+            const Spacer(),
+            LiveResolutionSelector(
+              value: _selectedResolution,
+              onChanged: (resolution) =>
+                  unawaited(_setPlaybackResolution(resolution)),
+            ),
+          ],
+        ),
+        const Text(
+          'La qualité réelle dépend de la source et du réseau.',
+          style: TextStyle(fontSize: 12),
+        ),
+      ],
+      if (_room != null) ...[
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _liveCommentController,
+                enabled: !_sendingComment,
+                maxLength: _liveCommentMaxLength,
+                maxLines: 1,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => unawaited(_sendLiveComment()),
+                decoration: const InputDecoration(
+                  hintText: 'Écrire un commentaire…',
+                  counterText: '',
+                  isDense: true,
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filled(
+              tooltip: 'Envoyer le commentaire',
+              onPressed: _sendingComment
+                  ? null
+                  : () => unawaited(_sendLiveComment()),
+              icon: _sendingComment
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.send),
+            ),
+          ],
+        ),
+      ],
+      const SizedBox(height: 12),
+      FilledButton.icon(
+        onPressed: _joining
+            ? null
+            : _room != null
+            ? _leavePrivateLive
+            : _joinPrivateLive,
+        icon: Icon(_room != null ? Icons.close : Icons.play_arrow),
+        label: Text(
+          _joining
+              ? 'Connexion…'
+              : _room != null
+              ? 'Quitter le direct'
+              : 'Rejoindre le direct privé',
+        ),
+      ),
+      if (_room != null && _videoTrack == null)
+        const Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: Text('En attente de la vidéo…'),
+        ),
+    ],
+  );
+
   @override
   void dispose() {
     final listener = _roomListener;
@@ -5465,234 +5598,117 @@ class _LiveScreenState extends State<LiveScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Direct')),
-      body: FutureBuilder<Map<String, dynamic>>(
-        future: _live,
-        builder: (context, snapshot) {
-          if (!snapshot.hasData) {
-            return snapshot.hasError
-                ? const Center(child: Text('Impossible de charger le direct'))
-                : const Center(child: CircularProgressIndicator());
-          }
-          final live = snapshot.data!;
-          final youtube = live['youtube'] is Map
-              ? Map<String, dynamic>.from(live['youtube'] as Map)
-              : const <String, dynamic>{};
-          final privateLive = live['privateLive'] is Map
-              ? Map<String, dynamic>.from(live['privateLive'] as Map)
-              : const <String, dynamic>{};
-          final youtubeVisible =
-              youtube['visible'] == true && youtube['actif'] == true;
-          final privateActive = privateLive['actif'] == true;
-          final youtubeUrl =
-              youtube['url']?.toString() ?? live['url']?.toString();
-          return ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              const Icon(Icons.live_tv, size: 64, color: egcBlue),
-              const SizedBox(height: 12),
-              Center(
-                child: Text(
-                  privateActive || youtubeVisible
-                      ? 'Cultes en direct'
-                      : 'Aucun direct en cours',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
+    final content = FutureBuilder<Map<String, dynamic>>(
+      future: _live,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return snapshot.hasError
+              ? const Center(child: Text('Impossible de charger le direct'))
+              : const Center(child: CircularProgressIndicator());
+        }
+        final live = snapshot.data!;
+        final youtube = live['youtube'] is Map
+            ? Map<String, dynamic>.from(live['youtube'] as Map)
+            : const <String, dynamic>{};
+        final privateLive = live['privateLive'] is Map
+            ? Map<String, dynamic>.from(live['privateLive'] as Map)
+            : const <String, dynamic>{};
+        final privateActive = privateLive['actif'] == true;
+        if (widget.embedded) {
+          return privateActive
+              ? _buildPrivateLiveCard(privateLive)
+              : const SizedBox.shrink();
+        }
+        final youtubeVisible =
+            youtube['visible'] == true && youtube['actif'] == true;
+        final youtubeUrl =
+            youtube['url']?.toString() ?? live['url']?.toString();
+        return ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            const Icon(Icons.live_tv, size: 64, color: egcBlue),
+            const SizedBox(height: 12),
+            Center(
+              child: Text(
+                privateActive || youtubeVisible
+                    ? 'Cultes en direct'
+                    : 'Aucun direct en cours',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-              if (privateActive || (youtubeVisible && youtubeUrl != null)) ...[
-                const SizedBox(height: 20),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (privateActive) ...[
-                          Text(
-                            privateLive['title']?.toString() ??
-                                'Direct privé EGC',
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                            ),
+            ),
+            if (privateActive || (youtubeVisible && youtubeUrl != null)) ...[
+              const SizedBox(height: 20),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (privateActive) _buildPrivateLiveContent(privateLive),
+                      if (youtubeVisible && youtubeUrl != null) ...[
+                        if (privateActive) const Divider(height: 28),
+                        const Text(
+                          'Direct YouTube',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
                           ),
-                          if (_room != null && _videoTrack != null) ...[
-                            const SizedBox(height: 12),
-                            AspectRatio(
-                              aspectRatio: 16 / 9,
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(10),
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    VideoTrackRenderer(
-                                      _videoTrack!,
-                                      fit: VideoViewFit.contain,
-                                    ),
-                                    Align(
-                                      alignment: Alignment.bottomCenter,
-                                      child: LiveCommentFeed(
-                                        comments: _liveComments,
-                                      ),
-                                    ),
-                                    Positioned(
-                                      top: 8,
-                                      right: 8,
-                                      child: IconButton.filledTonal(
-                                        tooltip: 'Agrandir la vidéo',
-                                        onPressed: _openFullscreenPlayer,
-                                        icon: const Icon(Icons.fullscreen),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                const Text('Qualité vidéo'),
-                                const Spacer(),
-                                LiveResolutionSelector(
-                                  value: _selectedResolution,
-                                  onChanged: (resolution) => unawaited(
-                                    _setPlaybackResolution(resolution),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const Text(
-                              'La qualité réelle dépend de la source et du réseau.',
-                              style: TextStyle(fontSize: 12),
-                            ),
-                          ],
-                          if (_room != null) ...[
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: _liveCommentController,
-                                    enabled: !_sendingComment,
-                                    maxLength: _liveCommentMaxLength,
-                                    maxLines: 1,
-                                    textInputAction: TextInputAction.send,
-                                    onSubmitted: (_) =>
-                                        unawaited(_sendLiveComment()),
-                                    decoration: const InputDecoration(
-                                      hintText: 'Écrire un commentaire…',
-                                      counterText: '',
-                                      isDense: true,
-                                      border: OutlineInputBorder(),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                IconButton.filled(
-                                  tooltip: 'Envoyer le commentaire',
-                                  onPressed: _sendingComment
-                                      ? null
-                                      : () => unawaited(_sendLiveComment()),
-                                  icon: _sendingComment
-                                      ? const SizedBox(
-                                          width: 18,
-                                          height: 18,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                      : const Icon(Icons.send),
-                                ),
-                              ],
-                            ),
-                          ],
-                          const SizedBox(height: 12),
-                          FilledButton.icon(
-                            onPressed: _joining
-                                ? null
-                                : _room != null
-                                ? _leavePrivateLive
-                                : _joinPrivateLive,
-                            icon: Icon(
-                              _room != null ? Icons.close : Icons.play_arrow,
-                            ),
-                            label: Text(
-                              _joining
-                                  ? 'Connexion…'
-                                  : _room != null
-                                  ? 'Quitter le direct'
-                                  : 'Rejoindre le direct privé',
-                            ),
+                        ),
+                        const SizedBox(height: 8),
+                        FilledButton.icon(
+                          onPressed: () => launchUrl(
+                            Uri.parse(youtubeUrl),
+                            mode: LaunchMode.externalApplication,
                           ),
-                          if (_room != null && _videoTrack == null)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 8),
-                              child: Text('En attente de la vidéo…'),
-                            ),
-                        ],
-                        if (youtubeVisible && youtubeUrl != null) ...[
-                          if (privateActive) const Divider(height: 28),
-                          const Text(
-                            'Direct YouTube',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                            ),
+                          icon: const Icon(Icons.play_arrow),
+                          label: Text(
+                            youtube['viewerCount'] == null
+                                ? 'Ouvrir le direct YouTube'
+                                : 'Ouvrir YouTube · ${youtube['viewerCount']} spectateur(s)',
                           ),
-                          const SizedBox(height: 8),
-                          FilledButton.icon(
-                            onPressed: () => launchUrl(
-                              Uri.parse(youtubeUrl),
-                              mode: LaunchMode.externalApplication,
-                            ),
-                            icon: const Icon(Icons.play_arrow),
-                            label: Text(
-                              youtube['viewerCount'] == null
-                                  ? 'Ouvrir le direct YouTube'
-                                  : 'Ouvrir YouTube · ${youtube['viewerCount']} spectateur(s)',
-                            ),
-                          ),
-                        ],
+                        ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
-              ],
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const VideoArchiveScreen(),
-                  ),
-                ),
-                icon: const Icon(Icons.video_library_outlined),
-                label: const Text('Voir les prédications précédentes'),
-              ),
-              if (_liveError.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    _liveError,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              const SizedBox(height: 8),
-              TextButton.icon(
-                onPressed: _refresh,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Actualiser'),
               ),
             ],
-          );
-        },
-      ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const VideoArchiveScreen(),
+                ),
+              ),
+              icon: const Icon(Icons.video_library_outlined),
+              label: const Text('Voir les prédications précédentes'),
+            ),
+            if (_liveError.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  _liveError,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: _refresh,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Actualiser'),
+            ),
+          ],
+        );
+      },
+    );
+    if (widget.embedded) return content;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Direct')),
+      body: content,
     );
   }
 }
@@ -12865,10 +12881,18 @@ class _VideoArchiveScreenState extends State<VideoArchiveScreen> {
                     final youtubeData = liveData['youtube'] is Map
                         ? Map<String, dynamic>.from(liveData['youtube'] as Map)
                         : const <String, dynamic>{};
+                    final privateLiveData = liveData['privateLive'] is Map
+                        ? Map<String, dynamic>.from(
+                            liveData['privateLive'] as Map,
+                          )
+                        : const <String, dynamic>{};
+                    final privateLiveIsActive =
+                        privateLiveData['actif'] == true;
                     final liveIsActive =
                         youtubeData['visible'] == true &&
                         youtubeData['actif'] == true &&
                         liveId != null;
+                    final anyLiveIsActive = liveIsActive || privateLiveIsActive;
                     final showingLive = activeTab == 'live' && liveIsActive;
                     final selected = showingLive
                         ? <String, dynamic>{
@@ -12880,7 +12904,10 @@ class _VideoArchiveScreenState extends State<VideoArchiveScreen> {
                     return ListView(
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
                       children: [
-                        _liveHero(liveIsActive, liveSnapshot.connectionState),
+                        _liveHero(
+                          anyLiveIsActive,
+                          liveSnapshot.connectionState,
+                        ),
                         const SizedBox(height: 14),
                         Container(
                           padding: const EdgeInsets.all(4),
@@ -12890,12 +12917,16 @@ class _VideoArchiveScreenState extends State<VideoArchiveScreen> {
                           ),
                           child: Row(
                             children: [
-                              _liveTab('live', 'Direct', liveIsActive),
+                              _liveTab('live', 'Direct', anyLiveIsActive),
                               _liveTab('videos', 'Prédications', false),
                             ],
                           ),
                         ),
-                        if (activeTab == 'live' && !liveIsActive)
+                        if (activeTab == 'live' && privateLiveIsActive) ...[
+                          const SizedBox(height: 14),
+                          LiveScreen(embedded: true, initialLive: liveData),
+                        ],
+                        if (activeTab == 'live' && !anyLiveIsActive)
                           Padding(
                             padding: const EdgeInsets.only(top: 14),
                             child: OutlinedButton.icon(
